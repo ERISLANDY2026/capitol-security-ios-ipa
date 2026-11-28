@@ -1,14 +1,32 @@
 import UIKit
 import WebKit
+import LocalAuthentication
+import UserNotifications
 
 /// Carcasa principal de «Capitol Security»: un WKWebView con la aplicación
-/// web local (carpeta `web`) y un puente nativo mínimo:
+/// web local (carpeta `web`) y un puente nativo:
 ///
 ///   bridge.postMessage({action:"open",  url})        → abre fuera (tel:, mailto:, WhatsApp, mapas, redes)
 ///   bridge.postMessage({action:"modal", url, title}) → abre la página dentro de la app (chat Re:amaze)
 ///   bridge.postMessage({action:"sos",   data})       → pase a SOS 100% en segundo plano (v1.1):
 ///                                                       un WKWebView oculto rellena el formulario real
 ///                                                       de SOS y lo envía; el aplicante nunca ve SOS.
+///   bridge.postMessage({action:"bioStatus"})         → v1.3: ¿hay biometría (Face ID / Touch ID)?
+///                                                       Responde por window.__capBioStatus({available, type}).
+///   bridge.postMessage({action:"bioAuth", reason})   → v1.3: desbloqueo biométrico (LAContext, SOLO
+///                                                       biometría; la contraseña de la app es el respaldo).
+///                                                       Responde por window.__capBioResult({ok, error}).
+///   bridge.postMessage({action:"notifySchedule", id, title, body, ts})
+///                                                     → v1.3: notificación LOCAL (UNUserNotificationCenter;
+///                                                       sin servidor ni APNs). El permiso se pide en
+///                                                       contexto, la primera vez que se programa una.
+///                                                       Responde por window.__capNotifyResult({op, ok, id, error}).
+///   bridge.postMessage({action:"notifyCancel", id})  → cancela la notificación pendiente con ese id.
+///   bridge.postMessage({action:"notifyList"})        → lista las pendientes ({op:"list", ok, items}).
+///
+///   La carcasa avisa a la web de los cambios de primer plano con
+///   window.__capAppState('background' | 'foreground') para que la zona
+///   de trabajo se vuelva a bloquear con biometría al pasar a segundo plano.
 ///
 /// El WKWebView principal arranca DEBAJO del área segura superior (la barra
 /// de estado / Dynamic Island queda sobre el fondo azul marino del
@@ -52,8 +70,23 @@ class ViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHan
         webView.isOpaque = false
         webView.backgroundColor = ViewController.navy
 
+        /* v1.3: al pasar a segundo plano la zona de trabajo se bloquea;
+           al volver a primer plano la web re-evalúa el bloqueo. */
+        NotificationCenter.default.addObserver(self, selector: #selector(appWentBackground),
+                                               name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(appCameForeground),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "web") {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        }
+    }
+
+    @objc private func appWentBackground() { notifyAppState("background") }
+    @objc private func appCameForeground() { notifyAppState("foreground") }
+    private func notifyAppState(_ state: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript("window.__capAppState && window.__capAppState('\(state)')", completionHandler: nil)
         }
     }
 
@@ -84,8 +117,124 @@ class ViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHan
             if let data = body["data"] {
                 SOSBackgroundRunner.start(data: data, hostView: view, mainWebView: webView)
             }
+        case "bioStatus":
+            replyBioStatus()
+        case "bioAuth":
+            performBioAuth(reason: body["reason"] as? String ?? "Unlock the Capitol Security Work Zone")
+        case "notifySchedule":
+            if let id = body["id"] as? String, let ts = body["ts"] as? Double {
+                scheduleNotification(id: id,
+                                     title: body["title"] as? String ?? "Capitol Security",
+                                     body: body["body"] as? String ?? "",
+                                     ts: ts)
+            } else {
+                replyNotify(["op": "schedule", "ok": false, "error": "bad-request"])
+            }
+        case "notifyCancel":
+            if let id = body["id"] as? String {
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
+                replyNotify(["op": "cancel", "ok": true, "id": id])
+            }
+        case "notifyList":
+            listNotifications()
         default:
             break
+        }
+    }
+
+    // MARK: - v1.3: biometría (Face ID / Touch ID)
+
+    private func bioContext() -> (ctx: LAContext, available: Bool, type: String) {
+        let ctx = LAContext()
+        var err: NSError?
+        let ok = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &err)
+        var type = "none"
+        if ok {
+            switch ctx.biometryType {
+            case .faceID: type = "face"
+            case .touchID: type = "touch"
+            case .opticID: type = "face"
+            default: type = "none"
+            }
+        }
+        return (ctx, ok, type)
+    }
+
+    private func replyBioStatus() {
+        let bio = bioContext()
+        replyJS("window.__capBioStatus", ["available": bio.available, "type": bio.type])
+    }
+
+    private func performBioAuth(reason: String) {
+        let bio = bioContext()
+        guard bio.available else {
+            replyJS("window.__capBioResult", ["ok": false, "error": "Biometrics are not available on this device."])
+            return
+        }
+        bio.ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { [weak self] success, error in
+            var payload: [String: Any] = ["ok": success]
+            if let error = error { payload["error"] = error.localizedDescription }
+            self?.replyJS("window.__capBioResult", payload)
+        }
+    }
+
+    // MARK: - v1.3: notificaciones locales
+
+    private func scheduleNotification(id: String, title: String, body: String, ts: Double) {
+        let fireDate = Date(timeIntervalSince1970: ts / 1000.0)
+        guard fireDate > Date().addingTimeInterval(5) else {
+            replyNotify(["op": "schedule", "ok": false, "id": id, "error": "past"])
+            return
+        }
+        let center = UNUserNotificationCenter.current()
+        /* El permiso se pide EN CONTEXTO: la primera vez que el usuario
+           programa un recordatorio (requestAuthorization solo muestra el
+           aviso del sistema cuando aún no se ha decidido). */
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
+            guard granted else {
+                self?.replyNotify(["op": "schedule", "ok": false, "id": id, "error": "denied"])
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fireDate)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
+            let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+            center.add(request) { error in
+                if let error = error {
+                    self?.replyNotify(["op": "schedule", "ok": false, "id": id, "error": error.localizedDescription])
+                } else {
+                    self?.replyNotify(["op": "schedule", "ok": true, "id": id])
+                }
+            }
+        }
+    }
+
+    private func listNotifications() {
+        UNUserNotificationCenter.current().getPendingNotificationRequests { [weak self] requests in
+            let items: [[String: Any]] = requests.map { req in
+                var item: [String: Any] = ["id": req.identifier,
+                                           "title": req.content.title,
+                                           "body": req.content.body]
+                if let trigger = req.trigger as? UNCalendarNotificationTrigger,
+                   let next = trigger.nextTriggerDate() {
+                    item["ts"] = next.timeIntervalSince1970 * 1000.0
+                }
+                return item
+            }
+            self?.replyNotify(["op": "list", "ok": true, "items": items])
+        }
+    }
+
+    private func replyNotify(_ payload: [String: Any]) { replyJS("window.__capNotifyResult", payload) }
+
+    private func replyJS(_ fn: String, _ payload: [String: Any]) {
+        guard let bytes = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let json = String(data: bytes, encoding: .utf8) else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript("\(fn) && \(fn)(\(json))", completionHandler: nil)
         }
     }
 

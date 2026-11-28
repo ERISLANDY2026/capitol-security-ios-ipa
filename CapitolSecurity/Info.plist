@@ -17,13 +17,15 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.2</string>
+	<string>1.3</string>
 	<key>CFBundleVersion</key>
-	<string>3</string>
+	<string>4</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Take photos for patrol and incident reports, and for your employment application.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Use Face ID to unlock the Work Zone on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is recorded when you clock in or out and when you send a report, so the company can verify service at your assigned post.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

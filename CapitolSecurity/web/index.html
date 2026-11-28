@@ -53,8 +53,9 @@ p{line-height:1.55;}
   -webkit-text-fill-color:transparent; color:transparent;
   filter:drop-shadow(0 1px 1px rgba(255,255,255,.65)) drop-shadow(0 2px 3px rgba(18,10,56,.38));
   /* entrance (fade + slight rise, per navigation) + calm LOOPING sheen:
-     the metallic glint crosses the 3D letters every ~6 s, never blinking */
-  animation:titleIn .55s ease both, titleSheen 6s ease-in-out .3s infinite;
+     the metallic glint crosses the 3D letters every 4 s (v1.3: more
+     frequent per his order, still calm), never blinking */
+  animation:titleIn .55s ease both, titleSheen 4s ease-in-out .3s infinite;
 }
 @keyframes titleIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
 @keyframes titleSheen{
@@ -65,7 +66,7 @@ p{line-height:1.55;}
 /* v1.2 (his order): the looping sheen now ALSO runs on form step titles —
    the v1.1 forms exception is superseded for titles; form FIELDS are
    still never animated. */
-.step-head h2{animation:titleIn .55s ease both, titleSheen 6s ease-in-out .3s infinite;}
+.step-head h2{animation:titleIn .55s ease both, titleSheen 4s ease-in-out .3s infinite;}
 
 /* (The metallic-paragraph rule lives AFTER the Forms section below, so
    its background-image is not reset by the .legal/.note-box shorthands.) */
@@ -130,7 +131,7 @@ header .hcall{
   box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 3px 8px rgba(0,0,0,.35);
   font-weight:800; font-size:12.5px; padding:9px 12px; letter-spacing:.04em; cursor:pointer; white-space:nowrap;
   transition:transform .12s ease, box-shadow .12s ease;
-  animation:btnGlow 4.5s ease-in-out infinite;
+  animation:btnGlow 3.4s ease-in-out infinite;
 }
 header .hcall:active{transform:translateY(1.5px);}
 header .hlang{
@@ -259,7 +260,7 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
   border-radius:12px; padding:14px 18px; font-size:16px; font-weight:700;
   cursor:pointer; text-decoration:none; width:100%; margin:6px 0; letter-spacing:.02em;
   transition:transform .12s ease, box-shadow .12s ease;
-  animation:btnGlow 4.5s ease-in-out infinite;
+  animation:btnGlow 3.4s ease-in-out infinite;
 }
 .btn:active{transform:translateY(1.5px);}
 .btn-gold{
@@ -292,13 +293,14 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
 .btn-green:active,.btn-navy:active,.btn-outline:active,.btn-ghost:active,.btn-red:active{
   box-shadow:inset 0 2px 5px rgba(0,0,0,.25), 0 1px 3px rgba(18,10,56,.2);
 }
-/* shine sweep on EVERY action button, looping (sweep ~1.5 s of a 5 s
-   cycle — present enough to be seen, calm enough to stay professional) */
+/* shine sweep on EVERY action button, looping (v1.3: 3.2 s cycle —
+   the sweep crosses in the first ~30%, so it is seen passing often
+   without turning frantic) */
 .btn::after, header .hcall::after{
   content:""; position:absolute; top:0; bottom:0; left:0; width:45%; pointer-events:none;
   background:linear-gradient(105deg, transparent, rgba(255,255,255,.55), transparent);
   transform:translateX(-170%) skewX(-18deg);
-  animation:btnShine 5s ease-in-out infinite;
+  animation:btnShine 3.2s ease-in-out infinite;
 }
 @keyframes btnShine{
   0%{transform:translateX(-170%) skewX(-18deg);}
@@ -413,9 +415,10 @@ input.invalid,select.invalid,textarea.invalid{border-color:var(--red);}
    (invisible) text. Body text gets the titles' family treatment tuned
    for full legibility: a deep navy metal gradient (dark stops, high
    contrast on paper/white) with a very soft steel sheen crossing in a
-   calm ~9 s loop. Secondary text (.small/.kv) keeps a lighter steel
-   gradient, so it still reads as secondary. Semantic colors
-   (success/error) and text over photos keep their own colors. */
+   5.5 s loop (v1.3: more frequent per his order). Secondary text
+   (.small/.kv) keeps a lighter steel gradient, so it still reads as
+   secondary. Semantic colors (success/error) and text over photos
+   keep their own colors. */
 .metal-text, .view p, .svc-card li{
   background-image:
     linear-gradient(100deg, transparent 42%, rgba(126,148,224,.17) 50%, transparent 58%),
@@ -424,7 +427,7 @@ input.invalid,select.invalid,textarea.invalid{border-color:var(--red);}
   background-position:120% 0, 0 0;
   -webkit-background-clip:text; background-clip:text;
   -webkit-text-fill-color:transparent; color:transparent;
-  animation:textSheen 9s ease-in-out infinite;
+  animation:textSheen 5.5s ease-in-out infinite;
 }
 .view p.small, .view p.kv, p.small, p.kv{
   background-image:
@@ -446,7 +449,10 @@ input.fld-ok, select.fld-ok, textarea.fld-ok{border-color:var(--green);}
 }
 .step-status.done{background:rgba(30,123,69,.10); border-color:var(--green); color:var(--green);}
 .step-status .missing{color:var(--red);}
-/* date fields: text input + calendar button + hidden native date input */
+/* date fields: text input + calendar button (v1.3: the button opens the
+   app's OWN calendar popover — iOS ignores programmatic clicks and
+   showPicker() on hidden inputs inside WKWebView, which is why the
+   v1.2 buttons were dead on the real iPhone) */
 .date-row{display:flex; gap:8px; align-items:stretch;}
 .date-row > input[type=text]{flex:1; min-width:0;}
 .dp-btn{
@@ -455,7 +461,50 @@ input.fld-ok, select.fld-ok, textarea.fld-ok{border-color:var(--green);}
   font-size:20px; line-height:1; display:flex; align-items:center; justify-content:center;
 }
 .dp-btn:active{transform:translateY(1px);}
-.dp-hidden{position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0;}
+
+/* ---------- In-page calendar popover (v1.3) ---------- */
+.cal-pop{
+  position:fixed; inset:0; z-index:400; display:flex; align-items:flex-end; justify-content:center;
+  background:rgba(10,6,32,.55);
+}
+.cal-pop[hidden]{display:none;}
+.cal-card{
+  background:#fff; width:100%; max-width:430px; border-radius:18px 18px 0 0; padding:16px 16px calc(14px + env(safe-area-inset-bottom));
+  box-shadow:0 -8px 30px rgba(10,6,32,.4);
+}
+.cal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;}
+.cal-title{font-weight:800; color:var(--navy); font-size:17px;}
+.cal-nav{
+  width:42px; height:42px; border-radius:50%; border:1.5px solid var(--line); background:#fff;
+  color:var(--navy); font-size:20px; font-weight:800; cursor:pointer; line-height:1;
+}
+.cal-nav:active{background:#EFECE2;}
+.cal-dow{display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:4px;}
+.cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:2px;}
+.cal-day{
+  height:44px; border:none; background:none; border-radius:50%; font-size:15.5px; color:var(--ink); cursor:pointer;
+}
+.cal-day:active{background:#EFECE2;}
+.cal-day.today{box-shadow:inset 0 0 0 1.5px var(--gold);}
+.cal-day.sel{background:var(--navy); color:#fff; font-weight:800;}
+.cal-day.dim{color:#C6C2D4;}
+.cal-foot{display:flex; gap:10px; margin-top:12px;}
+.cal-foot .btn{margin:0;}
+
+/* ---------- Consent sheet (v1.3, App Store 5.1.1) ---------- */
+.consent-check{display:flex; gap:11px; align-items:flex-start; background:rgba(40,23,111,.05); border:1px solid var(--line); border-radius:10px; padding:12px; margin:12px 0; cursor:pointer;}
+.consent-check input{width:24px; height:24px; flex:none; margin:1px 0 0; accent-color:var(--navy);}
+.consent-check span{font-size:14.5px; line-height:1.45;}
+
+/* ---------- Work Zone extras (v1.3) ---------- */
+.foot-link{background:none; border:none; color:var(--navy); font-weight:700; font-size:13px; text-decoration:underline; cursor:pointer; padding:6px 4px;}
+.brand-ico{width:20px; height:20px; flex:none; display:inline-block;}
+.brand-chip{background:#fff; border-radius:6px; display:inline-flex; padding:2px; flex:none; box-shadow:0 1px 2px rgba(0,0,0,.25);}
+.qrep-thumb{width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid var(--line); cursor:pointer;}
+.lock-ico{font-size:46px; text-align:center; margin:6px 0 2px;}
+.rem-row{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--line);}
+.rem-row:last-child{border-bottom:none;}
+.rem-row .rem-x{flex:none; width:auto; margin:0; padding:7px 12px; font-size:13px;}
 
 /* Wizard */
 .progress{height:8px; background:#DDD6BE; border-radius:99px; overflow:hidden; margin:14px 0 4px;}
@@ -559,9 +608,9 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
     </div><!-- /cover -->
     <span class="badge247">&#128336; Open 24 Hours a Day · 365 Days a Year · On Call (305) 521-8700</span>
 
-    <button class="btn btn-gold" onclick="openExt('tel:+13055218700')">&#128222; Call (305) 521-8700</button>
+    <button class="btn btn-gold" onclick="openExt('tel:+13055218700')"><svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#0B7A3B" d="M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21A17,17 0 0,1 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z"/></svg>Call (305) 521-8700</button>
     <div class="btn-row">
-      <button class="btn btn-green" onclick="openExt('https://wa.me/13052009626')">WhatsApp Us</button>
+      <button class="btn btn-green" onclick="openExt('https://wa.me/13052009626')"><span class="brand-chip"><svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></span>WhatsApp Us</button>
       <button class="btn btn-outline" onclick="showView('contact')">Contact</button>
     </div>
 
@@ -580,7 +629,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
       <p>We are always looking for dedicated, reliable and professional individuals to join our growing team. Complete your employment application right here in the app — no redirects.</p>
       <button class="btn btn-gold" onclick="showView('apply')">Apply for a Job</button>
     </div>
-    <footer class="site">Copyright © 2026 Capitol Security Services — All Rights Reserved.<br>7760 West 20th Avenue #3, Hialeah, Florida 33016</footer>
+    <footer class="site">Copyright © 2026 Capitol Security Services — All Rights Reserved.<br>7760 West 20th Avenue #3, Hialeah, Florida 33016<br><button type="button" class="foot-link" onclick="showView('privacy')">Privacy Policy</button></footer>
   </section>
 
   <!-- ================= ABOUT ================= -->
@@ -637,13 +686,14 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
       <p class="kv">Phone: <b>(305) 521-8700</b><br>Email: <b>info@capitolsecurity.net</b></p>
       <p class="kv">Hours: <b>Open 24 hours a day, 365 days a year</b></p>
       <button class="btn btn-navy" onclick="openExt('https://maps.apple.com/?q=7760+West+20th+Avenue+%233,+Hialeah,+FL+33016')">Open in Maps</button>
+      <button class="btn btn-navy" id="btn-website" onclick="openExt('https://www.capitolsecurity.net')"><svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#5B9BD5"/><g stroke="#EAF2FF" stroke-width="1.3" fill="none"><ellipse cx="12" cy="12" rx="4.4" ry="9"/><path d="M3.4 9h17.2M3.4 15h17.2"/></g></svg>Website</button>
       <div class="btn-row">
-        <button class="btn btn-gold" onclick="openExt('tel:+13055218700')">Call</button>
-        <button class="btn btn-green" onclick="openExt('https://wa.me/13052009626')">WhatsApp</button>
+        <button class="btn btn-gold" onclick="openExt('tel:+13055218700')"><svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#0B7A3B" d="M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21A17,17 0 0,1 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z"/></svg>Call</button>
+        <button class="btn btn-green" onclick="openExt('https://wa.me/13052009626')"><span class="brand-chip"><svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#25D366" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></span>WhatsApp</button>
       </div>
       <div class="btn-row">
-        <button class="btn btn-ghost" onclick="openExt('https://www.facebook.com/CapitolSecurityServices')">Facebook</button>
-        <button class="btn btn-ghost" onclick="openExt('https://www.instagram.com/capitolsecurity8700')">Instagram</button>
+        <button class="btn btn-ghost" onclick="openExt('https://www.facebook.com/CapitolSecurityServices')"><svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg>Facebook</button>
+        <button class="btn btn-ghost" onclick="openExt('https://www.instagram.com/capitolsecurity8700')"><svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="igGrad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".65" stop-color="#D62976"/><stop offset=".85" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs><path fill="url(#igGrad)" d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg>Instagram</button>
       </div>
       <button class="btn btn-navy" onclick="openModal('https://capitolsecurity.reamaze.com','Live Chat')">&#128172; Live Chat</button>
     </div>
@@ -679,6 +729,31 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
   <section class="view" id="view-work">
     <div id="work-root"></div>
   </section>
+
+  <!-- ================= PRIVACY POLICY (v1.3 — in-app page, App Store 5.1.1) ================= -->
+  <section class="view" id="view-privacy">
+    <h2 class="sec-title">Privacy Policy</h2>
+    <div class="card gold-top">
+      <p>Capitol Security Services (“Capitol Security”, “we”) respects your privacy. This policy explains, in plain language, what this app does with your information. It was written from how the app actually works.</p>
+      <p class="small">Effective: November 28, 2026</p>
+      <h3 class="metal-title">The employment application</h3>
+      <p>When you fill out the employment application in this app, the information stays on your device as a draft until you decide to send it. The application asks for your name and contact details, date of birth, address, a photo of yourself, credential and license details (with photos), work and education history, references, and your drawn signature.</p>
+      <p>When — and only when — you tap “Send My Application” and confirm on the consent screen, the app transmits your application (including your photo and your signature) to Security Online Solutions (SOS), the company that operates the official application system used by Capitol Security, so your application can be processed. SOS handles it under its own terms and privacy practices.</p>
+      <p>If you never tap Send, nothing is transmitted: your draft remains only on this device, and you can erase it by starting a new application or by deleting the app.</p>
+      <h3 class="metal-title">The Work Zone</h3>
+      <p>Work Zone accounts, posts, clock records, reports, credentials, reminders and quick incident reports are stored ONLY on this device (local mode). The app does not upload them to Capitol Security or to anyone else, and they are not shared with other devices. Deleting your account inside the app erases your account and your data from this device.</p>
+      <h3 class="metal-title">Camera, photos and location</h3>
+      <p>The app uses the camera and your photo library only when you choose a photo (application, credentials, reports). Your location is recorded only when you clock in or out or send a report from the Work Zone, to verify service at your assigned post.</p>
+      <h3 class="metal-title">No tracking, no ads</h3>
+      <p>This app contains no analytics, no advertising and no third-party trackers. We do not sell your personal information, and we do not share it for marketing.</p>
+      <h3 class="metal-title">Services you choose to open</h3>
+      <p>Some buttons open services run by others — for example the live chat (Re:amaze), maps, WhatsApp, Facebook, Instagram and the gallery video (Vimeo). When you use them, their own privacy policies apply.</p>
+      <h3 class="metal-title">Your choices and contact</h3>
+      <p>You are never required to send an application through the app. Questions about your information: info@capitolsecurity.net · (305) 521-8700 · 7760 West 20th Avenue #3, Hialeah, FL 33016.</p>
+      <p>If this policy changes, the updated version will appear here with its new effective date.</p>
+      <button class="btn btn-navy" onclick="showView('home')">Back to Home</button>
+    </div>
+  </section>
 </main>
 
 <div id="lightbox">
@@ -691,6 +766,38 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- ============ In-page calendar popover (v1.3) ============ -->
+<div class="cal-pop" id="cal-pop" hidden>
+  <div class="cal-card" role="dialog" aria-modal="true" aria-label="Choose a date">
+    <div class="cal-head">
+      <button type="button" class="cal-nav" onclick="calNav(-1)" aria-label="Previous month">&#8249;</button>
+      <div class="cal-title" id="cal-title">Month</div>
+      <button type="button" class="cal-nav" onclick="calNav(1)" aria-label="Next month">&#8250;</button>
+    </div>
+    <div class="cal-dow"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="cal-foot">
+      <button type="button" class="btn btn-ghost" onclick="calClose()">Cancel</button>
+      <button type="button" class="btn btn-outline" onclick="calToday()">Today</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Send consent sheet (v1.3 — App Store 5.1.1) ============ -->
+<div class="cal-pop" id="consent-pop" hidden>
+  <div class="cal-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+    <h3 class="metal-title" id="consent-title" style="margin-top:0;">Before you send</h3>
+    <p>Your application — including your personal details, your photo and your signature — will be transmitted to <b>Security Online Solutions (SOS)</b>, the company that operates the official application system used by Capitol Security Services, so it can be processed.</p>
+    <p class="small">Nothing is sent until you agree below and tap Send. Your draft stays on this device either way.</p>
+    <label class="consent-check"><input type="checkbox" id="consent-agree" onchange="consentToggle(this)"><span>I agree to send my application to Security Online Solutions (SOS) for processing.</span></label>
+    <div class="cal-foot">
+      <button type="button" class="btn btn-ghost" onclick="consentCancel()">Cancel</button>
+      <button type="button" class="btn btn-gold" id="consent-send" disabled onclick="consentConfirm()">Send My Application</button>
+    </div>
+    <p class="small" style="text-align:center; margin-top:10px;"><button type="button" class="foot-link" onclick="consentCancel(); showView('privacy');">Read our Privacy Policy</button></p>
+  </div>
+</div>
 
 <nav id="tabbar">
   <button data-view="home" class="sel" onclick="showView('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
@@ -1190,7 +1297,7 @@ const I18N_ES = {
   'Invalid username or password.': 'Usuario o contraseña incorrectos.',
   'Opening your email app to complete sign-up.': 'Abriendo tu app de correo para completar el registro.',
   'Please enter a valid email.': 'Por favor ingresa un correo válido.',
-  'Version 1.0 works in local mode: accounts and data stay on this device.': 'La versión 1.0 funciona en modo local: las cuentas y los datos permanecen en este dispositivo.',
+  'Local mode: accounts and data stay only on this device.': 'Modo local: las cuentas y los datos permanecen solo en este dispositivo.',
   'Full access — local mode': 'Acceso completo — modo local',
   'Accounts': 'Cuentas',
   'Posts': 'Puestos',
@@ -1224,7 +1331,8 @@ const I18N_ES = {
   'Our Partner': 'Nuestro socio',
   'Our Partner — Security Online Solutions': 'Nuestro socio — Security Online Solutions',
   'Security Online Solutions (SOS) is a proud partner of Capitol Security Services. Through its all-in-one platform and mobile application, SOS supports our team in carrying out essential operational functions — from employment applications and guard scheduling to live GPS patrol tracking, QR/NFC checkpoint verification, and incident reporting with photos — helping us deliver professional, accountable security services to every client.': 'Security Online Solutions (SOS) es un orgulloso socio de Capitol Security Services. A través de su plataforma integral y su aplicación móvil, SOS apoya a nuestro equipo en funciones operativas esenciales — desde solicitudes de empleo y programación de guardias hasta rastreo GPS de patrullas en vivo, verificación de puntos de control QR/NFC y reportes de incidentes con fotos — ayudándonos a brindar servicios de seguridad profesionales y responsables a cada cliente.',
-  'Get the SOS Guard app for your phone:': 'Descarga la app SOS Guard en tu teléfono:',
+  'Get the SOS Guard app for iPhone:': 'Descarga la app SOS Guard para iPhone:',
+  'Download on the App Store': 'Descargar en el App Store',
   'supervisor': 'supervisor',
   'guard': 'guardia',
   'client': 'cliente',
@@ -1274,6 +1382,97 @@ const I18N_ES = {
   'Concealed / Firearm': 'Porte oculto / Arma de fuego',
   'Shotgun Waiver': 'Exención de escopeta'
 };
+/* ===== v1.3 dictionary — consent, privacy policy, calendar, Work Zone
+   native features (biometric lock, reminders, credentials, quick
+   reports, account deletion), Website button ===== */
+Object.assign(I18N_ES, {
+  'Website': 'Sitio web',
+  'Privacy Policy': 'Política de Privacidad',
+  'Before you send': 'Antes de enviar',
+  'Your application — including your personal details, your photo and your signature — will be transmitted to': 'Tu solicitud — incluidos tus datos personales, tu foto y tu firma — se transmitirá a',
+  ', the company that operates the official application system used by Capitol Security Services, so it can be processed.': ', la empresa que opera el sistema oficial de solicitudes que utiliza Capitol Security Services, para que pueda procesarse.',
+  'Nothing is sent until you agree below and tap Send. Your draft stays on this device either way.': 'Nada se envía hasta que aceptes abajo y toques Enviar. Tu borrador permanece en este dispositivo de cualquier manera.',
+  'I agree to send my application to Security Online Solutions (SOS) for processing.': 'Acepto enviar mi solicitud a Security Online Solutions (SOS) para su procesamiento.',
+  'Read our Privacy Policy': 'Lee nuestra Política de Privacidad',
+  'Capitol Security Services (“Capitol Security”, “we”) respects your privacy. This policy explains, in plain language, what this app does with your information. It was written from how the app actually works.': 'Capitol Security Services (“Capitol Security”, “nosotros”) respeta tu privacidad. Esta política explica, en lenguaje sencillo, qué hace esta app con tu información. Fue redactada a partir de cómo funciona realmente la app.',
+  'Effective: November 28, 2026': 'Vigente desde el 28 de noviembre de 2026',
+  'The employment application': 'La solicitud de empleo',
+  'When you fill out the employment application in this app, the information stays on your device as a draft until you decide to send it. The application asks for your name and contact details, date of birth, address, a photo of yourself, credential and license details (with photos), work and education history, references, and your drawn signature.': 'Cuando completas la solicitud de empleo en esta app, la información permanece en tu dispositivo como borrador hasta que decidas enviarla. La solicitud pide tu nombre y datos de contacto, fecha de nacimiento, dirección, una foto tuya, datos de credenciales y licencias (con fotos), historial laboral y educativo, referencias y tu firma dibujada.',
+  'When — and only when — you tap “Send My Application” and confirm on the consent screen, the app transmits your application (including your photo and your signature) to Security Online Solutions (SOS), the company that operates the official application system used by Capitol Security, so your application can be processed. SOS handles it under its own terms and privacy practices.': 'Cuando — y solo cuando — tocas “Enviar mi solicitud” y confirmas en la pantalla de consentimiento, la app transmite tu solicitud (incluidas tu foto y tu firma) a Security Online Solutions (SOS), la empresa que opera el sistema oficial de solicitudes que utiliza Capitol Security, para que tu solicitud pueda procesarse. SOS la maneja bajo sus propios términos y prácticas de privacidad.',
+  'If you never tap Send, nothing is transmitted: your draft remains only on this device, and you can erase it by starting a new application or by deleting the app.': 'Si nunca tocas Enviar, nada se transmite: tu borrador permanece solo en este dispositivo y puedes borrarlo iniciando una nueva solicitud o eliminando la app.',
+  'Work Zone accounts, posts, clock records, reports, credentials, reminders and quick incident reports are stored ONLY on this device (local mode). The app does not upload them to Capitol Security or to anyone else, and they are not shared with other devices. Deleting your account inside the app erases your account and your data from this device.': 'Las cuentas, puestos, registros de entrada y salida, reportes, credenciales, recordatorios y reportes rápidos de incidente de la zona de trabajo se guardan SOLO en este dispositivo (modo local). La app no los sube a Capitol Security ni a nadie más, y no se comparten con otros dispositivos. Eliminar tu cuenta dentro de la app borra tu cuenta y tus datos de este dispositivo.',
+  'Camera, photos and location': 'Cámara, fotos y ubicación',
+  'The app uses the camera and your photo library only when you choose a photo (application, credentials, reports). Your location is recorded only when you clock in or out or send a report from the Work Zone, to verify service at your assigned post.': 'La app usa la cámara y tu biblioteca de fotos solo cuando eliges una foto (solicitud, credenciales, reportes). Tu ubicación se registra solo cuando marcas entrada o salida o envías un reporte desde la zona de trabajo, para verificar el servicio en tu puesto asignado.',
+  'No tracking, no ads': 'Sin rastreo, sin anuncios',
+  'This app contains no analytics, no advertising and no third-party trackers. We do not sell your personal information, and we do not share it for marketing.': 'Esta app no contiene analíticas, ni publicidad, ni rastreadores de terceros. No vendemos tu información personal ni la compartimos con fines de mercadeo.',
+  'Services you choose to open': 'Servicios que tú eliges abrir',
+  'Some buttons open services run by others — for example the live chat (Re:amaze), maps, WhatsApp, Facebook, Instagram and the gallery video (Vimeo). When you use them, their own privacy policies apply.': 'Algunos botones abren servicios operados por otros — por ejemplo el chat en vivo (Re:amaze), mapas, WhatsApp, Facebook, Instagram y el video de la galería (Vimeo). Cuando los usas, aplican sus propias políticas de privacidad.',
+  'Your choices and contact': 'Tus opciones y contacto',
+  'You are never required to send an application through the app. Questions about your information: info@capitolsecurity.net · (305) 521-8700 · 7760 West 20th Avenue #3, Hialeah, FL 33016.': 'Nunca estás obligado a enviar una solicitud a través de la app. Preguntas sobre tu información: info@capitolsecurity.net · (305) 521-8700 · 7760 West 20th Avenue #3, Hialeah, FL 33016.',
+  'If this policy changes, the updated version will appear here with its new effective date.': 'Si esta política cambia, la versión actualizada aparecerá aquí con su nueva fecha de vigencia.',
+  'Back to Home': 'Volver al inicio',
+  'January': 'Enero', 'February': 'Febrero', 'March': 'Marzo', 'April': 'Abril', 'May': 'Mayo', 'June': 'Junio',
+  'July': 'Julio', 'August': 'Agosto', 'September': 'Septiembre', 'October': 'Octubre', 'November': 'Noviembre', 'December': 'Diciembre',
+  'Today': 'Hoy',
+  'Work Zone — Locked': 'Zona de trabajo — Bloqueada',
+  'Work Zone Locked': 'Zona de trabajo bloqueada',
+  'Signed in as': 'Sesión iniciada como',
+  '. Unlock with': '. Desbloquea con',
+  'to continue.': 'para continuar.',
+  'Unlock with Face ID': 'Desbloquear con Face ID',
+  'Unlock with Touch ID': 'Desbloquear con Touch ID',
+  'Or use your password': 'O usa tu contraseña',
+  'Incorrect password.': 'Contraseña incorrecta.',
+  'Unlock with Password': 'Desbloquear con contraseña',
+  'Unlocked.': 'Desbloqueado.',
+  'Biometric unlock did not complete. Use your password.': 'El desbloqueo biométrico no se completó. Usa tu contraseña.',
+  'Biometrics are not available here. Use your password.': 'La biometría no está disponible aquí. Usa tu contraseña.',
+  'My Reminders': 'Mis recordatorios',
+  'No reminders scheduled on this device.': 'No hay recordatorios programados en este dispositivo.',
+  'Reminders are delivered by this device only — no server is involved.': 'Los recordatorios los entrega solo este dispositivo — no interviene ningún servidor.',
+  'Reminder cancelled.': 'Recordatorio cancelado.',
+  'My Credentials': 'Mis credenciales',
+  'Register a license or certification and the app will remind you on this device before it expires (30, 7 and 1 day before, and on the day).': 'Registra una licencia o certificación y la app te avisará en este dispositivo antes de que venza (30, 7 y 1 día antes, y el mismo día).',
+  'Expires:': 'Vence:',
+  'Credential name': 'Nombre de la credencial',
+  'Expiration date': 'Fecha de vencimiento',
+  'Save Credential & Reminders': 'Guardar credencial y recordatorios',
+  'Give the credential a name.': 'Dale un nombre a la credencial.',
+  'Enter a valid expiration date (mm/dd/yyyy).': 'Ingresa una fecha de vencimiento válida (mm/dd/aaaa).',
+  'Credential saved.': 'Credencial guardada.',
+  'Delete this credential and its reminders?': '¿Eliminar esta credencial y sus recordatorios?',
+  'Credential deleted.': 'Credencial eliminada.',
+  'Shift Reminder': 'Recordatorio de turno',
+  'Set a one-time reminder on this device for an upcoming shift.': 'Programa un recordatorio único en este dispositivo para un turno próximo.',
+  'Date': 'Fecha', 'Time': 'Hora', 'Note': 'Nota',
+  'Set Reminder': 'Programar recordatorio',
+  'Pick a date and a time.': 'Elige una fecha y una hora.',
+  'That time is in the past.': 'Esa hora ya pasó.',
+  'Reminder set.': 'Recordatorio programado.',
+  'Notifications are off for this app. Enable them in iPhone Settings to use reminders.': 'Las notificaciones están desactivadas para esta app. Actívalas en Ajustes del iPhone para usar recordatorios.',
+  'Reminders work inside the iPhone app.': 'Los recordatorios funcionan dentro de la app del iPhone.',
+  'Quick Incident Report': 'Reporte rápido de incidente',
+  'A fast on-device log: photo, note and automatic date & time. Saved ONLY on this device — it is not sent to the office or to any server from here.': 'Un registro rápido en el dispositivo: foto, nota y fecha y hora automáticas. Se guarda SOLO en este dispositivo — desde aquí no se envía a la oficina ni a ningún servidor.',
+  'What happened?': '¿Qué pasó?',
+  'Save Quick Report': 'Guardar reporte rápido',
+  'Saved on this device': 'Guardado en este dispositivo',
+  'No quick reports saved yet.': 'Aún no hay reportes rápidos guardados.',
+  'Write a note or attach a photo.': 'Escribe una nota o adjunta una foto.',
+  'Quick report saved on this device.': 'Reporte rápido guardado en este dispositivo.',
+  'Delete this quick report from this device?': '¿Eliminar este reporte rápido de este dispositivo?',
+  'Officer:': 'Oficial:',
+  'My Account': 'Mi cuenta',
+  '· User:': '· Usuario:',
+  '· Role:': '· Rol:',
+  'Delete My Account': 'Eliminar mi cuenta',
+  'Deleting your account erases it and your data from this device. It cannot be undone.': 'Eliminar tu cuenta la borra junto con tus datos de este dispositivo. No se puede deshacer.',
+  'This is the only supervisor account on this device, so it cannot be deleted — the app would be left with no supervisor. Create another supervisor account first.': 'Esta es la única cuenta de supervisor en este dispositivo, así que no se puede eliminar — la app quedaría sin ningún supervisor. Crea primero otra cuenta de supervisor.',
+  'Back': 'Atrás',
+  'This is permanent.': 'Esto es permanente.',
+  'Your account, your quick incident reports, your credentials and your reminders will be erased from this device. Your filed reports and clock records on this device will be erased too.': 'Tu cuenta, tus reportes rápidos de incidente, tus credenciales y tus recordatorios se borrarán de este dispositivo. Tus reportes registrados y registros de entrada y salida en este dispositivo también se borrarán.',
+  'Yes — Delete Everything': 'Sí — Eliminar todo',
+  'Your account and data were deleted from this device.': 'Tu cuenta y tus datos se eliminaron de este dispositivo.'
+});
 let LANG = 'en';
 try { LANG = localStorage.getItem('cs_lang') || 'en'; } catch (e) {}
 function T(s){ return (LANG === 'es' && I18N_ES[s]) ? I18N_ES[s] : s; }
@@ -1433,18 +1632,77 @@ function dpResolve(path){
   return { obj: obj, key: parts[parts.length - 1] };
 }
 function dpAssign(path, val){ const r = dpResolve(path); r.obj[r.key] = val; saveDraft(); }
-function dpOpen(id){
-  const d = document.getElementById(id); if (!d) return;
-  try { if (d.showPicker) { d.showPicker(); return; } } catch (e) {}
-  d.focus(); d.click();
+/* ---------- In-page calendar (v1.3) ----------
+   The v1.2 mechanism (a hidden <input type="date"> + showPicker() /
+   programmatic click) is IGNORED by iOS inside WKWebView — the buttons
+   were dead on the real iPhone. This popover is drawn by the app itself,
+   so a real user tap always opens it, and the chosen day is written
+   through the exact same data path as typing (dpAssign for wizard
+   fields; the input's own value for Work Zone fields). */
+const CAL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+let calCtx = null;
+function parseDateStr(v){
+  const m = String(v == null ? '' : v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return null;
+  const mo = +m[1], d = +m[2], y = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  return { m: mo, d: d, y: y };
 }
-function dpSet(dateInput, path, textId){
-  const v = dateInput.value; if (!v) return;
-  const p = v.split('-'); if (p.length !== 3) return;
-  const out = p[1] + '/' + p[2] + '/' + p[0];
-  dpAssign(path, out);
-  const t = document.getElementById(textId); if (t) t.value = out;
-  if (typeof refreshStepStatus === 'function') refreshStepStatus();
+function calOpen(textId, mode, arg){
+  const t = document.getElementById(textId);
+  const cur = t ? parseDateStr(t.value) : null;
+  const now = new Date();
+  calCtx = { textId: textId, mode: mode, arg: arg,
+    year: cur ? cur.y : now.getFullYear(), month: cur ? cur.m - 1 : now.getMonth(), sel: cur };
+  calRender();
+  document.getElementById('cal-pop').hidden = false;
+}
+function calRender(){
+  if (!calCtx) return;
+  document.getElementById('cal-title').textContent = T(CAL_MONTHS[calCtx.month]) + ' ' + calCtx.year;
+  const first = new Date(calCtx.year, calCtx.month, 1);
+  const startDow = first.getDay();
+  const daysIn = new Date(calCtx.year, calCtx.month + 1, 0).getDate();
+  const daysPrev = new Date(calCtx.year, calCtx.month, 0).getDate();
+  const today = new Date();
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const dayNum = i - startDow + 1;
+    let d, m = calCtx.month, y = calCtx.year, dim = false;
+    if (dayNum < 1) { d = daysPrev + dayNum; m -= 1; dim = true; }
+    else if (dayNum > daysIn) { d = dayNum - daysIn; m += 1; dim = true; }
+    else d = dayNum;
+    if (m < 0) { m = 11; y -= 1; } if (m > 11) { m = 0; y += 1; }
+    const isSel = calCtx.sel && calCtx.sel.y === y && calCtx.sel.m === m + 1 && calCtx.sel.d === d;
+    const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
+    cells += '<button type="button" class="cal-day' + (dim ? ' dim' : '') + (isSel ? ' sel' : '') + (isToday ? ' today' : '') +
+      '" onclick="calPick(' + y + ',' + m + ',' + d + ')">' + d + '</button>';
+    if (i >= 35 && (dayNum + 7 - startDow) > daysIn + 7) break; /* never a 7th empty week */
+  }
+  document.getElementById('cal-grid').innerHTML = cells;
+}
+function calNav(dir){
+  if (!calCtx) return;
+  calCtx.month += dir;
+  if (calCtx.month < 0) { calCtx.month = 11; calCtx.year -= 1; }
+  if (calCtx.month > 11) { calCtx.month = 0; calCtx.year += 1; }
+  calRender();
+}
+function calPick(y, m, d){
+  const p2 = n => (n < 10 ? '0' : '') + n;
+  calApply(p2(m + 1) + '/' + p2(d) + '/' + y);
+  calClose();
+}
+function calToday(){ const t = new Date(); calPick(t.getFullYear(), t.getMonth(), t.getDate()); }
+function calClose(){ const p = document.getElementById('cal-pop'); if (p) p.hidden = true; calCtx = null; }
+function calApply(out){
+  if (!calCtx) return;
+  const t = document.getElementById(calCtx.textId);
+  if (t) { t.value = out; t.dispatchEvent(new Event('change', { bubbles: true })); }
+  if (calCtx.mode === 'wizard') {
+    dpAssign(calCtx.arg, out);
+    if (typeof refreshStepStatus === 'function') refreshStepStatus();
+  }
 }
 function dateNormalize(el, path){
   const fixed = normalizeDateStr(el.value);
@@ -1453,8 +1711,7 @@ function dateNormalize(el, path){
   if (typeof refreshStepStatus === 'function') refreshStepStatus();
 }
 function dateControls(path, textId){
-  return '<button type="button" class="dp-btn" aria-label="Pick a date" onclick="dpOpen(\'dp-' + textId + '\')">&#128197;</button>' +
-    '<input type="date" class="dp-hidden" id="dp-' + textId + '" onchange="dpSet(this,\'' + path + '\',\'' + textId + '\')">';
+  return '<button type="button" class="dp-btn" aria-label="Pick a date" onclick="calOpen(\'' + textId + '\',\'wizard\',\'' + path + '\')">&#128197;</button>';
 }
 
 /* ---------- reusable field builders ---------- */
@@ -2120,6 +2377,24 @@ function passScreenHTML(){
   return h;
 }
 function sendToSOS(){
+  /* v1.3 consent gate (App Store 5.1.1): NOTHING is transmitted until
+     the applicant sees exactly who receives the application — Security
+     Online Solutions (SOS) — and explicitly agrees. The checkbox starts
+     unchecked on every attempt, and Send stays disabled without it. */
+  const agree = document.getElementById('consent-agree');
+  if (agree) agree.checked = false;
+  const send = document.getElementById('consent-send');
+  if (send) send.disabled = true;
+  document.getElementById('consent-pop').hidden = false;
+}
+function consentToggle(box){ document.getElementById('consent-send').disabled = !box.checked; }
+function consentCancel(){ document.getElementById('consent-pop').hidden = true; }
+function consentConfirm(){
+  if (!document.getElementById('consent-agree').checked) return;
+  consentCancel();
+  doSendToSOS();
+}
+function doSendToSOS(){
   sosState = {phase: 'sending', steps: {}, notes: [], confirmation: '', error: '', warnings: []};
   renderApply();
   const ok = bridge('sos', {data: JSON.stringify(sosPayload())});
@@ -2211,11 +2486,14 @@ function renderWork(){
   const root = $('#work-root');
   const u = currentUser();
   if (!u) { root.innerHTML = loginHTML() + sosPartnerHTML(); return; }
+  if (typeof bioLockApplies === 'function' && bioLockApplies() && !bioUnlocked) { root.innerHTML = lockHTML(u) + sosPartnerHTML(); return; }
   if (u.role === 'supervisor') root.innerHTML = supervisorHTML(u) + sosPartnerHTML();
   else if (u.role === 'guard') root.innerHTML = guardHTML(u) + sosPartnerHTML();
   else root.innerHTML = clientHTML(u) + sosPartnerHTML();
   const prev = document.getElementById('gr-photos-preview');
   if (prev) prev.innerHTML = reportPhotos.map(p => '<img src="' + p + '" alt="Report photo">').join('');
+  const qp = document.getElementById('qr-photo-preview');
+  if (qp && typeof quickPhoto !== 'undefined' && quickPhoto) qp.innerHTML = '<img src="' + quickPhoto + '" alt="Quick report photo">';
 }
 function loginHTML(){
   return '<h2 class="sec-title">Work Zone — Sign In</h2>' +
@@ -2225,7 +2503,7 @@ function loginHTML(){
     '<label class="flabel" for="li-pass">Password</label><input type="password" id="li-pass" autocomplete="current-password">' +
     '<div class="err" id="li-err">Invalid username or password.</div>' +
     '<button class="btn btn-gold" onclick="doLogin()">Sign In</button>' +
-    '<p class="small" style="margin-top:8px;">Version 1.0 works in local mode: accounts and data stay on this device.</p></div>';
+    '<p class="small" style="margin-top:8px;">Local mode: accounts and data stay only on this device.</p></div>';
 }
 function doLogin(){
   const user = document.getElementById('li-user').value.trim();
@@ -2233,9 +2511,10 @@ function doLogin(){
   const acc = accounts().find(a => a.user.toLowerCase() === user.toLowerCase() && a.pass === pass);
   if (!acc) { document.getElementById('li-err').classList.add('show'); return; }
   session = {userId: acc.id}; store('cs_session', session);
-  reportPhotos = []; renderWork(); toast(T('Welcome, ') + acc.name + '.');
+  bioUnlocked = true; /* a fresh password sign-in counts as unlocked for this foreground session */
+  reportPhotos = []; quickPhoto = ''; renderWork(); toast(T('Welcome, ') + acc.name + '.');
 }
-function doLogout(){ session = null; store('cs_session', null); reportPhotos = []; renderWork(); }
+function doLogout(){ session = null; store('cs_session', null); bioUnlocked = false; reportPhotos = []; quickPhoto = ''; renderWork(); }
 /* ---------- Our Partner: SOS Online Solutions (v1.2 — content approved
    by Erislandy word for word, see NOTAS-DISENO.md) ---------- */
 function sosPartnerHTML(){
@@ -2243,13 +2522,10 @@ function sosPartnerHTML(){
     '<div class="card gold-top">' +
     '<h3 class="metal-title" style="margin-bottom:8px;">Our Partner — Security Online Solutions</h3>' +
     '<p>Security Online Solutions (SOS) is a proud partner of Capitol Security Services. Through its all-in-one platform and mobile application, SOS supports our team in carrying out essential operational functions — from employment applications and guard scheduling to live GPS patrol tracking, QR/NFC checkpoint verification, and incident reporting with photos — helping us deliver professional, accountable security services to every client.</p>' +
-    '<p class="small" style="margin-bottom:8px;">Get the SOS Guard app for your phone:</p>' +
+    '<p class="small" style="margin-bottom:8px;">Get the SOS Guard app for iPhone:</p>' +
     '<div style="display:flex; align-items:center; gap:12px;">' +
       '<img src="img/sos-logo.jpg" alt="SOS Online Solutions logo" style="width:56px; height:56px; border-radius:14px; object-fit:cover; flex:none;">' +
-      '<div class="btn-row" style="flex:1; margin:0;">' +
-        '<button class="btn btn-navy" style="margin:0;" onclick="openExt(\'https://apps.apple.com/us/app/app-sos-guard/id1494643829\')">iOS</button>' +
-        '<button class="btn btn-green" style="margin:0;" onclick="openExt(\'https://play.google.com/store/apps/details?id=com.securityonlinesolutions.guard&pcampaignid=web_share\')">Android</button>' +
-      '</div>' +
+      '<button class="btn btn-navy" style="margin:0; flex:1;" onclick="openExt(\'https://apps.apple.com/us/app/app-sos-guard/id1494643829\')">Download on the App Store</button>' +
     '</div></div>';
 }
 function panelHead(u, subtitle){
@@ -2303,6 +2579,7 @@ function guardHTML(u){
       myClocks.slice(0, 10).map(c => '<tr><td><b>' + (c.kind === 'in' ? 'IN' : 'OUT') + '</b></td><td>' + fmtDT(c.ts) + '</td><td class="kv">' + (c.lat != null ? c.lat + ', ' + c.lng : 'No location') + '</td></tr>').join('') +
       '</table></div>';
   }
+  h += quickCardHTML(u) + credCardHTML(u) + shiftCardHTML(u) + remindersCardHTML(u) + myAccountHTML(u);
   return h;
 }
 function doClock(kind){
@@ -2339,12 +2616,14 @@ function clientHTML(u){
   let h = panelHead(u, post ? 'Your property: ' + post.name : 'No property linked');
   if (!post) {
     h += '<div class="note-box">Your account is not linked to a property yet. Please contact Capitol Security.</div>';
+    h += myAccountHTML(u);
     return h;
   }
   h += '<div class="card"><h3 class="metal-title">' + esc(post.name) + '</h3><p class="kv">' + esc(post.address || '') + '</p></div>';
   const list = reports().filter(r => r.postId === post.id).sort((a, b) => b.ts - a.ts);
   h += '<h2 class="sec-title">Service Reports</h2>' +
     (list.length ? list.map(r => reportCard(r, true)).join('') : '<p class="small">No reports for your property yet.</p>');
+  h += myAccountHTML(u);
   return h;
 }
 
@@ -2356,6 +2635,7 @@ function supervisorHTML(u){
       '<button class="' + (wTab === t ? 'sel' : '') + '" onclick="setWTab(\'' + t + '\')">' +
       {reports: 'Reports', clocks: 'Clock Records', posts: 'Posts', accounts: 'Accounts'}[t] + '</button>').join('') + '</div>' +
     '<div id="wtab-body">' + wtabHTML() + '</div>';
+  h += quickCardHTML(u) + credCardHTML(u) + shiftCardHTML(u) + remindersCardHTML(u) + myAccountHTML(u);
   return h;
 }
 function setWTab(t){ wTab = t; renderWork(); }
@@ -2424,6 +2704,7 @@ function supCreateAccount(){
 }
 function supDeleteAccount(id){
   if (!confirm(T('Delete this account?'))) return;
+  if (typeof deleteUserData === 'function') deleteUserData(id);
   saveAccounts(accounts().filter(a => a.id !== id)); renderWork();
 }
 function supChangePass(){
@@ -2436,8 +2717,296 @@ function supChangePass(){
   toast('Password changed.');
 }
 
+/* ============================================================
+   v1.3 — WORK ZONE NATIVE FEATURES (App Store reinforcement)
+   1) Biometric lock (Face ID / Touch ID) via the native shell
+      (LAContext). The password remains the fallback — and the
+      only route when the device has no biometrics.
+   2) LOCAL notifications via the native shell
+      (UNUserNotificationCenter): credential-expiry reminders
+      (30 / 7 / 1 / 0 days before, 9:00 AM) and one-time shift
+      reminders. No server, no APNs. The app keeps a registry of
+      what it scheduled (cs_reminders) so each user sees and can
+      cancel their own; scheduling only registers after the
+      native side confirms (permission asked in context there).
+   3) Quick incident reports: photo + note + automatic stamp,
+      stored ONLY on this device (cs_quick), never sent.
+   4) Full self-service account deletion (cs_accounts + the
+      user's quick reports, credentials, reminders — with their
+      native notifications cancelled — filed reports and clock
+      records), double-confirmed; the ONLY supervisor account on
+      the device cannot be deleted (the app would be left with
+      no supervisor).
+   ============================================================ */
+
+/* ---------- 1) Biometric lock ---------- */
+let bioState = { checked: false, available: false, type: 'none' };
+let bioUnlocked = false;
+let bioPending = null;
+function bioLockApplies(){
+  return bioState.checked && bioState.available && read('cs_bio_lock', true) !== false;
+}
+window.__capBioStatus = function(m){
+  bioState = { checked: true, available: !!(m && m.available), type: (m && m.type) || 'none' };
+  const wv = document.getElementById('view-work');
+  if (wv && wv.classList.contains('active')) renderWork();
+};
+window.__capBioResult = function(m){
+  if (bioPending) { const p = bioPending; bioPending = null; p(!!(m && m.ok)); }
+};
+window.__capAppState = function(state){
+  if (state === 'background') bioUnlocked = false;
+  if (state === 'foreground') {
+    const wv = document.getElementById('view-work');
+    if (wv && wv.classList.contains('active')) renderWork();
+  }
+};
+function lockHTML(u){
+  const kind = bioState.type === 'face' ? 'Face ID' : 'Touch ID';
+  return '<h2 class="sec-title">Work Zone — Locked</h2>' +
+    '<div class="card gold-top" style="text-align:center;">' +
+    '<div class="lock-ico">&#128272;</div>' +
+    '<h3 class="metal-title">Work Zone Locked</h3>' +
+    '<p>Signed in as <b>' + esc(u.name) + '</b>. Unlock with ' + kind + ' to continue.</p>' +
+    '<button class="btn btn-gold" onclick="bioUnlock()">Unlock with ' + kind + '</button>' +
+    '<label class="flabel" for="lk-pass" style="text-align:left;">Or use your password</label>' +
+    '<input type="password" id="lk-pass" autocomplete="current-password">' +
+    '<div class="err" id="lk-err">Incorrect password.</div>' +
+    '<button class="btn btn-navy" onclick="bioPassUnlock()">Unlock with Password</button>' +
+    '<button class="btn btn-ghost" onclick="doLogout()">Sign Out</button></div>';
+}
+function bioUnlock(){
+  bioPending = function(ok){
+    if (ok) { bioUnlocked = true; renderWork(); toast('Unlocked.'); }
+    else toast('Biometric unlock did not complete. Use your password.');
+  };
+  if (!bridge('bioAuth', { reason: 'Unlock the Capitol Security Work Zone' })) {
+    bioPending = null;
+    toast('Biometrics are not available here. Use your password.');
+  }
+}
+function bioPassUnlock(){
+  const u = currentUser(); if (!u) return;
+  const v = document.getElementById('lk-pass').value;
+  if (v === u.pass) { bioUnlocked = true; renderWork(); toast('Unlocked.'); }
+  else document.getElementById('lk-err').classList.add('show');
+}
+
+/* ---------- 2) Local notifications ---------- */
+function notifSupported(){
+  return !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge);
+}
+let notifyWaiter = null;
+const notifyQueue = [];
+let notifyBusy = false;
+window.__capNotifyResult = function(m){
+  if (notifyWaiter) { const w = notifyWaiter; notifyWaiter = null; w(m || {}); }
+};
+function notifyCall(action, payload, cb){
+  if (!notifSupported()) { if (cb) cb({ ok: false, error: 'app-only' }); return; }
+  notifyQueue.push({ action: action, payload: payload, cb: cb });
+  pumpNotify();
+}
+function pumpNotify(){
+  if (notifyBusy || !notifyQueue.length) return;
+  const job = notifyQueue[0];
+  notifyBusy = true;
+  notifyWaiter = function(m){
+    notifyQueue.shift(); notifyBusy = false;
+    if (job.cb) job.cb(m);
+    pumpNotify();
+  };
+  bridge(job.action, job.payload);
+}
+function reminders(){ return read('cs_reminders', []); }
+function addReminder(r){
+  const all = reminders();
+  if (!all.some(x => x.id === r.id)) { all.push(r); store('cs_reminders', all); }
+}
+function cancelReminder(id, silent){
+  store('cs_reminders', reminders().filter(r => r.id !== id));
+  notifyCall('notifyCancel', { id: id }, function(){});
+  if (!silent) { renderWork(); toast('Reminder cancelled.'); }
+}
+function remindersCardHTML(u){
+  const mine = reminders().filter(r => r.userId === u.id).sort((a, b) => a.ts - b.ts);
+  return '<div class="card"><h3 class="metal-title">My Reminders</h3>' +
+    (mine.length ? mine.map(r => '<div class="rem-row"><div style="flex:1;"><b>' + esc(r.label) + '</b><br><span class="kv">' + fmtDT(r.ts) + '</span></div>' +
+      '<button class="btn btn-red rem-x" onclick="cancelReminder(\'' + r.id + '\')">Cancel</button></div>').join('')
+      : '<p class="small">No reminders scheduled on this device.</p>') +
+    '<p class="small">Reminders are delivered by this device only — no server is involved.</p></div>';
+}
+
+/* ---------- Credentials with expiry reminders ---------- */
+function credentials(){ return read('cs_credentials', []); }
+function saveCredentials(c){ store('cs_credentials', c); }
+function credCardHTML(u){
+  const mine = credentials().filter(c => c.userId === u.id);
+  return '<div class="card gold-top"><h3 class="metal-title">My Credentials</h3>' +
+    '<p class="small">Register a license or certification and the app will remind you on this device before it expires (30, 7 and 1 day before, and on the day).</p>' +
+    mine.map(c => '<div class="rem-row"><div style="flex:1;"><b>' + esc(c.name) + '</b><br><span class="kv">Expires: ' + esc(c.expiration) + '</span></div>' +
+      '<button class="btn btn-red rem-x" onclick="deleteCredential(\'' + c.id + '\')">Delete</button></div>').join('') +
+    '<label class="flabel" for="wc-name">Credential name</label><input type="text" id="wc-name" placeholder="Ex. Security Officer License">' +
+    '<label class="flabel" for="wc-exp">Expiration date</label>' +
+    '<div class="date-row"><input type="text" id="wc-exp" placeholder="mm/dd/yyyy" onblur="this.value = normalizeDateStr(this.value)">' +
+    '<button type="button" class="dp-btn" aria-label="Pick a date" onclick="calOpen(\'wc-exp\',\'plain\',\'\')">&#128197;</button></div>' +
+    '<button class="btn btn-gold" onclick="saveCredential()">Save Credential &amp; Reminders</button></div>';
+}
+function saveCredential(){
+  const u = currentUser(); if (!u) return;
+  const name = document.getElementById('wc-name').value.trim();
+  const exp = normalizeDateStr(document.getElementById('wc-exp').value.trim());
+  if (!name) { toast('Give the credential a name.'); return; }
+  if (!parseDateStr(exp)) { toast('Enter a valid expiration date (mm/dd/yyyy).'); return; }
+  const cred = { id: uid(), userId: u.id, name: name, expiration: exp };
+  const all = credentials(); all.push(cred); saveCredentials(all);
+  renderWork();
+  scheduleCredentialReminders(cred);
+  toast('Credential saved.');
+}
+function scheduleCredentialReminders(cred){
+  const exp = parseDateStr(cred.expiration); if (!exp) return;
+  const expDay = new Date(exp.y, exp.m - 1, exp.d, 9, 0, 0).getTime();
+  [30, 7, 1, 0].forEach(function(days){
+    const when = expDay - days * 86400000;
+    if (when < Date.now() + 60000) return; /* never schedule the past */
+    const id = 'cred-' + cred.id + '-' + days;
+    const body = cred.name + ' expires on ' + cred.expiration + (days > 1 ? ' — ' + days + ' days left.' : days === 1 ? ' — tomorrow.' : ' — today.');
+    notifyCall('notifySchedule', { id: id, title: 'Credential expiring', body: body, ts: when }, function(res){
+      if (res && res.ok) { addReminder({ id: id, userId: cred.userId, label: cred.name + ' — expires ' + cred.expiration, ts: when }); renderWork(); }
+    });
+  });
+}
+function deleteCredential(id){
+  if (!confirm(T('Delete this credential and its reminders?'))) return;
+  saveCredentials(credentials().filter(c => c.id !== id));
+  reminders().filter(r => r.id.indexOf('cred-' + id + '-') === 0).slice().forEach(r => cancelReminder(r.id, true));
+  renderWork(); toast('Credential deleted.');
+}
+
+/* ---------- Shift reminders ---------- */
+function shiftCardHTML(u){
+  return '<div class="card"><h3 class="metal-title">Shift Reminder</h3>' +
+    '<p class="small">Set a one-time reminder on this device for an upcoming shift.</p>' +
+    '<label class="flabel" for="sr-date">Date</label>' +
+    '<div class="date-row"><input type="text" id="sr-date" placeholder="mm/dd/yyyy" onblur="this.value = normalizeDateStr(this.value)">' +
+    '<button type="button" class="dp-btn" aria-label="Pick a date" onclick="calOpen(\'sr-date\',\'plain\',\'\')">&#128197;</button></div>' +
+    '<label class="flabel" for="sr-time">Time</label><input type="time" id="sr-time">' +
+    '<label class="flabel" for="sr-note">Note</label><input type="text" id="sr-note" placeholder="Ex. Night shift — Doral Warehouse">' +
+    '<button class="btn btn-navy" onclick="saveShiftReminder()">Set Reminder</button></div>';
+}
+function saveShiftReminder(){
+  const u = currentUser(); if (!u) return;
+  const d = parseDateStr(normalizeDateStr(document.getElementById('sr-date').value.trim()));
+  const time = document.getElementById('sr-time').value;
+  const note = document.getElementById('sr-note').value.trim();
+  if (!d || !time) { toast('Pick a date and a time.'); return; }
+  const tp = time.split(':');
+  const when = new Date(d.y, d.m - 1, d.d, +tp[0], +tp[1], 0).getTime();
+  if (when < Date.now() + 30000) { toast('That time is in the past.'); return; }
+  const id = 'shift-' + uid();
+  notifyCall('notifySchedule', { id: id, title: 'Shift reminder', body: note || 'Your shift is coming up.', ts: when }, function(res){
+    if (res && res.ok) {
+      addReminder({ id: id, userId: u.id, label: (note || 'Shift') + ' — ' + fmtDT(when), ts: when });
+      renderWork(); toast('Reminder set.');
+    } else if (res && res.error === 'denied') {
+      toast('Notifications are off for this app. Enable them in iPhone Settings to use reminders.');
+    } else {
+      toast('Reminders work inside the iPhone app.');
+    }
+  });
+}
+
+/* ---------- 3) Quick incident reports (device-only) ---------- */
+let quickPhoto = '';
+function quickReports(){ return read('cs_quick', []); }
+function quickCardHTML(u){
+  const mine = quickReports()
+    .filter(r => u.role === 'supervisor' ? true : r.userId === u.id)
+    .sort((a, b) => b.ts - a.ts);
+  return '<div class="card gold-top"><h3 class="metal-title">Quick Incident Report</h3>' +
+    '<p class="small">A fast on-device log: photo, note and automatic date &amp; time. Saved ONLY on this device — it is not sent to the office or to any server from here.</p>' +
+    '<label class="flabel">Photo</label>' +
+    '<input type="file" id="qr-photo" accept="image/*" onchange="quickPhotoChosen(this)">' +
+    '<div class="thumb-row" id="qr-photo-preview"></div>' +
+    '<label class="flabel" for="qr-note">Note</label>' +
+    '<textarea id="qr-note" placeholder="What happened?"></textarea>' +
+    '<button class="btn btn-gold" onclick="saveQuickReport()">Save Quick Report</button>' +
+    (mine.length ? '<h3 class="metal-title" style="margin-top:14px;">Saved on this device</h3>' + mine.map(quickRowHTML).join('') : '<p class="small" style="margin-top:10px;">No quick reports saved yet.</p>') +
+    '</div>';
+}
+function quickRowHTML(r){
+  return '<div class="rem-row">' + (r.photo ? '<img class="qrep-thumb" src="' + r.photo + '" alt="Quick report photo" onclick="openLBsrc(this.src)">' : '') +
+    '<div style="flex:1;"><b>' + fmtDT(r.ts) + '</b>' + (r.byName ? '<br><span class="kv">Officer: ' + esc(r.byName) + '</span>' : '') +
+    (r.notes ? '<br>' + esc(r.notes) : '') + '</div>' +
+    '<button class="btn btn-red rem-x" onclick="deleteQuickReport(\'' + r.id + '\')">Delete</button></div>';
+}
+function quickPhotoChosen(input){
+  const f = input.files && input.files[0]; if (!f) return;
+  fileToDataURL(f, 900, function(d){
+    quickPhoto = d;
+    const p = document.getElementById('qr-photo-preview');
+    if (p) p.innerHTML = '<img src="' + d + '" alt="Quick report photo">';
+  });
+}
+function saveQuickReport(){
+  const u = currentUser(); if (!u) return;
+  const note = document.getElementById('qr-note').value.trim();
+  if (!note && !quickPhoto) { toast('Write a note or attach a photo.'); return; }
+  const all = quickReports();
+  all.push({ id: uid(), userId: u.id, byName: u.name, postId: u.postId || '', notes: note, photo: quickPhoto, ts: Date.now() });
+  store('cs_quick', all);
+  quickPhoto = ''; renderWork(); toast('Quick report saved on this device.');
+}
+function deleteQuickReport(id){
+  if (!confirm(T('Delete this quick report from this device?'))) return;
+  store('cs_quick', quickReports().filter(r => r.id !== id)); renderWork();
+}
+
+/* ---------- 4) Account deletion (self-service, complete) ---------- */
+function myAccountHTML(u){
+  return '<div class="card"><h3 class="metal-title">My Account</h3>' +
+    '<p class="kv">Signed in as <b>' + esc(u.name) + '</b> · User: <b>' + esc(u.user) + '</b> · Role: <b>' + esc(u.role) + '</b></p>' +
+    '<div id="del-zone">' +
+    '<button class="btn btn-red" onclick="deleteAccountAsk()">Delete My Account</button>' +
+    '<p class="small">Deleting your account erases it and your data from this device. It cannot be undone.</p>' +
+    '</div></div>';
+}
+function deleteAccountAsk(){
+  const u = currentUser(); if (!u) return;
+  if (u.role === 'supervisor' && accounts().filter(a => a.role === 'supervisor').length <= 1) {
+    document.getElementById('del-zone').innerHTML =
+      '<div class="note-box">This is the only supervisor account on this device, so it cannot be deleted — the app would be left with no supervisor. Create another supervisor account first.</div>' +
+      '<button class="btn btn-ghost" onclick="renderWork()">Back</button>';
+    return;
+  }
+  document.getElementById('del-zone').innerHTML =
+    '<div class="note-box"><b>This is permanent.</b> Your account, your quick incident reports, your credentials and your reminders will be erased from this device. Your filed reports and clock records on this device will be erased too.</div>' +
+    '<button class="btn btn-red" onclick="deleteAccountConfirm()">Yes — Delete Everything</button>' +
+    '<button class="btn btn-ghost" onclick="renderWork()">Cancel</button>';
+}
+function deleteUserData(userId){
+  reminders().filter(r => r.userId === userId).forEach(r => notifyCall('notifyCancel', { id: r.id }, function(){}));
+  store('cs_reminders', reminders().filter(r => r.userId !== userId));
+  store('cs_quick', quickReports().filter(r => r.userId !== userId));
+  saveCredentials(credentials().filter(c => c.userId !== userId));
+  store('cs_reports', reports().filter(r => r.userId !== userId));
+  store('cs_clocks', clockRecs().filter(c => c.userId !== userId));
+}
+function deleteAccountConfirm(){
+  const u = currentUser(); if (!u) return;
+  deleteUserData(u.id);
+  saveAccounts(accounts().filter(a => a.id !== u.id));
+  session = null; store('cs_session', null);
+  bioUnlocked = false; reportPhotos = []; quickPhoto = '';
+  renderWork();
+  toast('Your account and data were deleted from this device.');
+}
+
 /* ================= Init ================= */
 showView('home');
+try { bridge('bioStatus'); } catch (e) {}
+try { document.getElementById('cal-pop').addEventListener('click', function(e){ if (e.target === this) calClose(); }); } catch (e) {}
 </script>
 </body>
 </html>

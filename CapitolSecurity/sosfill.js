@@ -1,4 +1,4 @@
-/* Capitol Security — SOS BACKGROUND fill engine (v1.1).
+/* Capitol Security — SOS BACKGROUND fill engine (v1.3).
    Injected by the native shell into a HIDDEN WKWebView that loads the REAL
    SOS employment application (my.securityonlinesolutions.com). The applicant
    never sees this page: they filled the app's clone form and tapped "Send".
@@ -18,8 +18,27 @@
    - Searchable combos are solved by opening the real dropdown, typing in
      its filter and clicking the real option element, then verifying.
    - Every write is verified by reading the field back.
-   - After each step the engine reports the real tally (filled X of Y,
-     needs: [...]) instead of an eternal "filling..." message. */
+
+   v1.3 hardening (learned from the v1.2 failure on a real iPhone: every
+   step-1 field READ BACK as filled, yet real SOS would not advance):
+   - Combo selections are committed with a REAL tap (the full
+     pointerdown/mousedown/pointerup/mouseup/click sequence), because a
+     framework can paint a bare .click() selection on screen without
+     registering it in its internal model.
+   - A combo only counts as filled when the page's MODEL holds the
+     value — proven by the framework's own selected marking on the
+     option (aria-selected / .sel / .selected) or a committed chip —
+     never by display text alone. A keyboard commit (filter +
+     ArrowDown + Enter) is the fallback path.
+   - Phone fields: an unset country selector next to the phone is set
+     to United States/+1 before typing (a perfect number can sit
+     outside the model when the country was never chosen).
+   - After step 1, a sweep reads SOS's OWN visible validation; any
+     field SOS itself flags is re-attempted once with the alternative
+     interactions before the step is reported.
+   - If SOS still refuses to advance, the result names the fields SOS
+     itself flags (its visible "… is Required" errors and aria-invalid
+     fields) — never a generic "would not advance" again. */
 (function () {
   if (window.__capFillRunning) return;
   window.__capFillRunning = true;
@@ -153,6 +172,34 @@
     try { Object.defineProperty(ev, 'charCode', { value: type === 'keypress' ? code : 0 }); } catch (e) {}
     el.dispatchEvent(ev);
     return ev;
+  }
+  /* A REAL tap: the full pointer/mouse gesture sequence, in order.
+     Some frameworks only commit a selection to their internal model
+     when the target receives the whole sequence — a bare .click() can
+     paint the value on screen while the model stays empty, so the
+     page "looks filled" yet its own validation keeps Next disabled
+     (the v1.2 step-1 failure class). */
+  function pointerTap(el) {
+    if (!el) return;
+    var rect = null;
+    try { rect = el.getBoundingClientRect(); } catch (e) {}
+    var cx = rect ? rect.left + rect.width / 2 : 0;
+    var cy = rect ? rect.top + rect.height / 2 : 0;
+    function pev(type) {
+      var ev;
+      try { ev = new PointerEvent(type, { bubbles: true, cancelable: true, clientX: cx, clientY: cy, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }); }
+      catch (e) { ev = document.createEvent('Event'); ev.initEvent(type, true, true); }
+      el.dispatchEvent(ev);
+    }
+    function mev(type) {
+      var ev;
+      try { ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 0, buttons: type === 'mouseup' ? 0 : 1 }); }
+      catch (e) { ev = document.createEvent('Event'); ev.initEvent(type, true, true); }
+      el.dispatchEvent(ev);
+    }
+    pev('pointerdown'); mev('mousedown');
+    pev('pointerup'); mev('mouseup');
+    el.click();
   }
   /* Type one character the way a keyboard would; fall back to insertText. */
   async function typeChar(el, ch) {
@@ -427,6 +474,70 @@
     }
     return null;
   }
+  /* Does the page's MODEL hold this combo value — not just its paint?
+     Proof accepted: a committed chip (comboHasValue without display
+     text), or — after reopening the dropdown — the framework's own
+     selected marking on the option (aria-selected="true",
+     .sel/.selected/.active class, or a checked input inside the
+     option). Display text alone is NEVER proof. */
+  async function comboModelOk(ctrl, val) {
+    if (!ctrl) return false;
+    if (ctrl.kind === 'select') return comboDisplayValue(ctrl) === norm(val);
+    if (comboDisplayValue(ctrl) !== norm(val) && comboHasValue(ctrl, val)) return true; /* committed chip */
+    try { ctrl.el.scrollIntoView({ block: 'center' }); } catch (e) {}
+    ctrl.el.click();
+    var opt = await waitFor(function () { return findOptionElement(val); }, 1800);
+    var ok = false;
+    if (opt) {
+      ok = opt.getAttribute('aria-selected') === 'true' ||
+        /(^|\s)(sel|selected|active|checked)(\s|$)/.test(opt.className || '') ||
+        (opt.querySelector && !!opt.querySelector('[aria-selected="true"], .sel, .selected, input:checked'));
+    }
+    keyEvent(ctrl.el, 'keydown', 'Escape');
+    if (findOptionElement(val)) { try { ctrl.el.click(); } catch (e) {} }
+    return ok;
+  }
+  async function findComboFilter(ctrl) {
+    return await waitFor(function () {
+      var ins = textInputs(document).filter(function (e) { return e !== ctrl.el; });
+      for (var i = 0; i < ins.length; i++) {
+        var block = ins[i].closest('div');
+        if (block && /select|search|filter/i.test((ins[i].getAttribute('placeholder') || '') + ' ' + (ins[i].className || ''))) return ins[i];
+      }
+      return null;
+    }, 900);
+  }
+  async function trySelectOption(ctrl, val) {
+    var opt = await waitFor(function () { return findOptionElement(val); }, 2600);
+    if (!opt) return false;
+    try { opt.scrollIntoView({ block: 'center' }); } catch (e) {}
+    pointerTap(opt);
+    await sleep(350);
+    if (comboHasValue(ctrl, val)) return true;
+    /* some combos keep the value in a hidden input / chip: accept if the
+       option list closed and the control now shows the value anywhere */
+    var host = ctrl.el.closest('div,section,li');
+    var blockText = host ? norm(host.textContent) : '';
+    return blockText.indexOf(norm(val)) >= 0 && !findOptionElement(val);
+  }
+  /* Last-resort commit: filter + ArrowDown + Enter — the exact
+     sequence a keyboard user produces; most combo frameworks commit
+     on that keydown even when pointer paths only paint. */
+  async function comboKeyboardCommit(ctrl, val) {
+    var filter = await findComboFilter(ctrl);
+    var target = filter || (ctrl.kind === 'input' && !ctrl.el.readOnly ? ctrl.el : null);
+    if (!target) return false;
+    try { target.focus(); } catch (e) {}
+    await typeText(target, val, false);
+    var opt = await waitFor(function () { return findOptionElement(val); }, 2600);
+    if (!opt) return false;
+    keyEvent(target, 'keydown', 'ArrowDown');
+    keyEvent(target, 'keydown', 'Enter');
+    keyEvent(target, 'keyup', 'Enter');
+    await sleep(350);
+    if (comboHasValue(ctrl, val)) return await comboModelOk(ctrl, val);
+    return false;
+  }
   async function solveCombo(words, val, opts) {
     opts = opts || {};
     if (val === undefined || val === null || val === '') return false;
@@ -445,40 +556,25 @@
       }
       return false;
     }
-    if (comboDisplayValue(ctrl) === norm(val)) return true;
+    if (comboDisplayValue(ctrl) === norm(val) && await comboModelOk(ctrl, val)) return true;
     for (var attempt = 0; attempt < 2; attempt++) {
       try { ctrl.el.scrollIntoView({ block: 'center' }); } catch (e) {}
       ctrl.el.click();
       if (ctrl.kind === 'input') { try { ctrl.el.focus(); } catch (e) {} }
-      var opt = await waitFor(function () { return findOptionElement(val); }, 2600);
-      if (!opt) {
-        /* the dropdown may have its own filter input: type the value there
-           (or into the combo input itself when it is editable) */
-        var filter = await waitFor(function () {
-          var ins = textInputs(document).filter(function (e) { return e !== ctrl.el; });
-          for (var i = 0; i < ins.length; i++) {
-            var block = ins[i].closest('div');
-            if (block && /select|search|filter/i.test((ins[i].getAttribute('placeholder') || '') + ' ' + (ins[i].className || ''))) return ins[i];
-          }
-          return null;
-        }, 900);
+      var painted = await trySelectOption(ctrl, val);
+      if (!painted) {
+        /* the dropdown may hide its options behind its own filter */
+        var filter = await findComboFilter(ctrl);
         var target = filter || (ctrl.kind === 'input' && !ctrl.el.readOnly ? ctrl.el : null);
         if (target) {
           await typeText(target, val, false);
-          opt = await waitFor(function () { return findOptionElement(val); }, 2600);
+          painted = await trySelectOption(ctrl, val);
         }
       }
-      if (!opt) continue;
-      try { opt.scrollIntoView({ block: 'center' }); } catch (e) {}
-      opt.click();
-      await sleep(350);
-      if (comboHasValue(ctrl, val)) return true;
-      /* some combos keep the value in a hidden input / chip: accept if the
-         option list closed and the control now shows the value anywhere */
-      var blockText = ctrl.el.closest('div,section,li') ? norm(ctrl.el.closest('div,section,li').textContent) : '';
-      if (blockText.indexOf(norm(val)) >= 0 && !findOptionElement(val)) return true;
+      if (painted && await comboModelOk(ctrl, val)) return true;
+      if (painted && await comboKeyboardCommit(ctrl, val)) return true;
     }
-    return comboHasValue(ctrl, val);
+    return false;
   }
 
   /* ================= file injection (photo / card photos) ================= */
@@ -574,15 +670,41 @@
     if (fileInputs().length && document.body.textContent.indexOf('Credentials') >= 0) return 3;
     return -1;
   }
+  /* What does SOS ITSELF say is wrong on this step right now? Its
+     visible inline errors ("… is Required"), the fields it marked
+     aria-invalid, and whether Next is disabled. This is how a stuck
+     step gets reported with SOS's own words — never a generic
+     "would not advance" (the v1.2 failure report). */
+  function collectStepDiagnostics() {
+    var flags = [];
+    var errs = vis('div,span,p,label,small,li').filter(function (e) {
+      var t = (e.textContent || '').trim();
+      return t.length > 3 && t.length < 120 && e.children.length === 0 &&
+        /is required|invalid|must be|please (select|enter|provide|choose)/i.test(t);
+    });
+    errs.forEach(function (e) {
+      var t = e.textContent.trim().replace(/\s+/g, ' ');
+      if (flags.indexOf(t) < 0) flags.push(t);
+    });
+    all('[aria-invalid="true"]').filter(visible).forEach(function (el) {
+      var lt = labelText(el);
+      var t = (lt ? lt + ' ' : '') + '(marked invalid by SOS)';
+      if (flags.indexOf(t) < 0) flags.push(t);
+    });
+    var nb = nextButton();
+    return { flags: flags.slice(0, 8), nextDisabled: nb ? !btnEnabled(nb) : null };
+  }
   async function advance(fromStep) {
     var btn = await waitFor(function () { var b = nextButton(); return btnEnabled(b) ? b : null; }, 12000);
-    if (!btn) return false;
-    btn.click();
-    var moved = await waitFor(function () {
-      var s = currentStep();
-      return (s >= 0 && s !== fromStep) ? s : null;
-    }, 9000);
-    return moved !== null;
+    if (btn) {
+      btn.click();
+      var moved = await waitFor(function () {
+        var s = currentStep();
+        return (s >= 0 && s !== fromStep) ? s : null;
+      }, 9000);
+      if (moved !== null) return { moved: true };
+    }
+    return { moved: false, diagnostics: collectStepDiagnostics() };
   }
 
   /* ================= step fillers ================= */
@@ -600,9 +722,37 @@
     rep.add(name, ok, required);
     return ok;
   }
+  /* SOS phone fields can carry a country selector (US by default).
+     If one sits next to the phone and is still unset, choose United
+     States/+1 first — a perfectly typed number can sit outside SOS's
+     model when the country was never chosen. No control (or already
+     US) = no-op. */
+  async function ensurePhoneCountry(phoneEl) {
+    if (!phoneEl) return;
+    var block = phoneEl.closest('div,td,li,section,fieldset');
+    if (!block) return;
+    var sels = all('select', block);
+    for (var i = 0; i < sels.length; i++) {
+      var opts = all('option', sels[i]);
+      var hasUS = opts.some(function (o) { return /united states|\+1|usa/i.test((o.textContent || '') + ' ' + (o.value || '')); });
+      if (!hasUS) continue;
+      var cur = sels[i].options[sels[i].selectedIndex];
+      if (cur && /united states|\+1|usa/i.test((cur.textContent || '') + ' ' + (cur.value || ''))) return; /* already US */
+      for (var j = 0; j < opts.length; j++) {
+        if (/united states/i.test(opts[j].textContent || '') || opts[j].value === '+1' || opts[j].value === '1') {
+          try { sels[i].focus(); } catch (e) {}
+          nativeSet(sels[i], opts[j].value);
+          fire(sels[i], 'input'); fire(sels[i], 'change');
+          await sleep(200);
+          return;
+        }
+      }
+    }
+  }
   async function fillPhone(rep, name, words, val, required, root) {
     if (!val) { if (required) rep.add(name, false, true); return false; }
     var el = findByLabel(words, root);
+    if (el) await ensurePhoneCountry(el);
     var ok = el ? await setPhone(el, val) : false;
     rep.add(name, ok, required);
     return ok;
@@ -650,6 +800,28 @@
     await fillText(rep, 'Secondary Email', ['secondary email'], D.secondaryEmail, false);
     await fillYesNo(rep, 'U.S. Citizen', ['u.s. citizen', 'us citizen', 'citizen'], D.citizen, true);
     await fillYesNo(rep, 'U.S. Veteran', ['veteran'], D.veteran, true);
+    /* v1.3 SWEEP — the step that failed on the real iPhone in v1.2:
+       the engine's read-backs all passed while SOS's own model
+       disagreed. Read SOS's OWN visible validation; anything SOS
+       itself still flags is re-attempted once here with the
+       alternative interactions (real tap / keyboard commit / country
+       selector) before the step is reported. */
+    await sleep(500);
+    var diag = collectStepDiagnostics();
+    if (diag.flags.length) {
+      var joined = diag.flags.join(' ').toLowerCase();
+      if (/gender/.test(joined)) await solveCombo(['gender'], D.gender, {});
+      if (/ethnicity/.test(joined)) await solveCombo(['ethnicity'], D.ethnicity, {});
+      if (/state/.test(joined)) { await solveCombo(['state'], D.state, {}); await sleep(500); }
+      if (/city/.test(joined)) await solveCombo(['city'], D.city, {});
+      if (/county/.test(joined)) await solveCombo(['county'], D.county, {});
+      if (/birth|dob|d\.o\.b/.test(joined)) { var dobEl = findByLabel(['d.o.b', 'date of birth', 'dob']); if (dobEl) await setDate(dobEl, D.dob); }
+      if (/mobile|phone/.test(joined)) {
+        var mobEl = findByLabel(['mobile number', 'mobile']);
+        if (mobEl) { await ensurePhoneCountry(mobEl); await setPhone(mobEl, D.mobile); }
+      }
+      await sleep(400);
+    }
   }
   async function step2(rep) {
     await fillText(rep, 'Emergency Contact Name', ['full name', 'name'], D.emName, false);
@@ -995,10 +1167,15 @@
           return;
         }
         var adv = await advance(step);
-        if (!adv) {
+        if (!adv.moved) {
+          var flags = (adv.diagnostics && adv.diagnostics.flags) || [];
           post({
-            type: 'result', ok: false, step: step,
-            error: 'SOS would not advance past step ' + (step + 1) + ' even though its fields were filled. Nothing was submitted — your answers are saved in the app; please try again.'
+            type: 'result', ok: false, step: step, sosFlags: flags,
+            error: 'SOS would not advance past step ' + (step + 1) + '.' +
+              (flags.length
+                ? ' SOS itself flags: ' + flags.join('; ') + '.'
+                : ' SOS shows no field error, but its Next Step stayed ' + (adv.diagnostics && adv.diagnostics.nextDisabled ? 'disabled' : 'unresponsive') + '.') +
+              ' Nothing was submitted — your answers are saved in the app; please try again.'
           });
           return;
         }
