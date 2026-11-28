@@ -43,7 +43,7 @@ p{line-height:1.55;}
    text over photos or on the navy header keep their own colors. */
 .metal-title, .sec-title, .svc-card h3, .step-head h2{
   background-image:
-    linear-gradient(100deg, transparent 42%, rgba(255,255,255,.5) 50%, transparent 58%),
+    linear-gradient(100deg, transparent 36%, rgba(255,255,255,.68) 50%, transparent 64%),
     linear-gradient(180deg,
       #93A9E8 0%, #5470C2 24%, #28176F 49%,
       #170C42 53%, #3E57A6 76%, #7590DC 100%);
@@ -53,17 +53,22 @@ p{line-height:1.55;}
   -webkit-text-fill-color:transparent; color:transparent;
   filter:drop-shadow(0 1px 1px rgba(255,255,255,.65)) drop-shadow(0 2px 3px rgba(18,10,56,.38));
   /* entrance (fade + slight rise, per navigation) + calm LOOPING sheen:
-     the metallic glint crosses the 3D letters every ~7 s, never blinking */
-  animation:titleIn .55s ease both, titleSheen 7s ease-in-out .3s infinite;
+     the metallic glint crosses the 3D letters every ~6 s, never blinking */
+  animation:titleIn .55s ease both, titleSheen 6s ease-in-out .3s infinite;
 }
 @keyframes titleIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
 @keyframes titleSheen{
   0%{background-position:120% 0, 0 0;}
-  22%{background-position:-20% 0, 0 0;}
+  30%{background-position:-20% 0, 0 0;}
   100%{background-position:-20% 0, 0 0;}
 }
-/* in forms the sheen loop is OFF for step titles (buttons only) */
-.step-head h2{animation:titleIn .55s ease both;}
+/* v1.2 (his order): the looping sheen now ALSO runs on form step titles —
+   the v1.1 forms exception is superseded for titles; form FIELDS are
+   still never animated. */
+.step-head h2{animation:titleIn .55s ease both, titleSheen 6s ease-in-out .3s infinite;}
+
+/* (The metallic-paragraph rule lives AFTER the Forms section below, so
+   its background-image is not reset by the .legal/.note-box shorthands.) */
 .sec-title::after{content:""; flex:1; height:2px; background:linear-gradient(90deg,var(--gold),transparent);
   transform-origin:left center; animation:lineDraw .8s ease both;}
 @keyframes lineDraw{from{transform:scaleX(0);} to{transform:scaleX(1);}}
@@ -71,11 +76,12 @@ p{line-height:1.55;}
 
 /* ---------- Reduced motion: the system setting wins, always ---------- */
 @media (prefers-reduced-motion: reduce){
-  .view, .btn-gold, header .hcall, .metal-title, .sec-title, .svc-card h3, .step-head h2, .sec-title::after{
+  .view, .btn, header .hcall, .metal-title, .sec-title, .svc-card h3, .step-head h2, .sec-title::after,
+  .metal-text, .view p, .svc-card li{
     animation:none !important;
   }
-  .btn-gold::after, header .hcall::after{display:none;}
-  .lb-glow{animation:none !important; opacity:.05;}
+  .btn::after, header .hcall::after{display:none;}
+  .lb-glow{animation:none !important; opacity:.10;}
   .btn, header .hcall{transition:none;}
 }
 
@@ -107,23 +113,33 @@ header{
   position:sticky; top:0; z-index:50;
   background:linear-gradient(135deg,var(--navy-deep),var(--navy) 60%,var(--navy-dark));
   color:#fff; padding:calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
-  display:flex; align-items:center; gap:12px;
+  display:flex; align-items:center; gap:10px;
   border-bottom:3px solid var(--gold);
   box-shadow:0 2px 12px rgba(18,10,56,.35);
 }
-header img{width:44px; height:44px; border-radius:24%; background:var(--navy); border:2px solid var(--gold); object-fit:cover;}
-header .hname{font-weight:800; letter-spacing:.14em; font-size:15px; text-transform:uppercase; line-height:1.15;}
-header .hlic{font-size:11px; color:var(--gold-light); letter-spacing:.18em; text-transform:uppercase;}
+header img{width:40px; height:40px; border-radius:24%; background:var(--navy); border:2px solid var(--gold); object-fit:cover;}
+/* v1.2: brand lines sized/nowrap so BOTH stay on one line each now that
+   the ES/EN language button shares the header (in the first v1.2 cut
+   "Services · Lic. B-1000295" broke mid-number: "B- / 1000295"). */
+header .hname{font-weight:800; letter-spacing:.10em; font-size:14.5px; text-transform:uppercase; line-height:1.15; white-space:nowrap;}
+header .hlic{font-size:10.5px; color:var(--gold-light); letter-spacing:.08em; text-transform:uppercase; white-space:nowrap;}
 header .hcall{
   margin-left:auto; position:relative; overflow:hidden;
   background:linear-gradient(180deg,#F6E27A 0%, #E9C766 30%, var(--gold) 55%, #9A7B1C 100%);
   color:var(--navy-deep); border:1px solid #8A6D1F; border-radius:999px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 3px 8px rgba(0,0,0,.35);
-  font-weight:800; font-size:13px; padding:9px 14px; letter-spacing:.04em; cursor:pointer; white-space:nowrap;
+  font-weight:800; font-size:12.5px; padding:9px 12px; letter-spacing:.04em; cursor:pointer; white-space:nowrap;
   transition:transform .12s ease, box-shadow .12s ease;
-  animation:btnBreathe 4.5s ease-in-out infinite;
+  animation:btnGlow 4.5s ease-in-out infinite;
 }
 header .hcall:active{transform:translateY(1.5px);}
+header .hlang{
+  margin-left:auto; position:relative; overflow:hidden; flex:none;
+  background:rgba(255,255,255,.10); color:var(--gold-light);
+  border:1.5px solid var(--gold); border-radius:999px;
+  font-weight:800; font-size:12px; padding:8px 11px; letter-spacing:.08em; cursor:pointer; white-space:nowrap;
+}
+header .hlang + .hcall{margin-left:0;}
 
 /* ---------- Layout / views ---------- */
 main{max-width:760px; margin:0 auto; padding:0 16px;}
@@ -135,12 +151,30 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
 .cover{margin:14px -16px 0; position:relative; line-height:0;}
 .hero{margin:0; position:relative;}
 .hero img{width:100%; display:block; max-height:300px; object-fit:cover;}
+/* v1.2 (his correction, with his photo): the caption used to sit at the
+   BOTTOM of the photo, on top of the patrol-car row, its two lines
+   colliding with the vehicles. It now lives at the TOP, over the clean
+   dark night sky, with a soft top scrim, a metallic-gold company line
+   and an elegant, widely-tracked motto — a prettier, professional
+   treatment in the system font. */
 .hero .hero-cap{
-  position:absolute; left:0; right:0; bottom:0; padding:34px 18px 24px;
-  background:linear-gradient(transparent, rgba(18,10,56,.88)); color:#fff;
+  position:absolute; left:0; right:0; top:0; padding:18px 18px 46px;
+  background:linear-gradient(rgba(18,10,56,.78), rgba(18,10,56,0)); color:#fff;
 }
-.hero .hero-cap .t1{font-size:21px; font-weight:800; letter-spacing:.06em; text-transform:uppercase;}
-.hero .hero-cap .t2{color:var(--gold-light); font-size:13px; letter-spacing:.14em; text-transform:uppercase;}
+.hero .hero-cap .t1{
+  font-size:27px; font-weight:800; letter-spacing:.05em; line-height:1.15; text-transform:uppercase;
+  text-shadow:0 2px 12px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.6);
+}
+.hero .hero-cap .t2{
+  /* line-height is REQUIRED here: the caption lives inside .cover
+     (line-height:0, the glue rule for photo+lightbar) — without it the
+     box collapses to 0 height and the clipped gold gradient has no
+     area to paint through the letters (the v1.2 invisible-name bug). */
+  font-size:13.5px; font-weight:800; letter-spacing:.30em; text-transform:uppercase; margin-bottom:7px; line-height:1.35;
+  background-image:linear-gradient(180deg,#F9E98C 0%, #E7C65B 45%, #C9A227 70%, #8F6E14 100%);
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));
+}
 
 /* ---------- Lightbar (approved, v1.1 — see NOTAS-DISENO.md) ----------
    The approved front photo sits right under the hero photo, same width,
@@ -152,71 +186,86 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
    the flashing stops and the bar stays as a still photo. */
 .lightbar{margin:0; position:relative; line-height:0;}
 .lightbar img{width:100%; display:block;}
-.lb-glow{position:absolute; inset:0; mix-blend-mode:screen; pointer-events:none; opacity:.05;}
+/* v1.2 (his order): STRONGER light — full-alpha cores, wider lenses and
+   a soft outer bloom halo per color, so the strobes read at full power
+   while the approved photo itself stays untouched. */
+.lb-glow{position:absolute; inset:0; mix-blend-mode:screen; pointer-events:none; opacity:.10;}
 .lb-g-left{
   background:
-    radial-gradient(ellipse 6% 36% at 15.5% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%),
-    radial-gradient(ellipse 6% 36% at 32% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%);
+    radial-gradient(ellipse 15% 60% at 23.5% 52%, rgba(0,255,120,.34) 0%, rgba(0,255,120,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 15.5% 52%, rgba(0,255,120,1) 0%, rgba(0,255,120,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 32% 52%, rgba(0,255,120,1) 0%, rgba(0,255,120,0) 70%);
   animation:lbStrobe 1.15s linear infinite;
 }
 .lb-g-right{
   background:
-    radial-gradient(ellipse 6% 36% at 67% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%),
-    radial-gradient(ellipse 6% 36% at 84% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%);
+    radial-gradient(ellipse 15% 60% at 75.5% 52%, rgba(0,255,120,.34) 0%, rgba(0,255,120,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 67% 52%, rgba(0,255,120,1) 0%, rgba(0,255,120,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 84% 52%, rgba(0,255,120,1) 0%, rgba(0,255,120,0) 70%);
   animation:lbStrobe 1.15s linear -.575s infinite;
 }
 .lb-g-center{
-  background:radial-gradient(ellipse 6% 36% at 48.5% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%);
+  background:radial-gradient(ellipse 7.5% 46% at 48.5% 52%, rgba(0,255,120,1) 0%, rgba(0,255,120,0) 70%);
   animation:lbStrobe 1.15s linear -.28s infinite;
 }
 .lb-w-left{
   background:
-    radial-gradient(ellipse 6% 36% at 7% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%),
-    radial-gradient(ellipse 6% 36% at 24% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%),
-    radial-gradient(ellipse 6% 36% at 40% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%);
+    radial-gradient(ellipse 17% 60% at 23.5% 52%, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 7% 52%, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 24% 52%, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 40% 52%, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 70%);
   animation:lbStrobe 0.95s linear -.2s infinite;
 }
 .lb-w-right{
   background:
-    radial-gradient(ellipse 6% 36% at 58% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%),
-    radial-gradient(ellipse 6% 36% at 75.5% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%),
-    radial-gradient(ellipse 6% 36% at 92.5% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%);
+    radial-gradient(ellipse 17% 60% at 75.5% 52%, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 58% 52%, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 75.5% 52%, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 7.5% 46% at 92.5% 52%, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 70%);
   animation:lbStrobe 0.95s linear -.675s infinite;
 }
 /* strobe pattern: double flash, then rest — sharp, fast, endless */
 @keyframes lbStrobe{
-  0%, 6%{opacity:.95;}
-  10%, 16%{opacity:.06;}
-  20%, 26%{opacity:.95;}
-  34%, 100%{opacity:.06;}
+  0%, 6%{opacity:1;}
+  10%, 16%{opacity:.10;}
+  20%, 26%{opacity:1;}
+  34%, 100%{opacity:.10;}
 }
 .badge247{
   display:inline-block; margin-top:14px; background:rgba(201,162,39,.14); color:var(--gold-dark);
   border:1px solid var(--gold); border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:700; letter-spacing:.05em;
 }
 
-/* ---------- Buttons — metallic 3D (DESIGN RULE nº 3 — v1.1, see NOTAS-DISENO.md) ----------
+/* ---------- Buttons — metallic 3D (DESIGN RULE nº 3 — v1.1, fixed v1.2) ----------
    Every action button keeps ITS OWN color (gold = Call Now / primary,
    green = WhatsApp / success, navy = primary dark, light = ghost) but is
    rendered METALLIC 3D: metal gradient with top light, bevel edge, soft
-   depth shadow, and a pressed state that sinks. Sober animation LOOP:
-   a calm gold shine sweeps the main buttons every ~6 s and the main
-   button's shadow breathes continuously — never fast blinking. In forms
-   the loops live only on action buttons; fields are never animated.
-   Everything stops under prefers-reduced-motion. */
+   depth shadow, and a pressed state that sinks. Sober animation LOOP.
+   v1.2 ROOT FIX (he reported “the action buttons do not keep animating”):
+   in v1.1 the loop lived ONLY on .btn-gold (breathe) and on the ::after
+   shine of .btn-gold/.hcall — .btn-green/.btn-navy/.btn-outline/.btn-ghost/
+   .btn-red had NO looping animation at all (proven with
+   document.getAnimations(): own:[]), and the gold shine was on stage only
+   ~18% of its 6 s cycle, so at a glance everything looked static. Now the
+   shine sweep and a soft brightness “breathing” loop are on the SHARED
+   .btn base (and .hcall): every action button loops, continuously and
+   infinitely, in its own color — surviving view switches (CSS animations
+   re-run whenever the view renders) and touches (the ripple is separate).
+   In forms the loops live only on action buttons; fields are never
+   animated. Everything stops under prefers-reduced-motion. */
 .btn{
   display:inline-flex; align-items:center; justify-content:center; gap:8px;
   position:relative; overflow:hidden;
   border-radius:12px; padding:14px 18px; font-size:16px; font-weight:700;
   cursor:pointer; text-decoration:none; width:100%; margin:6px 0; letter-spacing:.02em;
   transition:transform .12s ease, box-shadow .12s ease;
+  animation:btnGlow 4.5s ease-in-out infinite;
 }
 .btn:active{transform:translateY(1.5px);}
 .btn-gold{
   background:linear-gradient(180deg,#F6E27A 0%, #E9C766 30%, var(--gold) 55%, #9A7B1C 100%);
   color:var(--navy-deep); border:1px solid #8A6D1F;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 4px 10px rgba(18,10,56,.28);
-  animation:btnBreathe 4.5s ease-in-out infinite;
 }
 .btn-green{
   background:linear-gradient(180deg,#5BE584 0%, #25D366 48%, #0E9F4E 100%);
@@ -243,22 +292,25 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
 .btn-green:active,.btn-navy:active,.btn-outline:active,.btn-ghost:active,.btn-red:active{
   box-shadow:inset 0 2px 5px rgba(0,0,0,.25), 0 1px 3px rgba(18,10,56,.2);
 }
-/* calm shine sweep, looping (sweep ~1.1 s, rest ~4.9 s) */
-.btn-gold::after, header .hcall::after{
+/* shine sweep on EVERY action button, looping (sweep ~1.5 s of a 5 s
+   cycle — present enough to be seen, calm enough to stay professional) */
+.btn::after, header .hcall::after{
   content:""; position:absolute; top:0; bottom:0; left:0; width:45%; pointer-events:none;
-  background:linear-gradient(105deg, transparent, rgba(255,255,255,.5), transparent);
+  background:linear-gradient(105deg, transparent, rgba(255,255,255,.55), transparent);
   transform:translateX(-170%) skewX(-18deg);
-  animation:btnShine 6s ease-in-out infinite;
+  animation:btnShine 5s ease-in-out infinite;
 }
 @keyframes btnShine{
   0%{transform:translateX(-170%) skewX(-18deg);}
-  18%{transform:translateX(360%) skewX(-18deg);}
+  30%{transform:translateX(360%) skewX(-18deg);}
   100%{transform:translateX(360%) skewX(-18deg);}
 }
-/* breathing shadow of the main buttons, continuous and very subtle */
-@keyframes btnBreathe{
-  0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 4px 10px rgba(18,10,56,.28);}
-  50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 4px 16px rgba(201,162,39,.5);}
+/* soft brightness breathing of EVERY action button, continuous (v1.2:
+   replaces the gold-only box-shadow breathe, whose two shadow states
+   were too close to see) */
+@keyframes btnGlow{
+  0%,100%{filter:brightness(1);}
+  50%{filter:brightness(1.08);}
 }
 /* soft touch ripple (span injected by the ripple listener) */
 .ripple{
@@ -354,6 +406,57 @@ input.invalid,select.invalid,textarea.invalid{border-color:var(--red);}
 .note-box{background:rgba(201,162,39,.13); border:1px solid var(--gold); border-radius:10px; padding:12px 14px; font-size:14.5px; margin:12px 0;}
 .legal{font-size:14px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:8px 0;}
 
+/* ---------- Metallic 3D animated PARAGRAPHS (v1.2 — his order: titles
+   AND every paragraph in the whole app, 3D animated) ----------
+   Placed AFTER .legal/.note-box on purpose: their background shorthands
+   would otherwise reset this background-image and leave transparent
+   (invisible) text. Body text gets the titles' family treatment tuned
+   for full legibility: a deep navy metal gradient (dark stops, high
+   contrast on paper/white) with a very soft steel sheen crossing in a
+   calm ~9 s loop. Secondary text (.small/.kv) keeps a lighter steel
+   gradient, so it still reads as secondary. Semantic colors
+   (success/error) and text over photos keep their own colors. */
+.metal-text, .view p, .svc-card li{
+  background-image:
+    linear-gradient(100deg, transparent 42%, rgba(126,148,224,.17) 50%, transparent 58%),
+    linear-gradient(180deg, #3D3770 0%, #251E52 55%, #181236 100%);
+  background-size:280% 100%, 100% 100%;
+  background-position:120% 0, 0 0;
+  -webkit-background-clip:text; background-clip:text;
+  -webkit-text-fill-color:transparent; color:transparent;
+  animation:textSheen 9s ease-in-out infinite;
+}
+.view p.small, .view p.kv, p.small, p.kv{
+  background-image:
+    linear-gradient(100deg, transparent 42%, rgba(126,148,224,.14) 50%, transparent 58%),
+    linear-gradient(180deg, #9893B4 0%, #76719A 55%, #605B85 100%);
+}
+@keyframes textSheen{
+  0%{background-position:120% 0, 0 0;}
+  26%{background-position:-20% 0, 0 0;}
+  100%{background-position:-20% 0, 0 0;}
+}
+/* live field status (v1.2, functional): a text field that currently
+   satisfies its rule gets a green edge; the step status line names what
+   is still missing — see refreshStepStatus() */
+input.fld-ok, select.fld-ok, textarea.fld-ok{border-color:var(--green);}
+.step-status{
+  margin:14px 0 0; padding:10px 13px; border-radius:10px; font-size:14px; font-weight:600;
+  background:rgba(40,23,111,.06); border:1px solid var(--line); color:var(--ink);
+}
+.step-status.done{background:rgba(30,123,69,.10); border-color:var(--green); color:var(--green);}
+.step-status .missing{color:var(--red);}
+/* date fields: text input + calendar button + hidden native date input */
+.date-row{display:flex; gap:8px; align-items:stretch;}
+.date-row > input[type=text]{flex:1; min-width:0;}
+.dp-btn{
+  flex:none; width:50px; border:1.5px solid var(--gold-dark); border-radius:10px; cursor:pointer;
+  background:linear-gradient(180deg,#F6E27A 0%, var(--gold) 60%, #9A7B1C 100%);
+  font-size:20px; line-height:1; display:flex; align-items:center; justify-content:center;
+}
+.dp-btn:active{transform:translateY(1px);}
+.dp-hidden{position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0;}
+
 /* Wizard */
 .progress{height:8px; background:#DDD6BE; border-radius:99px; overflow:hidden; margin:14px 0 4px;}
 .progress i{display:block; height:100%; background:linear-gradient(90deg,var(--gold-dark),var(--gold),var(--gold-light)); width:0%; transition:width .25s;}
@@ -424,6 +527,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
     <div class="hname">Capitol Security</div>
     <div class="hlic">Services · Lic. B-1000295</div>
   </div>
+  <button class="hlang" id="lang-btn" onclick="toggleLang()" aria-label="Switch language / Cambiar idioma">ES</button>
   <button class="hcall" onclick="openExt('tel:+13055218700')">&#128222; Call Now</button>
 </header>
 
@@ -708,6 +812,534 @@ function sendSubscribe(){
 
 <script>
 /* ============================================================
+   i18n — English / Español (v1.2, his order: the whole app in
+   both languages). A dictionary walker translates rendered text
+   nodes (and placeholders) in place; the underlying VALUES —
+   form data, option values, pill arguments, everything sent to
+   SOS — are never touched: handlers use literals and data-v
+   attributes, and selects carry explicit value attributes.
+   The choice persists on the device (localStorage 'cs_lang').
+   A MutationObserver re-applies the translation after every
+   re-render (wizard steps, work panels, toasts, status lines).
+   ============================================================ */
+const I18N_ES = {
+    /* ===== v1.2 dictionary — navigation, home, services, about, contact ===== */
+  'Call Now': 'Llamar ahora',
+  '📞 Call Now': '📞 Llamar ahora',
+  'Call': 'Llamar',
+  '📞 Call (305) 521-8700': '📞 Llamar al (305) 521-8700',
+  '📞 Request Service: (305) 521-8700': '📞 Solicitar servicio: (305) 521-8700',
+  '🕐 Open 24 Hours a Day · 365 Days a Year · On Call (305) 521-8700': '🕐 Abierto 24 horas al día · 365 días al año · De guardia (305) 521-8700',
+  '💬 Live Chat': '💬 Chat en vivo',
+  'WhatsApp Us': 'Escríbenos por WhatsApp',
+  'Home': 'Inicio',
+  'Services': 'Servicios',
+  'About Us': 'Nosotros',
+  'Contact': 'Contacto',
+  'Contact Us': 'Contáctanos',
+  'Apply': 'Aplicar',
+  'Apply for a Job': 'Aplicar a un empleo',
+  'Work': 'Trabajo',
+  'Capitol Security': 'Capitol Security',
+  'Services · Lic. B-1000295': 'Servicios · Lic. B-1000295',
+  'Protect. Serve. Excel.': 'Proteger. Servir. Destacar.',
+  'Professional Security for Every Environment': 'Seguridad profesional para todo entorno',
+  'Armed & Unarmed': 'Armados y desarmados',
+  'Open 24 hours a day, 365 days a year': 'Abierto 24 horas al día, 365 días al año',
+  'From logistics centers and schools to churches and construction sites, we provide reliable and faith-driven protection with a commitment to excellence, discipline, and respect.': 'Desde centros logísticos y escuelas hasta iglesias y sitios de construcción, brindamos protección confiable e impulsada por la fe, con un compromiso de excelencia, disciplina y respeto.',
+  'View All Services': 'Ver todos los servicios',
+  'Join Our Team': 'Únete a nuestro equipo',
+  'We are always looking for dedicated, reliable and professional individuals to join our growing team. Complete your employment application right here in the app — no redirects.': 'Siempre estamos buscando personas dedicadas, confiables y profesionales para unirse a nuestro equipo en crecimiento. Completa tu solicitud de empleo aquí mismo en la app — sin redirecciones.',
+  'Our Services': 'Nuestros servicios',
+  'Our Mission': 'Nuestra misión',
+  '“To deliver peace of mind through professional and dedicated security services — ensuring that every client, employee, and visitor feels protected, valued, and respected.”': '“Brindar tranquilidad a través de servicios de seguridad profesionales y dedicados — asegurando que cada cliente, empleado y visitante se sienta protegido, valorado y respetado.”',
+  'What Makes Us Different': 'Lo que nos diferencia',
+  'Why Capitol': 'Por qué Capitol',
+  '15 Years of Proven Experience:': '15 años de experiencia comprobada:',
+  'A solid track record protecting South Florida\'s communities and businesses.': 'Una sólida trayectoria protegiendo a las comunidades y negocios del sur de la Florida.',
+  'Highly Trained Guards:': 'Guardias altamente capacitados:',
+  'Certified professionals, ready to serve armed or unarmed, in every type of environment.': 'Profesionales certificados, listos para servir armados o desarmados, en todo tipo de entorno.',
+  'Custom Security Plans:': 'Planes de seguridad a la medida:',
+  'Tailored solutions for logistics companies, schools, churches, and special events.': 'Soluciones a la medida para empresas de logística, escuelas, iglesias y eventos especiales.',
+  'Faith-Driven Protection:': 'Protección impulsada por la fe:',
+  'We operate with values of honesty, integrity, and compassion.': 'Operamos con valores de honestidad, integridad y compasión.',
+  'Community Commitment:': 'Compromiso con la comunidad:',
+  'We see security not only as protection — but as service to others.': 'Vemos la seguridad no solo como protección — sino como servicio a los demás.',
+  'is a professional security company based in South Florida with': 'es una empresa de seguridad profesional con sede en el sur de la Florida con',
+  'over 15 years of experience': 'más de 15 años de experiencia',
+  'Over 15 years of experience': 'Más de 15 años de experiencia',
+  'protecting what matters most.': 'protegiendo lo que más importa.',
+  'protecting South Florida — logistics centers, schools, churches and construction sites — with reliable, faith-driven protection, excellence, discipline and respect.': 'protegiendo el sur de la Florida — centros logísticos, escuelas, iglesias y sitios de construcción — con protección confiable e impulsada por la fe, excelencia, disciplina y respeto.',
+  'BusinessRate Best of 2026 — Security Guard Service, Hialeah, Florida': 'BusinessRate Best of 2026 — Servicio de guardias de seguridad, Hialeah, Florida',
+  'Recognition': 'Reconocimientos',
+  'Gallery': 'Galería',
+  'Capitol Security patrol unit on duty. (Video streams from Vimeo — internet required.)': 'Unidad de patrulla de Capitol Security en servicio. (El video se transmite desde Vimeo — requiere internet).',
+  'At Capitol Security Services, we customize every security plan to meet your needs — from logistics and schools to churches and construction sites. Our team combines experience, discipline, and integrity to deliver reliable protection 24/7.': 'En Capitol Security Services, adaptamos cada plan de seguridad a tus necesidades — desde logística y escuelas hasta iglesias y sitios de construcción. Nuestro equipo combina experiencia, disciplina e integridad para brindar protección confiable las 24 horas, los 7 días.',
+  'At Capitol Security Services, we offer both armed and unarmed security guard services to meet the unique needs of our clients. Our armed security guards are trained and licensed professionals who are equipped to handle high-risk situations, while our unarmed security guards provide a visible presence and excellent customer service. Both our armed and unarmed guards are highly trained, thoroughly vetted, and dedicated to providing top-notch security services to ensure the safety and well-being of our clients and their assets.': 'En Capitol Security Services, ofrecemos servicios de guardias de seguridad armados y desarmados para satisfacer las necesidades únicas de nuestros clientes. Nuestros guardias armados son profesionales capacitados y con licencia, equipados para manejar situaciones de alto riesgo, mientras que nuestros guardias desarmados brindan una presencia visible y un excelente servicio al cliente. Todos nuestros guardias están altamente capacitados, han sido rigurosamente evaluados y están dedicados a brindar servicios de seguridad de primer nivel para garantizar la seguridad y el bienestar de nuestros clientes y sus bienes.',
+  'At Capitol Security Services, we specialize in providing comprehensive security solutions for construction sites, ensuring your project stays on track and within budget. Our construction site security services include:': 'En Capitol Security Services, nos especializamos en brindar soluciones integrales de seguridad para sitios de construcción, asegurando que tu proyecto se mantenga en curso y dentro del presupuesto. Nuestros servicios de seguridad para construcción incluyen:',
+  'At Capitol Security Services, we understand the importance of creating a safe and secure environment for places of worship. Our experienced and trained security personnel can provide a range of services tailored to the unique needs of churches, including:': 'En Capitol Security Services, entendemos la importancia de crear un ambiente seguro para los lugares de culto. Nuestro personal de seguridad experimentado y capacitado puede brindar una variedad de servicios adaptados a las necesidades únicas de las iglesias, incluyendo:',
+  'At Capitol Security Services, we understand the importance of securing your supply chain and logistics operations. Our experienced security personnel are trained to protect your goods and cargo. Our logistics security services include:': 'En Capitol Security Services, entendemos la importancia de proteger tu cadena de suministro y tus operaciones logísticas. Nuestro personal de seguridad experimentado está capacitado para proteger tus bienes y tu carga. Nuestros servicios de seguridad logística incluyen:',
+  'At Capitol Security Services, we understand the unique security challenges that healthcare facilities face. Our trained and experienced security personnel are dedicated to providing a safe and secure environment for patients, staff, and visitors. Our healthcare security services include:': 'En Capitol Security Services, entendemos los desafíos únicos de seguridad que enfrentan los centros de salud. Nuestro personal capacitado y experimentado está dedicado a brindar un ambiente seguro para pacientes, personal y visitantes. Nuestros servicios de seguridad para el sector salud incluyen:',
+  'At Capitol Security Services, we utilize the latest technology in transportation security: escorts and secure transportation for high-value or sensitive goods and supply chain from point A to point B — with mobile patrol tracking assuring the client no interruptions.': 'En Capitol Security Services, utilizamos la última tecnología en seguridad de transporte: escoltas y transporte seguro para bienes de alto valor o sensibles y cadena de suministro del punto A al punto B — con rastreo de patrulla móvil que asegura al cliente cero interrupciones.',
+  'Our experienced security personnel are trained to mitigate risks, prevent losses, and ensure a safe and secure work environment for your crew and assets. Trust us to protect your construction site and help you complete your project on time, within budget, and without incident.': 'Nuestro personal de seguridad experimentado está capacitado para mitigar riesgos, prevenir pérdidas y garantizar un entorno de trabajo seguro para tu equipo y tus bienes. Confía en nosotros para proteger tu sitio de construcción y ayudarte a completar tu proyecto a tiempo, dentro del presupuesto y sin incidentes.',
+  'Our goal is to provide a high level of security while being sensitive to the welcoming and inclusive nature of churches. Trust us to protect your community so you can focus on worship, fellowship, and serving others.': 'Nuestro objetivo es brindar un alto nivel de seguridad siendo sensibles a la naturaleza acogedora e inclusiva de las iglesias. Confía en nosotros para proteger a tu comunidad para que puedas concentrarte en la adoración, la comunión y el servicio a los demás.',
+  'Our goal is to provide a secure and calm environment, allowing healthcare professionals to focus on providing top-notch care while we protect the well-being of everyone in the facility.': 'Nuestro objetivo es brindar un ambiente seguro y tranquilo, permitiendo que los profesionales de la salud se concentren en brindar una atención de primer nivel mientras protegemos el bienestar de todos en las instalaciones.',
+  'Our goal is to provide end-to-end security solutions that give you peace of mind and protect your bottom line. Trust us to secure your logistics operations and keep your goods moving smoothly and securely.': 'Nuestro objetivo es brindar soluciones de seguridad integrales que te den tranquilidad y protejan tus resultados. Confía en nosotros para asegurar tus operaciones logísticas y mantener tus bienes en movimiento sin contratiempos y con seguridad.',
+  'Construction': 'Construcción',
+  'Churches': 'Iglesias',
+  'Logistics': 'Logística',
+  'Health Care': 'Salud',
+  'Training': 'Capacitación',
+  'Escorts': 'Escoltas',
+  'Access control and visitor management': 'Control de acceso y gestión de visitantes',
+  'Access control and visitor screening': 'Control de acceso y revisión de visitantes',
+  'Consultation and guidance on security best practices and emergency preparedness': 'Consultoría y orientación sobre mejores prácticas de seguridad y preparación para emergencias',
+  'Compliance with HIPAA regulations and patient privacy': 'Cumplimiento de las regulaciones HIPAA y la privacidad del paciente',
+  'Crowd management and event security': 'Gestión de multitudes y seguridad en eventos',
+  'Customized security plans tailored to your specific construction site needs': 'Planes de seguridad personalizados según las necesidades de tu sitio de construcción',
+  'Customized security plans tailored to your specific logistics needs': 'Planes de seguridad personalizados según tus necesidades logísticas',
+  'Monitoring of CCTV and alarm systems': 'Monitoreo de sistemas de CCTV y alarmas',
+  'Monitoring of unauthorized access and trespassing': 'Monitoreo de acceso no autorizado e intrusiones',
+  'Patient watch and escort services': 'Servicios de vigilancia y escolta de pacientes',
+  'Patrols of the premises to deter and detect potential threats': 'Patrullas de las instalaciones para disuadir y detectar amenazas potenciales',
+  'Patrols of the site, including monitoring of CCTV and alarm systems': 'Patrullas del sitio, incluyendo monitoreo de CCTV y sistemas de alarma',
+  'Perimeter security and access control': 'Seguridad perimetral y control de acceso',
+  'Secure storage of materials and equipment': 'Almacenamiento seguro de materiales y equipos',
+  'Secure transportation of patients and medical records': 'Transporte seguro de pacientes y registros médicos',
+  'Supply chain risk assessments and mitigation strategies': 'Evaluaciones de riesgo de la cadena de suministro y estrategias de mitigación',
+  'Traffic management and control': 'Gestión y control del tráfico',
+  'Unobtrusive security presence during services and events': 'Presencia de seguridad discreta durante servicios y eventos',
+  'Vandalism and theft deterrence': 'Disuasión de vandalismo y robos',
+  'Warehouse security and access control': 'Seguridad de almacenes y control de acceso',
+  'Drop Us a Line': 'Escríbenos',
+  'Full Name': 'Nombre completo',
+  'Email:': 'Correo:',
+  'Phone:': 'Teléfono:',
+  'Message': 'Mensaje',
+  'Send Message': 'Enviar mensaje',
+  'Sending opens your email app addressed to info@capitolsecurity.net with your message ready to send.': 'Al enviar se abre tu app de correo dirigida a info@capitolsecurity.net con tu mensaje listo para enviar.',
+  'Hours:': 'Horario:',
+  'Open in Maps': 'Abrir en Mapas',
+  'Get company news and updates by email.': 'Recibe noticias y novedades de la compañía por correo.',
+  'Subscribe': 'Suscribirse',
+  'Copyright © 2026 Capitol Security Services — All Rights Reserved.': 'Copyright © 2026 Capitol Security Services — Todos los derechos reservados.',
+  'Facebook': 'Facebook',
+  'Instagram': 'Instagram',
+  /* ===== wizard chrome, steps, fields, validation ===== */
+  'Employment Application': 'Solicitud de empleo',
+  'Applicant Information': 'Información del solicitante',
+  'Emergency Contact': 'Contacto de emergencia',
+  'Credentials Information': 'Información de credenciales',
+  'Information': 'Información',
+  'Personal References & Employment': 'Referencias personales y empleo',
+  'Education History': 'Historial educativo',
+  'Skills Information': 'Información de habilidades',
+  'Others': 'Otros',
+  'Acknowledgement & Authorization': 'Reconocimiento y autorización',
+  'STEP 1 OF 10': 'PASO 1 DE 10',
+  'STEP 2 OF 10': 'PASO 2 DE 10',
+  'STEP 3 OF 10': 'PASO 3 DE 10',
+  'STEP 4 OF 10': 'PASO 4 DE 10',
+  'STEP 5 OF 10': 'PASO 5 DE 10',
+  'STEP 6 OF 10': 'PASO 6 DE 10',
+  'STEP 7 OF 10': 'PASO 7 DE 10',
+  'STEP 8 OF 10': 'PASO 8 DE 10',
+  'STEP 9 OF 10': 'PASO 9 DE 10',
+  'STEP 10 OF 10': 'PASO 10 DE 10',
+  'Step 1 — Employment Application': 'Paso 1 — Solicitud de empleo',
+  'Step 2 — Applicant Information': 'Paso 2 — Información del solicitante',
+  'Step 3 — Emergency Contact': 'Paso 3 — Contacto de emergencia',
+  'Step 4 — Credentials Information': 'Paso 4 — Información de credenciales',
+  'Step 5 — Information': 'Paso 5 — Información',
+  'Step 6 — Personal References & Employment': 'Paso 6 — Referencias personales y empleo',
+  'Step 7 — Education History': 'Paso 7 — Historial educativo',
+  'Step 8 — Skills Information': 'Paso 8 — Información de habilidades',
+  'Step 9 — Others': 'Paso 9 — Otros',
+  'Step 10 — Acknowledgement & Authorization': 'Paso 10 — Reconocimiento y autorización',
+  'Welcome — Employment Application': 'Bienvenido — Solicitud de empleo',
+  'Welcome to Capitol Security Services, Inc. — Employment Application. Please complete all steps. Your answers are passed to our official application system (SOS Online Solutions) at the end, inside this app.': 'Bienvenido a Capitol Security Services, Inc. — Solicitud de empleo. Por favor completa todos los pasos. Tus respuestas se envían a nuestro sistema oficial de solicitudes (SOS Online Solutions) al final, dentro de esta app.',
+  'Cancel': 'Cancelar',
+  'Previous Step': 'Paso anterior',
+  'Next Step': 'Paso siguiente',
+  'Start Application Process': 'Iniciar el proceso de solicitud',
+  'Finish Application': 'Terminar la solicitud',
+  'Your progress is saved on this device as you go.': 'Tu progreso se guarda en este dispositivo a medida que avanzas.',
+  'Application saved — you can continue later.': 'Solicitud guardada — puedes continuar más tarde.',
+  'This entire step is optional.': 'Todo este paso es opcional.',
+  'This step is optional — you can continue without filling anything.': 'Este paso es opcional — puedes continuar sin llenar nada.',
+  '✔ This step is optional — you can continue without filling anything.': '✔ Este paso es opcional — puedes continuar sin llenar nada.',
+  'All required fields in this step are complete.': 'Todos los campos obligatorios de este paso están completos.',
+  '✔ All required fields in this step are complete.': '✔ Todos los campos obligatorios de este paso están completos.',
+  'Required fields:': 'Campos obligatorios:',
+  'of': 'de',
+  'completed.': 'completados.',
+  'Still needed:': 'Aún falta:',
+  'required fields': 'campos obligatorios',
+  'First Name': 'Nombre',
+  'Last Name': 'Apellido',
+  'Email': 'Correo electrónico',
+  'Terms and Conditions acceptance': 'Aceptación de los Términos y Condiciones',
+  'SOS Terms and Conditions acceptance': 'Aceptación de los Términos y Condiciones de SOS',
+  'D.O.B': 'Fecha de nacimiento',
+  'Gender': 'Género',
+  'Ethnicity': 'Etnia',
+  'Address': 'Dirección',
+  'State': 'Estado',
+  'City': 'Ciudad',
+  'County': 'Condado',
+  'Zip Code': 'Código postal',
+  'Mobile Number': 'Número de celular',
+  'Primary Email': 'Correo principal',
+  'U.S. Citizen': 'Ciudadano de EE. UU.',
+  'U.S. Veteran': 'Veterano de EE. UU.',
+  'Your Photo': 'Tu foto',
+  'Driver License — License/Certification': 'Licencia de conducir — Licencia/Certificación',
+  'Driver License — Issued Date': 'Licencia de conducir — Fecha de emisión',
+  'Driver License — Expiration Date': 'Licencia de conducir — Fecha de vencimiento',
+  'Eligibility to work in the US': 'Elegibilidad para trabajar en EE. UU.',
+  'Interest (Full Time / Part Time / Both)': 'Interés (Tiempo completo / Medio tiempo / Ambos)',
+  'Availability': 'Disponibilidad',
+  'Smartphone question': 'Pregunta del teléfono inteligente',
+  'Reliable transportation': 'Transporte confiable',
+  'Date available to start': 'Fecha disponible para empezar',
+  'Expected earnings per hour': 'Pago esperado por hora',
+  'Computer skill level': 'Nivel de computación',
+  'SOS mobile App question': 'Pregunta de la app móvil de SOS',
+  'Golf-car question': 'Pregunta del carrito de golf',
+  'Worked for this company': 'Trabajó para esta compañía',
+  'Felony conviction': 'Condena por delito grave',
+  'Essential functions': 'Funciones esenciales',
+  'Signature': 'Firma',
+  'Terms and Conditions': 'Términos y Condiciones',
+  'SOS Online Solutions Terms and Conditions': 'Términos y Condiciones de SOS Online Solutions',
+  'Disclaimer': 'Aviso legal',
+  'I accept': 'Acepto',
+  'You must accept the Terms and Conditions and Disclaimer': 'Debes aceptar los Términos y Condiciones y el Aviso legal',
+  'You must accept the SOS Online Solutions Terms and Conditions': 'Debes aceptar los Términos y Condiciones de SOS Online Solutions',
+  'First Name is Required': 'El nombre es obligatorio',
+  'Last Name is Required': 'El apellido es obligatorio',
+  'Email is Required': 'El correo electrónico es obligatorio',
+  'D.O.B is Required': 'La fecha de nacimiento es obligatoria',
+  'Gender is Required': 'El género es obligatorio',
+  'Ethnicity is Required': 'La etnia es obligatoria',
+  'Address is Required': 'La dirección es obligatoria',
+  'State is Required': 'El estado es obligatorio',
+  'City is Required': 'La ciudad es obligatoria',
+  'County is Required': 'El condado es obligatorio',
+  'Zip Code is Required': 'El código postal es obligatorio',
+  'Mobile Number is Required': 'El número de celular es obligatorio',
+  'Primary Email is Required': 'El correo principal es obligatorio',
+  'U.S. Citizen is Required': 'Ciudadano de EE. UU. es obligatorio',
+  'U.S. Veteran is Required': 'Veterano de EE. UU. es obligatorio',
+  'Photo is Required': 'La foto es obligatoria',
+  'License/Certification is Required': 'La licencia/certificación es obligatoria',
+  'Issued Date is Required': 'La fecha de emisión es obligatoria',
+  'Expiration Date is Required': 'La fecha de vencimiento es obligatoria',
+  'Eligibility is Required': 'La elegibilidad es obligatoria',
+  'Interest is Required': 'El interés es obligatorio',
+  'Availability is Required': 'La disponibilidad es obligatoria',
+  'Smartphone is Required': 'El teléfono inteligente es obligatorio',
+  'Transportation is Required': 'El transporte es obligatorio',
+  'Date available to start is Required': 'La fecha disponible para empezar es obligatoria',
+  'Expected earnings per hour is Required': 'El pago esperado por hora es obligatorio',
+  'Computer skill level is Required': 'El nivel de computación es obligatorio',
+  'SOS mobile App is Required': 'La app móvil de SOS es obligatoria',
+  'Golf-car is Required': 'El carrito de golf es obligatorio',
+  'Worked for this company is Required': 'Trabajó para esta compañía es obligatorio',
+  'Felony conviction is Required': 'La condena por delito grave es obligatoria',
+  'Essential functions is Required': 'Las funciones esenciales son obligatorias',
+  'Signature is Required': 'La firma es obligatoria',
+  'D.O.B — enter a valid date (mm/dd/yyyy)': 'Fecha de nacimiento — ingresa una fecha válida (mm/dd/yyyy)',
+  'Issued Date — enter a valid date (mm/dd/yyyy)': 'Fecha de emisión — ingresa una fecha válida (mm/dd/yyyy)',
+  'Expiration Date — enter a valid date (mm/dd/yyyy)': 'Fecha de vencimiento — ingresa una fecha válida (mm/dd/yyyy)',
+  'Date available to start — enter a valid date (mm/dd/yyyy)': 'Fecha disponible para empezar — ingresa una fecha válida (mm/dd/yyyy)',
+  'Enter a valid email address': 'Ingresa una dirección de correo válida',
+  'Mobile Number — enter a valid 10-digit number': 'Número de celular — ingresa un número válido de 10 dígitos',
+  'Select a Gender': 'Selecciona un género',
+  'Select an Ethnicity': 'Selecciona una etnia',
+  'Select a State': 'Selecciona un estado',
+  'Select a Relationship': 'Selecciona una relación',
+  'Select a Language': 'Selecciona un idioma',
+  'Select a Licensing Or Credentials': 'Selecciona una licencia o credencial',
+  'Select Credential': 'Selecciona una credencial',
+  'Male': 'Masculino',
+  'Female': 'Femenino',
+  'Yes': 'Sí',
+  'No': 'No',
+  'All': 'Todos',
+  'Full Time': 'Tiempo completo',
+  'Part Time': 'Medio tiempo',
+  'Both': 'Ambos',
+  'None': 'Ninguno',
+  'Other': 'Otro',
+  'Non-U.S.': 'No estadounidense',
+  'Sunday': 'Domingo',
+  'Monday': 'Lunes',
+  'Tuesday': 'Martes',
+  'Wednesday': 'Miércoles',
+  'Thursday': 'Jueves',
+  'Friday': 'Viernes',
+  'Saturday': 'Sábado',
+  'Home Number': 'Teléfono de casa',
+  'Work Number': 'Teléfono del trabajo',
+  'Other Number': 'Otro número',
+  'Mobile Number (+1 US)': 'Número de celular (+1 EE. UU.)',
+  'Secondary Email': 'Correo secundario',
+  'Language': 'Idioma',
+  'Relationship': 'Relación',
+  'Name': 'Nombre',
+  'Please upload a clear and recent photo of yourself. Take a selfie now using your device\'s camera, or upload a photo from your gallery. Make sure your face is fully visible, well-lit, and without accessories (such as hats or sunglasses) that may hide your features.': 'Por favor sube una foto tuya clara y reciente. Tómate una selfie ahora con la cámara de tu dispositivo, o sube una foto de tu galería. Asegúrate de que tu rostro sea totalmente visible, esté bien iluminado y sin accesorios (como gorras o gafas de sol) que puedan ocultar tus rasgos.',
+  'Change Photo': 'Cambiar foto',
+  'Save Photo': 'Guardar foto',
+  'Photo saved.': 'Foto guardada.',
+  'Card photo saved.': 'Foto de la tarjeta guardada.',
+  'Driver License Card': 'Tarjeta de licencia de conducir',
+  'State ID Card': 'Tarjeta de identificación estatal',
+  'Work Permit': 'Permiso de trabajo',
+  'Resident Card': 'Tarjeta de residencia',
+  'Photo of Card': 'Foto de la tarjeta',
+  'License/Certification': 'Licencia/Certificación',
+  'Issued Date': 'Fecha de emisión',
+  'Expiration Date': 'Fecha de vencimiento',
+  'Add New Licensing or Credentials': 'Agregar nueva licencia o credenciales',
+  'Add': 'Agregar',
+  'Select a credential first.': 'Primero selecciona una credencial.',
+  'Are you interested in?': '¿Te interesa?',
+  'If you are hired, are you able to provide documentation to prove that you are eligible to work in the US?': 'Si te contratan, ¿puedes presentar documentación que pruebe que eres elegible para trabajar en EE. UU.?',
+  'Do you have reliable transportation to and from work?': '¿Tienes transporte confiable para ir y volver del trabajo?',
+  'Are you comfortable using a smartphone to log daily activity reports, take incident photos, and scan NFC or QR checkpoints?': '¿Te sientes cómodo usando un teléfono inteligente para registrar reportes diarios de actividad, tomar fotos de incidentes y escanear puntos de control NFC o QR?',
+  'Available to start:': 'Disponible para empezar:',
+  'Interest:': 'Interés:',
+  'Mobile:': 'Celular:',
+  'Personal Reference 1': 'Referencia personal 1',
+  'Personal Reference 2': 'Referencia personal 2',
+  'Occupation': 'Ocupación',
+  'Years Known': 'Años de conocerse',
+  'Employment History': 'Historial de empleo',
+  'Employment 1': 'Empleo 1',
+  'Employer Company Name': 'Nombre de la compañía empleadora',
+  'Supervisor Name': 'Nombre del supervisor',
+  'Job Title': 'Puesto de trabajo',
+  'Hourly Wage': 'Salario por hora',
+  'Ending Salary': 'Salario final',
+  'From': 'Desde',
+  'To': 'Hasta',
+  'Reason for leaving': 'Motivo de salida',
+  'Responsibilities': 'Responsabilidades',
+  'Add Employment': 'Agregar empleo',
+  'School Name & Address': 'Nombre y dirección de la escuela',
+  'High School': 'Escuela secundaria',
+  'College': 'Universidad',
+  'Graduated': 'Graduado',
+  'Other Skills': 'Otras habilidades',
+  'What is your computer skill level?': '¿Cuál es tu nivel de computación?',
+  'Beginner': 'Principiante',
+  'Intermediate': 'Intermedio',
+  'Advanced': 'Avanzado',
+  'Expert': 'Experto',
+  'Have you ever use SOS mobile App?': '¿Has usado alguna vez la app móvil de SOS?',
+  'Have you ever driven a golf-car to patrolled premises?': '¿Has conducido alguna vez un carrito de golf en instalaciones patrulladas?',
+  'Do you have a family member currently working at Capitol Security Services, Inc.? If yes, please list their name(s):': '¿Tienes un familiar trabajando actualmente en Capitol Security Services, Inc.? Si es así, por favor escribe su(s) nombre(s):',
+  'Have you ever work for this company?': '¿Has trabajado alguna vez para esta compañía?',
+  'Have you ever been convicted of a felony?': '¿Has sido condenado alguna vez por un delito grave?',
+  'Remarks: Please explain any additional information that you think would be helpful to us in considering you for employment.': 'Observaciones: Por favor explica cualquier información adicional que creas que nos sería útil al considerarte para el empleo.',
+  'An essential function of this job requires that you continuously lift and lower packages that may weigh up to 40 pounds. To do this function, you must be able to frequently adjust body position to bend, stoop, stand, walk, turn and pivot. In addition, you must work in an environment with variable temperatures and must be able to read words and numbers. Can you perform these essential functions with or without reasonable accommodations?': 'Una función esencial de este trabajo requiere que levantes y bajes paquetes continuamente que pueden pesar hasta 40 libras. Para realizar esta función, debes poder ajustar frecuentemente la posición del cuerpo para agacharte, inclinarte, pararte, caminar, girar y pivotar. Además, debes trabajar en un ambiente con temperaturas variables y debes poder leer palabras y números. ¿Puedes realizar estas funciones esenciales con o sin adaptaciones razonables?',
+  'Capitol Security Services, Inc. will not deny employment to any applicant solely because the person has been convicted of a crime. The Company however, may consider the nature, date and circumstances of the offense as well as whether the offense is relevant to the duties of the position applied for.': 'Capitol Security Services, Inc. no negará el empleo a ningún solicitante únicamente porque la persona haya sido condenada por un delito. Sin embargo, la Compañía puede considerar la naturaleza, la fecha y las circunstancias del delito, así como si el delito es relevante para las funciones del puesto solicitado.',
+  'At-Will Employment.': 'Empleo a voluntad.',
+  'If hired, your employment with Capitol Security Services, Inc. is “at will” and may be terminated by either party at any time. This application is not a contract of employment.': 'Si te contratan, tu empleo con Capitol Security Services, Inc. es “a voluntad” y puede ser terminado por cualquiera de las partes en cualquier momento. Esta solicitud no es un contrato de empleo.',
+  'Investigation Authorization.': 'Autorización de investigación.',
+  'By signing below, you authorize the Company to investigate all statements in this application, and your references and employment history, and you release from liability all persons providing such information.': 'Al firmar a continuación, autorizas a la Compañía a investigar todas las declaraciones en esta solicitud, así como tus referencias y tu historial de empleo, y liberas de responsabilidad a todas las personas que proporcionen dicha información.',
+  'Background Check (FCRA).': 'Verificación de antecedentes (FCRA).',
+  'You authorize the Company to obtain an investigative consumer report under the Fair Credit Reporting Act — which may include criminal history, driving record, credit, education, employment, character and reputation — and drug/alcohol testing. A separate FCRA authorization and disclosure will be provided, and your written permission obtained, before such reports are requested.': 'Autorizas a la Compañía a obtener un informe investigativo del consumidor bajo la Ley de Informes Justos de Crédito (Fair Credit Reporting Act) — que puede incluir historial criminal, récord de manejo, crédito, educación, empleo, carácter y reputación — y pruebas de drogas/alcohol. Se te proporcionará una autorización y divulgación FCRA por separado, y se obtendrá tu permiso por escrito, antes de solicitar dichos informes.',
+  'Truthfulness.': 'Veracidad.',
+  'False or misleading information in this application is grounds for rejection of the application or for dismissal if you are employed.': 'La información falsa o engañosa en esta solicitud es motivo de rechazo de la solicitud o de despido si ya estás empleado.',
+  'About SOS.': 'Acerca de SOS.',
+  'SOS Online Solutions provides the application software only and is not the employer.': 'SOS Online Solutions proporciona únicamente el software de solicitud y no es el empleador.',
+  'E-Sign Consent.': 'Consentimiento de firma electrónica.',
+  'By signing below, you agree to the E-Sign Consent terms and to abide by the terms of the above-mentioned forms.': 'Al firmar a continuación, aceptas los términos del Consentimiento de firma electrónica y cumplir con los términos de los formularios mencionados.',
+  'Draw your signature with your finger. When you tap “Send My Application” on the last screen, your signature is drawn into the official SOS form automatically in the background — you will not be asked to sign again.': 'Dibuja tu firma con el dedo. Cuando toques “Enviar mi solicitud” en la última pantalla, tu firma se dibuja automáticamente en el formulario oficial de SOS en segundo plano — no se te pedirá que firmes de nuevo.',
+  'Clear Signature': 'Borrar firma',
+  'Please sign the application.': 'Por favor firma la solicitud.',
+  /* ===== pass screen, work zone, SOS partner, toasts, misc ===== */
+  'Application Complete': 'Solicitud completa',
+  'Thank you,': 'Gracias,',
+  '. Your application is fully filled out in the app.': '. Tu solicitud se completó por completo en la app.',
+  'Final step — send your application': 'Paso final — envía tu solicitud',
+  'Tap the button below and the app submits your application to Capitol Security through the official SOS system': 'Toca el botón de abajo y la app envía tu solicitud a Capitol Security a través del sistema oficial de SOS',
+  'in the background': 'en segundo plano',
+  '— including your photo and your signature. You will see the result right here.': '— incluyendo tu foto y tu firma. Verás el resultado aquí mismo.',
+  'Send My Application': 'Enviar mi solicitud',
+  'Start a New Application': 'Iniciar una nueva solicitud',
+  'Sending your application…': 'Enviando tu solicitud…',
+  'Your application is being submitted to Capitol Security through the official SOS system, in the background. Keep the app open — this usually takes under a minute.': 'Tu solicitud se está enviando a Capitol Security a través del sistema oficial de SOS, en segundo plano. Mantén la app abierta — esto suele tardar menos de un minuto.',
+  '✔ Application sent': '✔ Solicitud enviada',
+  'Application sent': 'Solicitud enviada',
+  'Your application was submitted to Capitol Security through SOS.': 'Tu solicitud fue enviada a Capitol Security a través de SOS.',
+  'The application could not be sent': 'La solicitud no pudo enviarse',
+  'Your answers are saved in the app — fix anything that needs it and try again. Nothing was submitted.': 'Tus respuestas están guardadas en la app — corrige lo que haga falta e inténtalo de nuevo. No se envió nada.',
+  'Try Again': 'Intentar de nuevo',
+  'You are viewing this in a browser. Inside the Capitol Security iPhone app, this button submits your application to SOS automatically in the background.': 'Estás viendo esto en un navegador. Dentro de la app de iPhone de Capitol Security, este botón envía tu solicitud a SOS automáticamente en segundo plano.',
+  'Open the SOS Application Website': 'Abrir el sitio web de solicitudes de SOS',
+  'Work Zone — Sign In': 'Zona de trabajo — Iniciar sesión',
+  'For Capitol Security staff and clients. Accounts are created by the supervisor.': 'Para el personal y los clientes de Capitol Security. Las cuentas las crea el supervisor.',
+  'Username': 'Usuario',
+  'Password': 'Contraseña',
+  'Sign In': 'Iniciar sesión',
+  'Sign Out': 'Cerrar sesión',
+  'Sign Up': 'Registrarse',
+  'Invalid username or password.': 'Usuario o contraseña incorrectos.',
+  'Opening your email app to complete sign-up.': 'Abriendo tu app de correo para completar el registro.',
+  'Please enter a valid email.': 'Por favor ingresa un correo válido.',
+  'Version 1.0 works in local mode: accounts and data stay on this device.': 'La versión 1.0 funciona en modo local: las cuentas y los datos permanecen en este dispositivo.',
+  'Full access — local mode': 'Acceso completo — modo local',
+  'Accounts': 'Cuentas',
+  'Posts': 'Puestos',
+  'Reports': 'Reportes',
+  'My Reports': 'Mis reportes',
+  'Clock Records': 'Registros de entrada y salida',
+  'Filter by Post': 'Filtrar por puesto',
+  'All Posts': 'Todos los puestos',
+  'No post assigned': 'Sin puesto asignado',
+  'No property linked': 'Sin propiedad vinculada',
+  'No reports yet.': 'Aún no hay reportes.',
+  'You do not have a post assigned yet. Please contact your supervisor.': 'Aún no tienes un puesto asignado. Por favor contacta a tu supervisor.',
+  'Your account is not linked to a property yet. Please contact Capitol Security.': 'Tu cuenta aún no está vinculada a una propiedad. Por favor contacta a Capitol Security.',
+  'Give the post a name.': 'Dale un nombre al puesto.',
+  'Post created.': 'Puesto creado.',
+  'Name, username and password are required.': 'El nombre, el usuario y la contraseña son obligatorios.',
+  'That username already exists.': 'Ese usuario ya existe.',
+  'Account created for ': 'Cuenta creada para ',
+  'Welcome, ': 'Bienvenido, ',
+  'Current password is incorrect.': 'La contraseña actual es incorrecta.',
+  'New password must have at least 6 characters.': 'La nueva contraseña debe tener al menos 6 caracteres.',
+  'Password changed.': 'Contraseña cambiada.',
+  'Report sent.': 'Reporte enviado.',
+  'Write the report or attach at least one photo.': 'Escribe el reporte o adjunta al menos una foto.',
+  'No post assigned.': 'Sin puesto asignado.',
+  'Delete this post? Reports already filed will keep the post name blank.': '¿Eliminar este puesto? Los reportes ya enviados conservarán el nombre del puesto en blanco.',
+  'Delete this account?': '¿Eliminar esta cuenta?',
+  'Close': 'Cerrar',
+  'Next ›': 'Siguiente ›',
+  '‹ Prev': '‹ Anterior',
+  'Our Partner': 'Nuestro socio',
+  'Our Partner — Security Online Solutions': 'Nuestro socio — Security Online Solutions',
+  'Security Online Solutions (SOS) is a proud partner of Capitol Security Services. Through its all-in-one platform and mobile application, SOS supports our team in carrying out essential operational functions — from employment applications and guard scheduling to live GPS patrol tracking, QR/NFC checkpoint verification, and incident reporting with photos — helping us deliver professional, accountable security services to every client.': 'Security Online Solutions (SOS) es un orgulloso socio de Capitol Security Services. A través de su plataforma integral y su aplicación móvil, SOS apoya a nuestro equipo en funciones operativas esenciales — desde solicitudes de empleo y programación de guardias hasta rastreo GPS de patrullas en vivo, verificación de puntos de control QR/NFC y reportes de incidentes con fotos — ayudándonos a brindar servicios de seguridad profesionales y responsables a cada cliente.',
+  'Get the SOS Guard app for your phone:': 'Descarga la app SOS Guard en tu teléfono:',
+  'supervisor': 'supervisor',
+  'guard': 'guardia',
+  'client': 'cliente',
+  'Supervisor': 'Supervisor',
+  /* ===== value lists (display only — SOS receives the English data-v) ===== */
+  'Hispanic': 'Hispano',
+  'White': 'Blanco',
+  'Black': 'Negro',
+  'Asian': 'Asiático',
+  'Spanish': 'Español',
+  'Haitian Creole': 'Criollo haitiano',
+  'Creole': 'Criollo',
+  'Father': 'Padre',
+  'Mother': 'Madre',
+  'Brother': 'Hermano',
+  'Sister': 'Hermana',
+  'Son': 'Hijo',
+  'Daughter': 'Hija',
+  'Husband': 'Esposo',
+  'Wife': 'Esposa',
+  'Friend': 'Amigo',
+  'Boyfriend': 'Novio',
+  'Girlfriend': 'Novia',
+  'Grandfather': 'Abuelo',
+  'Grandmother': 'Abuela',
+  'New York': 'Nueva York',
+  'New Jersey': 'Nueva Jersey',
+  'New Mexico': 'Nuevo México',
+  'New Hampshire': 'Nuevo Hampshire',
+  'North Carolina': 'Carolina del Norte',
+  'South Carolina': 'Carolina del Sur',
+  'North Dakota': 'Dakota del Norte',
+  'South Dakota': 'Dakota del Sur',
+  'West Virginia': 'Virginia Occidental',
+  'District of Columbia': 'Distrito de Columbia',
+  'Armed License': 'Licencia de armado',
+  'Unarmed License': 'Licencia de desarmado',
+  'Airport License': 'Licencia de aeropuerto',
+  'Port License': 'Licencia portuaria',
+  'TWIC License': 'Licencia TWIC',
+  'CPR Certification': 'Certificación de RCP',
+  'First AID Certification': 'Certificación de primeros auxilios',
+  'Baton Certification': 'Certificación de bastón',
+  'Handcuff Certification': 'Certificación de esposas',
+  'Crowd Certification': 'Certificación de multitudes',
+  'Pepper Spray Certification': 'Certificación de gas pimienta',
+  'Concealed / Firearm': 'Porte oculto / Arma de fuego',
+  'Shotgun Waiver': 'Exención de escopeta'
+};
+let LANG = 'en';
+try { LANG = localStorage.getItem('cs_lang') || 'en'; } catch (e) {}
+function T(s){ return (LANG === 'es' && I18N_ES[s]) ? I18N_ES[s] : s; }
+function _i18nNorm(s){ return String(s).replace(/\s+/g, ' ').trim(); }
+function _i18nTranslateNode(node){
+  const raw = node.nodeValue;
+  if (!raw || !raw.trim()) return;
+  if (node.__i18nOrig === undefined) node.__i18nOrig = raw;
+  const tr = I18N_ES[_i18nNorm(node.__i18nOrig)];
+  if (tr) {
+    const lead = node.__i18nOrig.match(/^\s*/)[0];
+    const trail = node.__i18nOrig.match(/\s*$/)[0];
+    const next = lead + tr + trail;
+    if (node.nodeValue !== next) node.nodeValue = next;
+  }
+}
+function _i18nWalk(translate){
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: function (n) {
+      if (!n.parentElement) return NodeFilter.FILTER_REJECT;
+      const tag = n.parentElement.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const nodes = []; let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  nodes.forEach(node => {
+    if (translate) _i18nTranslateNode(node);
+    else if (node.__i18nOrig !== undefined) { node.nodeValue = node.__i18nOrig; delete node.__i18nOrig; }
+  });
+  document.querySelectorAll('[placeholder]').forEach(el => {
+    if (translate) {
+      if (el.dataset.i18nPh === undefined) el.dataset.i18nPh = el.getAttribute('placeholder') || '';
+      const tr = I18N_ES[_i18nNorm(el.dataset.i18nPh)];
+      if (tr) el.setAttribute('placeholder', tr);
+    } else if (el.dataset.i18nPh !== undefined) {
+      el.setAttribute('placeholder', el.dataset.i18nPh); delete el.dataset.i18nPh;
+    }
+  });
+}
+function applyI18n(){
+  const btn = document.getElementById('lang-btn');
+  if (btn) btn.textContent = (LANG === 'es') ? 'EN' : 'ES';
+  document.documentElement.lang = (LANG === 'es') ? 'es' : 'en';
+  _i18nWalk(LANG === 'es');
+}
+let _i18nScheduled = false;
+function _i18nSchedule(){
+  if (LANG !== 'es' || _i18nScheduled) return;
+  _i18nScheduled = true;
+  requestAnimationFrame(function () { _i18nScheduled = false; applyI18n(); });
+}
+try { new MutationObserver(_i18nSchedule).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+function toggleLang(){
+  LANG = (LANG === 'es') ? 'en' : 'es';
+  try { localStorage.setItem('cs_lang', LANG); } catch (e) {}
+  applyI18n();
+  if (typeof refreshStepStatus === 'function' && document.getElementById('step-status')) refreshStepStatus();
+  toast(LANG === 'es' ? 'Idioma: Español' : 'Language: English');
+}
+applyI18n();
+</script>
+
+<script>
+/* ============================================================
    EMPLOYMENT APPLICATION — faithful in-app clone of the SOS
    Online Solutions form used by Capitol Security Services
    (10 screens, same fields, order, required rules and lists).
@@ -774,6 +1406,57 @@ function validDate(s){
 function validEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s || ''); }
 function validPhone(s){ return (String(s || '').replace(/\D/g, '').length) === 10; }
 
+/* ---------- date fields (v1.2): typing with mask + calendar picker +
+   blur normalization. The picker writes through the SAME data path as
+   typing, and blur normalization rescues the formats that silently
+   trapped Step 4 in v1.1 (2-digit years, day-first entries). ---------- */
+function normalizeDateStr(v){
+  v = String(v || '').trim();
+  if (!v) return '';
+  const digits = v.replace(/\D/g, '');
+  const parts = v.split(/[^\d]+/).filter(Boolean);
+  let mm = 0, dd = 0, yy = 0;
+  if (parts.length === 3) {
+    mm = +parts[0]; dd = +parts[1]; yy = +parts[2];
+    if (mm > 12 && dd >= 1 && dd <= 12) { const t = mm; mm = dd; dd = t; } /* day-first rescue */
+    if (yy > 0 && yy < 100) yy += 2000;
+  } else if (digits.length === 8) { mm = +digits.slice(0, 2); dd = +digits.slice(2, 4); yy = +digits.slice(4); }
+  else if (digits.length === 6) { mm = +digits.slice(0, 2); dd = +digits.slice(2, 4); yy = 2000 + (+digits.slice(4)); }
+  else return v;
+  if (!yy || mm < 1 || mm > 12 || dd < 1 || dd > 31) return v;
+  const p2 = n => (n < 10 ? '0' : '') + n;
+  return p2(mm) + '/' + p2(dd) + '/' + yy;
+}
+function dpResolve(path){
+  const parts = path.split('.'); let obj = A;
+  for (let i = 0; i < parts.length - 1; i++) obj = obj[parts[i]];
+  return { obj: obj, key: parts[parts.length - 1] };
+}
+function dpAssign(path, val){ const r = dpResolve(path); r.obj[r.key] = val; saveDraft(); }
+function dpOpen(id){
+  const d = document.getElementById(id); if (!d) return;
+  try { if (d.showPicker) { d.showPicker(); return; } } catch (e) {}
+  d.focus(); d.click();
+}
+function dpSet(dateInput, path, textId){
+  const v = dateInput.value; if (!v) return;
+  const p = v.split('-'); if (p.length !== 3) return;
+  const out = p[1] + '/' + p[2] + '/' + p[0];
+  dpAssign(path, out);
+  const t = document.getElementById(textId); if (t) t.value = out;
+  if (typeof refreshStepStatus === 'function') refreshStepStatus();
+}
+function dateNormalize(el, path){
+  const fixed = normalizeDateStr(el.value);
+  if (fixed !== el.value) el.value = fixed;
+  dpAssign(path, fixed);
+  if (typeof refreshStepStatus === 'function') refreshStepStatus();
+}
+function dateControls(path, textId){
+  return '<button type="button" class="dp-btn" aria-label="Pick a date" onclick="dpOpen(\'dp-' + textId + '\')">&#128197;</button>' +
+    '<input type="date" class="dp-hidden" id="dp-' + textId + '" onchange="dpSet(this,\'' + path + '\',\'' + textId + '\')">';
+}
+
 /* ---------- reusable field builders ---------- */
 function fErr(key){ return '<div class="err" id="e-' + key + '"></div>'; }
 function showErr(key, msg){
@@ -786,8 +1469,14 @@ function clearErrs(){ $$('#apply-root .err').forEach(e => e.classList.remove('sh
 function txt(key, label, val, o){
   o = o || {};
   const req = o.req ? ' <span class="req">*</span>' : '';
+  if (o.mask === 'date') {
+    return '<label class="flabel" for="f-' + key + '">' + label + req + '</label>' +
+      '<div class="date-row"><input type="text" id="f-' + key + '" value="' + esc(val) + '"' +
+      (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') +
+      ' oninput="Aset(\'' + key + '\', dateMask(this))" onblur="dateNormalize(this,\'' + key + '\')">' +
+      dateControls(key, 'f-' + key) + '</div>' + fErr(key);
+  }
   const mask = o.mask === 'phone' ? ' oninput="Aset(\'' + key + '\', phoneMask(this))"'
-             : o.mask === 'date' ? ' oninput="Aset(\'' + key + '\', dateMask(this))"'
              : ' oninput="Aset(\'' + key + '\', this.value)"';
   return '<label class="flabel" for="f-' + key + '">' + label + req + '</label>' +
     '<input type="' + (o.type || 'text') + '" id="f-' + key + '" value="' + esc(val) + '"' +
@@ -797,8 +1486,16 @@ function txtIn(objName, key, label, val, o){
   o = o || {};
   const req = o.req ? ' <span class="req">*</span>' : '';
   const id = objName + '-' + key;
+  if (o.mask === 'date') {
+    const path = objName.replace('[', '.').replace(']', '') + '.' + key;
+    return '<label class="flabel" for="f-' + id + '">' + label + req + '</label>' +
+      '<div class="date-row"><input type="text" id="f-' + id + '" value="' + esc(val) + '"' +
+      (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') +
+      ' oninput="AsetIn(A.' + objName + ', \'' + key + '\', dateMask(this))" onblur="dateNormalize(this,\'' + path + '\')">' +
+      dateControls(path, 'f-' + id) + '</div>' +
+      '<div class="err" id="e-' + id + '"></div>';
+  }
   const mask = o.mask === 'phone' ? ' oninput="AsetIn(A.' + objName + ', \'' + key + '\', phoneMask(this))"'
-             : o.mask === 'date' ? ' oninput="AsetIn(A.' + objName + ', \'' + key + '\', dateMask(this))"'
              : ' oninput="AsetIn(A.' + objName + ', \'' + key + '\', this.value)"';
   return '<label class="flabel" for="f-' + id + '">' + label + req + '</label>' +
     '<input type="' + (o.type || 'text') + '" id="f-' + id + '" value="' + esc(val) + '"' +
@@ -849,6 +1546,7 @@ function renderApply(){
     '<div class="progress"><i style="width:' + Math.round((aStep) / 9 * 100) + '%"></i></div>' +
     '<div class="step-head"><h2>' + STEP_TITLES[aStep] + '</h2><span class="of">STEP ' + (aStep + 1) + ' OF 10</span></div>' +
     '<div id="apply-body"></div>' +
+    '<div id="step-status" class="step-status"></div>' +
     '<div class="btn-row" style="margin-top:18px;">' +
       (aStep > 0 ? '<button class="btn btn-outline" onclick="applyNav(-1)">Previous Step</button>' : '<span style="flex:1"></span>') +
       (aStep === 0 ? '<button class="btn btn-gold" onclick="applyNext()">Start Application Process</button>'
@@ -863,6 +1561,7 @@ function renderApplyBody(){
   b.innerHTML = STEP_RENDER[aStep]();
   if (aStep === 3) initPhotoUI();
   if (aStep === 9) initSignature();
+  if (typeof refreshStepStatus === 'function') refreshStepStatus();
 }
 function cancelApply(){ showView('home'); toast('Application saved — you can continue later.'); }
 function applyNav(d){ aStep = Math.max(0, Math.min(9, aStep + d)); renderApply(); window.scrollTo(0, 0); }
@@ -871,9 +1570,15 @@ function applyNext(){
   const errs = STEP_VALIDATE[aStep]();
   if (errs.length) {
     errs.forEach(e => showErr(e[0], e[1]));
-    toast('Please complete the required fields.');
-    const first = document.getElementById('f-' + errs[0][0]);
-    if (first) first.scrollIntoView({behavior: 'smooth', block: 'center'});
+    if (typeof refreshStepStatus === 'function') refreshStepStatus();
+    /* v1.2 functional clarity: NAME the first missing field out loud and
+       scroll to ITS error line — in v1.1 the toast was generic and the
+       scroll target (#f-<key>) does not exist for pill groups, so the
+       culprit could sit off-screen with no visible indication. */
+    const labels = (typeof REQ_LABELS !== 'undefined' && REQ_LABELS[aStep]) || {};
+    toast(T('Still needed:') + ' ' + T(labels[errs[0][0]] || 'required fields'));
+    const target = document.getElementById('e-' + errs[0][0]) || document.getElementById('f-' + errs[0][0]);
+    if (target) target.scrollIntoView({behavior: 'smooth', block: 'center'});
     return;
   }
   applyNav(1);
@@ -975,7 +1680,7 @@ function(){ /* Step 3 — Credentials */
   h += '<div class="card"><h3 class="metal-title" style="font-size:16px;">Add New Licensing or Credentials</h3>' +
     '<label class="flabel" for="extra-type">Select a Licensing Or Credentials</label>' +
     '<select id="extra-type"><option value="">Select Credential</option>' +
-    EXTRA_CREDS.map(t => '<option>' + esc(t) + '</option>').join('') + '</select>' +
+    EXTRA_CREDS.map(t => '<option value="' + esc(t) + '">' + esc(t) + '</option>').join('') + '</select>' +
     '<button class="btn btn-navy" onclick="addExtraCred()">Add</button></div>';
   return h;
 },
@@ -1005,9 +1710,11 @@ function extraCredBlock(i){
     '<label class="flabel" for="f-xc' + i + '-number">License/Certification</label>' +
     '<input type="text" id="f-xc' + i + '-number" value="' + esc(c.number) + '" oninput="A.extraCreds[' + i + '].number=this.value; saveDraft();">' +
     '<label class="flabel" for="f-xc' + i + '-issued">Issued Date</label>' +
-    '<input type="text" id="f-xc' + i + '-issued" value="' + esc(c.issued) + '" placeholder="mm/dd/yyyy" oninput="A.extraCreds[' + i + '].issued=dateMask(this); saveDraft();">' +
+    '<div class="date-row"><input type="text" id="f-xc' + i + '-issued" value="' + esc(c.issued) + '" placeholder="mm/dd/yyyy" oninput="A.extraCreds[' + i + '].issued=dateMask(this); saveDraft();" onblur="dateNormalize(this,\'extraCreds.' + i + '.issued\')">' +
+    dateControls('extraCreds.' + i + '.issued', 'f-xc' + i + '-issued') + '</div>' +
     '<label class="flabel" for="f-xc' + i + '-expiration">Expiration Date</label>' +
-    '<input type="text" id="f-xc' + i + '-expiration" value="' + esc(c.expiration) + '" placeholder="mm/dd/yyyy" oninput="A.extraCreds[' + i + '].expiration=dateMask(this); saveDraft();">' +
+    '<div class="date-row"><input type="text" id="f-xc' + i + '-expiration" value="' + esc(c.expiration) + '" placeholder="mm/dd/yyyy" oninput="A.extraCreds[' + i + '].expiration=dateMask(this); saveDraft();" onblur="dateNormalize(this,\'extraCreds.' + i + '.expiration\')">' +
+    dateControls('extraCreds.' + i + '.expiration', 'f-xc' + i + '-expiration') + '</div>' +
     '<label class="flabel">Photo of Card</label>' +
     '<input type="file" accept="image/*" onchange="extraPhotoChosen(' + i + ', this)">' +
     (c.photo ? '<div class="thumb-row"><img src="' + c.photo + '" alt="Credential photo" onclick="openLBsrc(this.src)"></div>' : '') +
@@ -1090,20 +1797,88 @@ function extraPhotoChosen(i, input){
   fileToDataURL(f, 1000, d => { A.extraCreds[i].photo = d; saveDraft(); renderApplyBody(); });
 }
 
-/* ---------- validators ---------- */
+/* ---------- validators ----------
+   v1.2 honesty rule: an EMPTY field says “is Required”; a FILLED but
+   invalid field says what is wrong with it. In v1.1 every failure was
+   reported as “Required” — that is how a typed start date could look
+   complete while the step kept saying “incomplete”. */
 function reqField(errs, key, val, label){ if (!val || !String(val).trim()) errs.push([key, label + ' is Required']); }
+function dateFieldErr(errs, key, val, label){
+  if (!val || !String(val).trim()) errs.push([key, label + ' is Required']);
+  else if (!validDate(val)) errs.push([key, label + ' — enter a valid date (mm/dd/yyyy)']);
+}
+function emailFieldErr(errs, key, val, label){
+  if (!val || !String(val).trim()) errs.push([key, label + ' is Required']);
+  else if (!validEmail(val)) errs.push([key, 'Enter a valid email address']);
+}
+function phoneFieldErr(errs, key, val, label){
+  if (!val || !String(val).trim()) errs.push([key, label + ' is Required']);
+  else if (!validPhone(val)) errs.push([key, label + ' — enter a valid 10-digit number']);
+}
+/* Short names for every required field, per step — used by the live
+   status line and by the “Still needed:” toast so the app always NAMES
+   the exact field that blocks progress. */
+const REQ_LABELS = [
+  { firstName: 'First Name', lastName: 'Last Name', email: 'Email', acceptTerms1: 'Terms and Conditions acceptance', acceptTerms2: 'SOS Terms and Conditions acceptance' },
+  { firstName: 'First Name', lastName: 'Last Name', dob: 'D.O.B', gender: 'Gender', ethnicity: 'Ethnicity', address: 'Address', state: 'State', city: 'City', county: 'County', zip: 'Zip Code', mobile: 'Mobile Number', primaryEmail: 'Primary Email', citizen: 'U.S. Citizen', veteran: 'U.S. Veteran' },
+  {},
+  { photo: 'Your Photo', 'dl-number': 'Driver License — License/Certification', 'dl-issued': 'Driver License — Issued Date', 'dl-expiration': 'Driver License — Expiration Date' },
+  { eligible: 'Eligibility to work in the US', interest: 'Interest (Full Time / Part Time / Both)', availability: 'Availability', smartphone: 'Smartphone question', vehicle: 'Reliable transportation', startDate: 'Date available to start', wage: 'Expected earnings per hour' },
+  {}, {},
+  { computerLevel: 'Computer skill level', sosApp: 'SOS mobile App question', golfCar: 'Golf-car question' },
+  { workedBefore: 'Worked for this company', felony: 'Felony conviction', essential: 'Essential functions' },
+  { signature: 'Signature' }
+];
+/* Live, FUNCTIONAL step status (v1.2 — “no maquillaje”): recomputed from
+   the real validators on every render and every keystroke. It counts
+   completed required fields, names the ones still missing, and paints a
+   green edge on each satisfied text field. Advancement itself stays
+   gated by applyNext exactly as SOS gates it. */
+function refreshStepStatus(){
+  const box = document.getElementById('step-status'); if (!box) return;
+  let errs = [];
+  try { errs = STEP_VALIDATE[aStep]() || []; } catch (e) { errs = []; }
+  const labels = REQ_LABELS[aStep] || {};
+  const keys = Object.keys(labels);
+  keys.forEach(k => {
+    const inp = document.getElementById('f-' + k);
+    if (inp && (inp.tagName === 'INPUT' || inp.tagName === 'TEXTAREA')) {
+      inp.classList.toggle('fld-ok', !errs.some(e => e[0] === k));
+    }
+  });
+  if (!keys.length) {
+    box.className = 'step-status done';
+    box.innerHTML = '&#10004; ' + esc(T('This step is optional — you can continue without filling anything.'));
+    return;
+  }
+  if (!errs.length) {
+    box.className = 'step-status done';
+    box.innerHTML = '&#10004; ' + esc(T('All required fields in this step are complete.'));
+    return;
+  }
+  const missing = errs.map(e => T(labels[e[0]] || e[0]));
+  box.className = 'step-status';
+  box.innerHTML = esc(T('Required fields:')) + ' ' + (keys.length - errs.length) + ' ' + esc(T('of')) + ' ' + keys.length + ' ' + esc(T('completed.')) +
+    '<br><span class="missing">' + esc(T('Still needed:')) + ' ' + esc(missing.join(' · ')) + '</span>';
+}
+document.addEventListener('input', function (e) {
+  if (e.target && e.target.closest && e.target.closest('#view-apply') && typeof refreshStepStatus === 'function') refreshStepStatus();
+}, true);
+document.addEventListener('change', function (e) {
+  if (e.target && e.target.closest && e.target.closest('#view-apply') && typeof refreshStepStatus === 'function') refreshStepStatus();
+}, true);
 const STEP_VALIDATE = [
 function(){ const e = [];
   reqField(e, 'firstName', A.firstName, 'First Name');
   reqField(e, 'lastName', A.lastName, 'Last Name');
-  if (!validEmail(A.email)) e.push(['email', 'Email is Required']);
+  emailFieldErr(e, 'email', A.email, 'Email');
   if (!A.acceptTerms1) e.push(['acceptTerms1', 'You must accept the Terms and Conditions and Disclaimer']);
   if (!A.acceptTerms2) e.push(['acceptTerms2', 'You must accept the SOS Online Solutions Terms and Conditions']);
   return e; },
 function(){ const e = [];
   reqField(e, 'firstName', A.firstName, 'First Name');
   reqField(e, 'lastName', A.lastName, 'Last Name');
-  if (!validDate(A.dob)) e.push(['dob', 'D.O.B is Required (mm/dd/yyyy)']);
+  dateFieldErr(e, 'dob', A.dob, 'D.O.B');
   reqField(e, 'gender', A.gender, 'Gender');
   reqField(e, 'ethnicity', A.ethnicity, 'Ethnicity');
   reqField(e, 'address', A.address, 'Address');
@@ -1111,18 +1886,19 @@ function(){ const e = [];
   reqField(e, 'city', A.city, 'City');
   reqField(e, 'county', A.county, 'County');
   reqField(e, 'zip', A.zip, 'Zip Code');
-  if (!validPhone(A.mobile)) e.push(['mobile', 'Mobile Number is Required']);
-  if (!validEmail(A.primaryEmail)) e.push(['primaryEmail', 'Primary Email is Required']);
+  phoneFieldErr(e, 'mobile', A.mobile, 'Mobile Number');
+  emailFieldErr(e, 'primaryEmail', A.primaryEmail, 'Primary Email');
   reqField(e, 'citizen', A.citizen, 'U.S. Citizen');
   reqField(e, 'veteran', A.veteran, 'U.S. Veteran');
   return e; },
 function(){ return []; },
 function(){ const e = [];
-  if (!A.photo) showErrId('e-photo', 'Photo is Required');
-  if (!A.dl.number.trim()) showErrId('e-dl-number', 'License/Certification is Required');
-  if (!validDate(A.dl.issued)) showErrId('e-dl-issued', 'Issued Date is Required (mm/dd/yyyy)');
-  if (!validDate(A.dl.expiration)) showErrId('e-dl-expiration', 'Expiration Date is Required (mm/dd/yyyy)');
-  if (!A.photo || !A.dl.number.trim() || !validDate(A.dl.issued) || !validDate(A.dl.expiration)) e.push(['photo', '']);
+  /* v1.2: pure returns like every other step (v1.1 mixed showErrId side
+     effects in here, which made live status computation impossible). */
+  if (!A.photo) e.push(['photo', 'Photo is Required']);
+  if (!A.dl.number.trim()) e.push(['dl-number', 'License/Certification is Required']);
+  dateFieldErr(e, 'dl-issued', A.dl.issued, 'Issued Date');
+  dateFieldErr(e, 'dl-expiration', A.dl.expiration, 'Expiration Date');
   return e; },
 function(){ const e = [];
   reqField(e, 'eligible', A.eligible, 'Eligibility');
@@ -1130,7 +1906,7 @@ function(){ const e = [];
   if (!A.availability.length) e.push(['availability', 'Availability is Required']);
   reqField(e, 'smartphone', A.smartphone, 'Smartphone');
   reqField(e, 'vehicle', A.vehicle, 'Transportation');
-  if (!validDate(A.startDate)) e.push(['startDate', 'Date available to start is Required (mm/dd/yyyy)']);
+  dateFieldErr(e, 'startDate', A.startDate, 'Date available to start');
   reqField(e, 'wage', A.wage, 'Expected earnings per hour');
   return e; }
 ];
@@ -1204,18 +1980,18 @@ function(){ /* Step 8 — Others */
     '<textarea id="f-family" oninput="Aset(\'family\', this.value)">' + esc(A.family) + '</textarea>' +
     pills('workedBefore', ['Yes', 'No'], A.workedBefore, 'Have you ever work for this company?', true) +
     pills('felony', ['Yes', 'No'], A.felony, 'Have you ever been convicted of a felony?', true) +
-    '<div class="note-box">Capitol Security Services, Inc. will not deny employment to any applicant solely because the person has been convicted of a crime. The Company however, may consider the nature, date and circumstances of the offense as well as whether the offense is relevant to the duties of the position applied for.</div>' +
+    '<div class="note-box"><span class="metal-text">Capitol Security Services, Inc. will not deny employment to any applicant solely because the person has been convicted of a crime. The Company however, may consider the nature, date and circumstances of the offense as well as whether the offense is relevant to the duties of the position applied for.</span></div>' +
     '<label class="flabel" for="f-remarks">Remarks: Please explain any additional information that you think would be helpful to us in considering you for employment.</label>' +
     '<textarea id="f-remarks" oninput="Aset(\'remarks\', this.value)">' + esc(A.remarks) + '</textarea>' +
     pills('essential', ['Yes', 'No'], A.essential, 'An essential function of this job requires that you continuously lift and lower packages that may weigh up to 40 pounds. To do this function, you must be able to frequently adjust body position to bend, stoop, stand, walk, turn and pivot. In addition, you must work in an environment with variable temperatures and must be able to read words and numbers. Can you perform these essential functions with or without reasonable accommodations?', true);
 },
 function(){ /* Step 9 — Acknowledgement & Authorization */
-  return '<div class="legal"><b>At-Will Employment.</b> If hired, your employment with Capitol Security Services, Inc. is “at will” and may be terminated by either party at any time. This application is not a contract of employment.</div>' +
-    '<div class="legal"><b>Investigation Authorization.</b> By signing below, you authorize the Company to investigate all statements in this application, and your references and employment history, and you release from liability all persons providing such information.</div>' +
-    '<div class="legal"><b>Background Check (FCRA).</b> You authorize the Company to obtain an investigative consumer report under the Fair Credit Reporting Act — which may include criminal history, driving record, credit, education, employment, character and reputation — and drug/alcohol testing. A separate FCRA authorization and disclosure will be provided, and your written permission obtained, before such reports are requested.</div>' +
-    '<div class="legal"><b>Truthfulness.</b> False or misleading information in this application is grounds for rejection of the application or for dismissal if you are employed.</div>' +
-    '<div class="legal"><b>About SOS.</b> SOS Online Solutions provides the application software only and is not the employer.</div>' +
-    '<div class="legal"><b>E-Sign Consent.</b> By signing below, you agree to the E-Sign Consent terms and to abide by the terms of the above-mentioned forms.</div>' +
+  return '<div class="legal"><span class="metal-text"><b>At-Will Employment.</b> If hired, your employment with Capitol Security Services, Inc. is “at will” and may be terminated by either party at any time. This application is not a contract of employment.</span></div>' +
+    '<div class="legal"><span class="metal-text"><b>Investigation Authorization.</b> By signing below, you authorize the Company to investigate all statements in this application, and your references and employment history, and you release from liability all persons providing such information.</span></div>' +
+    '<div class="legal"><span class="metal-text"><b>Background Check (FCRA).</b> You authorize the Company to obtain an investigative consumer report under the Fair Credit Reporting Act — which may include criminal history, driving record, credit, education, employment, character and reputation — and drug/alcohol testing. A separate FCRA authorization and disclosure will be provided, and your written permission obtained, before such reports are requested.</span></div>' +
+    '<div class="legal"><span class="metal-text"><b>Truthfulness.</b> False or misleading information in this application is grounds for rejection of the application or for dismissal if you are employed.</span></div>' +
+    '<div class="legal"><span class="metal-text"><b>About SOS.</b> SOS Online Solutions provides the application software only and is not the employer.</span></div>' +
+    '<div class="legal"><span class="metal-text"><b>E-Sign Consent.</b> By signing below, you agree to the E-Sign Consent terms and to abide by the terms of the above-mentioned forms.</span></div>' +
     '<label class="flabel">Signature <span class="req">*</span></label>' +
     '<div class="sig-wrap"><canvas id="sigCanvas"></canvas></div>' +
     '<div class="btn-row"><button class="btn btn-ghost" onclick="sigClear()">Clear Signature</button></div>' +
@@ -1434,10 +2210,10 @@ function currentUser(){ if (!session) return null; return userById(session.userI
 function renderWork(){
   const root = $('#work-root');
   const u = currentUser();
-  if (!u) { root.innerHTML = loginHTML(); return; }
-  if (u.role === 'supervisor') root.innerHTML = supervisorHTML(u);
-  else if (u.role === 'guard') root.innerHTML = guardHTML(u);
-  else root.innerHTML = clientHTML(u);
+  if (!u) { root.innerHTML = loginHTML() + sosPartnerHTML(); return; }
+  if (u.role === 'supervisor') root.innerHTML = supervisorHTML(u) + sosPartnerHTML();
+  else if (u.role === 'guard') root.innerHTML = guardHTML(u) + sosPartnerHTML();
+  else root.innerHTML = clientHTML(u) + sosPartnerHTML();
   const prev = document.getElementById('gr-photos-preview');
   if (prev) prev.innerHTML = reportPhotos.map(p => '<img src="' + p + '" alt="Report photo">').join('');
 }
@@ -1457,9 +2233,25 @@ function doLogin(){
   const acc = accounts().find(a => a.user.toLowerCase() === user.toLowerCase() && a.pass === pass);
   if (!acc) { document.getElementById('li-err').classList.add('show'); return; }
   session = {userId: acc.id}; store('cs_session', session);
-  reportPhotos = []; renderWork(); toast('Welcome, ' + acc.name + '.');
+  reportPhotos = []; renderWork(); toast(T('Welcome, ') + acc.name + '.');
 }
 function doLogout(){ session = null; store('cs_session', null); reportPhotos = []; renderWork(); }
+/* ---------- Our Partner: SOS Online Solutions (v1.2 — content approved
+   by Erislandy word for word, see NOTAS-DISENO.md) ---------- */
+function sosPartnerHTML(){
+  return '<h2 class="sec-title">Our Partner</h2>' +
+    '<div class="card gold-top">' +
+    '<h3 class="metal-title" style="margin-bottom:8px;">Our Partner — Security Online Solutions</h3>' +
+    '<p>Security Online Solutions (SOS) is a proud partner of Capitol Security Services. Through its all-in-one platform and mobile application, SOS supports our team in carrying out essential operational functions — from employment applications and guard scheduling to live GPS patrol tracking, QR/NFC checkpoint verification, and incident reporting with photos — helping us deliver professional, accountable security services to every client.</p>' +
+    '<p class="small" style="margin-bottom:8px;">Get the SOS Guard app for your phone:</p>' +
+    '<div style="display:flex; align-items:center; gap:12px;">' +
+      '<img src="img/sos-logo.jpg" alt="SOS Online Solutions logo" style="width:56px; height:56px; border-radius:14px; object-fit:cover; flex:none;">' +
+      '<div class="btn-row" style="flex:1; margin:0;">' +
+        '<button class="btn btn-navy" style="margin:0;" onclick="openExt(\'https://apps.apple.com/us/app/app-sos-guard/id1494643829\')">iOS</button>' +
+        '<button class="btn btn-green" style="margin:0;" onclick="openExt(\'https://play.google.com/store/apps/details?id=com.securityonlinesolutions.guard&pcampaignid=web_share\')">Android</button>' +
+      '</div>' +
+    '</div></div>';
+}
 function panelHead(u, subtitle){
   return '<div class="card gold-top" style="display:flex; align-items:center; gap:12px;">' +
     '<img src="logo.png" style="width:46px;height:46px;border-radius:24%;border:2px solid var(--gold);object-fit:cover;" alt="Capitol Security seal">' +
@@ -1496,7 +2288,7 @@ function guardHTML(u){
       '<p class="small">Your time and, if available, your location are recorded with each clock action.</p></div>';
     h += '<div class="card gold-top"><h3 class="metal-title">New Report</h3>' +
       '<label class="flabel" for="gr-type">Report Type</label>' +
-      '<select id="gr-type"><option>Patrol Report</option><option>Incident Report</option></select>' +
+      '<select id="gr-type"><option value="Patrol Report">Patrol Report</option><option value="Incident Report">Incident Report</option></select>' +
       '<label class="flabel" for="gr-notes">Notes</label>' +
       '<textarea id="gr-notes" placeholder="Describe the patrol or incident..."></textarea>' +
       '<label class="flabel">Photos</label>' +
@@ -1615,7 +2407,7 @@ function supCreatePost(){
   renderWork(); toast('Post created.');
 }
 function supDeletePost(id){
-  if (!confirm('Delete this post? Reports already filed will keep the post name blank.')) return;
+  if (!confirm(T('Delete this post? Reports already filed will keep the post name blank.'))) return;
   savePosts(posts().filter(p => p.id !== id)); renderWork();
 }
 function supCreateAccount(){
@@ -1628,10 +2420,10 @@ function supCreateAccount(){
   const all = accounts();
   if (all.some(a => a.user.toLowerCase() === user.toLowerCase())) { toast('That username already exists.'); return; }
   all.push({id: uid(), name: name, user: user, pass: pass, role: role, postId: role === 'supervisor' ? '' : postId});
-  saveAccounts(all); renderWork(); toast('Account created for ' + name + '.');
+  saveAccounts(all); renderWork(); toast(T('Account created for ') + name + '.');
 }
 function supDeleteAccount(id){
-  if (!confirm('Delete this account?')) return;
+  if (!confirm(T('Delete this account?'))) return;
   saveAccounts(accounts().filter(a => a.id !== id)); renderWork();
 }
 function supChangePass(){
