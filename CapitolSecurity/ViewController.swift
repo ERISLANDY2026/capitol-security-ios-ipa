@@ -1,13 +1,18 @@
 import UIKit
 import WebKit
 
-/// Carcasa principal de «Capitol Security»: un WKWebView a pantalla completa
-/// con la aplicación web local (carpeta `web`) y un puente nativo mínimo:
+/// Carcasa principal de «Capitol Security»: un WKWebView con la aplicación
+/// web local (carpeta `web`) y un puente nativo mínimo:
 ///
 ///   bridge.postMessage({action:"open",  url})        → abre fuera (tel:, mailto:, WhatsApp, mapas, redes)
 ///   bridge.postMessage({action:"modal", url, title}) → abre la página dentro de la app (chat Re:amaze)
-///   bridge.postMessage({action:"sos",   data})       → abre el formulario real de SOS dentro de la app
-///                                                       y lo rellena con los datos del clon (sosfill.js)
+///   bridge.postMessage({action:"sos",   data})       → pase a SOS 100% en segundo plano (v1.1):
+///                                                       un WKWebView oculto rellena el formulario real
+///                                                       de SOS y lo envía; el aplicante nunca ve SOS.
+///
+/// El WKWebView principal arranca DEBAJO del área segura superior (la barra
+/// de estado / Dynamic Island queda sobre el fondo azul marino del
+/// contenedor, nunca sobre el encabezado de la app).
 ///
 /// Las navegaciones http(s) de marco principal provocadas por enlaces se
 /// interceptan y se muestran en una vista modal con botón «Done», para que
@@ -15,8 +20,13 @@ import WebKit
 class ViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
 
     private var webView: WKWebView!
+    static let navy = UIColor(red: 0.157, green: 0.090, blue: 0.435, alpha: 1) // #28176F
 
     override func loadView() {
+        let container = UIView()
+        container.backgroundColor = ViewController.navy
+        view = container
+
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = [.all]
@@ -24,17 +34,23 @@ class ViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHan
         content.add(self, name: "bridge")
         config.userContentController = content
         webView = WKWebView(frame: .zero, configuration: config)
-        view = webView
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(webView)
+        NSLayoutConstraint.activate([
+            webView.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+            webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let navy = UIColor(red: 0.157, green: 0.090, blue: 0.435, alpha: 1) // #28176F
-        view.backgroundColor = navy
+        view.backgroundColor = ViewController.navy
         webView.navigationDelegate = self
         webView.scrollView.bounces = false
         webView.isOpaque = false
-        webView.backgroundColor = navy
+        webView.backgroundColor = ViewController.navy
 
         if let url = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "web") {
             webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
@@ -63,8 +79,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHan
                 present(WebModalViewController(url: url, title: title), animated: true)
             }
         case "sos":
+            // v1.1: envío en segundo plano — el aplicante se queda en la app
+            // viendo el progreso; nunca se le presenta la página de SOS.
             if let data = body["data"] {
-                present(SOSViewController(data: data), animated: true)
+                SOSBackgroundRunner.start(data: data, hostView: view, mainWebView: webView)
             }
         default:
             break

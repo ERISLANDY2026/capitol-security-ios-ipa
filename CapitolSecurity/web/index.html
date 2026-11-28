@@ -11,20 +11,93 @@
   --paper:#F7F5EF; --card:#FFFFFF; --ink:#211D33; --muted:#6F6A88;
   --line:#E4DFCE; --red:#B3372C; --green:#1E7B45;
   --shadow:0 2px 10px rgba(18,10,56,.10);
+  /* Type scale (DESIGN RULE nº 4): one system for the whole app */
+  --fs-display:24px; --fs-h2:21px; --fs-h3:17px; --fs-sec:13px;
+  --fs-body:16px; --fs-small:13.5px; --fs-label:14.5px;
+  /* Spacing scale: 4 / 8 / 12 / 16 / 24 / 32 — nothing off-scale */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;}
 body{
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  background:var(--paper); color:var(--ink); font-size:16px; line-height:1.45;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--paper); color:var(--ink); font-size:var(--fs-body); line-height:1.55;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
   padding-bottom:86px;
 }
-h1,h2,h3{font-family:inherit; margin:0;}
+h1,h2,h3{font-family:inherit; margin:0; font-weight:800; letter-spacing:-.01em;}
+p{line-height:1.55;}
 .sec-title{
-  font-size:13px; letter-spacing:.22em; text-transform:uppercase; color:var(--navy);
-  font-weight:800; margin:26px 0 12px; display:flex; align-items:center; gap:10px;
+  font-size:var(--fs-sec); letter-spacing:.18em; text-transform:uppercase; color:var(--navy);
+  font-weight:800; margin:var(--sp-5) 0 var(--sp-3); display:flex; align-items:center; gap:10px;
+  text-align:left;
 }
 .sec-title::after{content:""; flex:1; height:2px; background:linear-gradient(90deg,var(--gold),transparent);}
+
+/* ---------- Metallic 3D blue titles (DESIGN RULE nº 2 — v1.1, see NOTAS-DISENO.md) ----------
+   Every section heading/title in the app is Capitol blue as METALLIC 3D —
+   never flat blue: a vertical metal gradient over the Capitol navy base
+   (#28176F) with lighter steel-blue bands, a soft depth shadow and a top
+   relief light. ONE shared rule: add new title selectors here (or use
+   class="metal-title"). Semantic colors (success green / error red) and
+   text over photos or on the navy header keep their own colors. */
+.metal-title, .sec-title, .svc-card h3, .step-head h2{
+  background-image:
+    linear-gradient(100deg, transparent 42%, rgba(255,255,255,.5) 50%, transparent 58%),
+    linear-gradient(180deg,
+      #93A9E8 0%, #5470C2 24%, #28176F 49%,
+      #170C42 53%, #3E57A6 76%, #7590DC 100%);
+  background-size:280% 100%, 100% 100%;
+  background-position:120% 0, 0 0;
+  -webkit-background-clip:text; background-clip:text;
+  -webkit-text-fill-color:transparent; color:transparent;
+  filter:drop-shadow(0 1px 1px rgba(255,255,255,.65)) drop-shadow(0 2px 3px rgba(18,10,56,.38));
+  /* entrance (fade + slight rise, per navigation) + calm LOOPING sheen:
+     the metallic glint crosses the 3D letters every ~7 s, never blinking */
+  animation:titleIn .55s ease both, titleSheen 7s ease-in-out .3s infinite;
+}
+@keyframes titleIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+@keyframes titleSheen{
+  0%{background-position:120% 0, 0 0;}
+  22%{background-position:-20% 0, 0 0;}
+  100%{background-position:-20% 0, 0 0;}
+}
+/* in forms the sheen loop is OFF for step titles (buttons only) */
+.step-head h2{animation:titleIn .55s ease both;}
+.sec-title::after{content:""; flex:1; height:2px; background:linear-gradient(90deg,var(--gold),transparent);
+  transform-origin:left center; animation:lineDraw .8s ease both;}
+@keyframes lineDraw{from{transform:scaleX(0);} to{transform:scaleX(1);}}
+.req-star{color:var(--red); -webkit-text-fill-color:var(--red);}
+
+/* ---------- Reduced motion: the system setting wins, always ---------- */
+@media (prefers-reduced-motion: reduce){
+  .view, .btn-gold, header .hcall, .metal-title, .sec-title, .svc-card h3, .step-head h2, .sec-title::after{
+    animation:none !important;
+  }
+  .btn-gold::after, header .hcall::after{display:none;}
+  .lb-glow{animation:none !important; opacity:.05;}
+  .btn, header .hcall{transition:none;}
+}
+
+/* ---------- Typography & layout system (DESIGN RULE nº 4 — v1.1) ----------
+   Current industry hierarchy on the iOS system font (SF Pro via
+   -apple-system, no external fonts): one type scale, one spacing scale,
+   generous line-height (1.55 body), weights clearly split (titles 800,
+   body 400–500), section titles left-aligned with their gold rule, text
+   blocks at a comfortable reading width, uniform breathing room. */
+main{padding:0 var(--sp-4);}
+.view{padding-top:var(--sp-2);}
+h2.metal-title{font-size:var(--fs-h2); line-height:1.25;}
+h3.metal-title{font-size:var(--fs-h3); line-height:1.3;}
+.step-head{margin:var(--sp-2) 0 var(--sp-3);}
+.step-head h2{font-size:var(--fs-h2); line-height:1.25; font-weight:800;}
+.svc-card h3{font-size:var(--fs-h3); letter-spacing:.03em; line-height:1.3; margin-bottom:var(--sp-2);}
+.card{padding:var(--sp-4); margin:var(--sp-3) 0; border-radius:14px;}
+.card p{margin-bottom:var(--sp-2);}
+.hero .hero-cap .t1{font-size:23px; letter-spacing:.02em; line-height:1.2;}
+.small{font-size:var(--fs-small); line-height:1.5;}
+.note-box{line-height:1.5; padding:var(--sp-3) var(--sp-4); margin:var(--sp-3) 0;}
+label.flabel{font-size:var(--fs-label);}
 p{margin:0 0 10px;}
 .small{font-size:13px; color:var(--muted);}
 a{color:var(--navy);}
@@ -33,19 +106,24 @@ a{color:var(--navy);}
 header{
   position:sticky; top:0; z-index:50;
   background:linear-gradient(135deg,var(--navy-deep),var(--navy) 60%,var(--navy-dark));
-  color:#fff; padding:10px 16px calc(10px);
+  color:#fff; padding:calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
   display:flex; align-items:center; gap:12px;
   border-bottom:3px solid var(--gold);
   box-shadow:0 2px 12px rgba(18,10,56,.35);
 }
-header img{width:44px; height:44px; border-radius:50%; background:var(--navy); border:2px solid var(--gold);}
+header img{width:44px; height:44px; border-radius:24%; background:var(--navy); border:2px solid var(--gold); object-fit:cover;}
 header .hname{font-weight:800; letter-spacing:.14em; font-size:15px; text-transform:uppercase; line-height:1.15;}
 header .hlic{font-size:11px; color:var(--gold-light); letter-spacing:.18em; text-transform:uppercase;}
 header .hcall{
-  margin-left:auto; background:var(--gold); color:var(--navy-deep); border:none; border-radius:999px;
+  margin-left:auto; position:relative; overflow:hidden;
+  background:linear-gradient(180deg,#F6E27A 0%, #E9C766 30%, var(--gold) 55%, #9A7B1C 100%);
+  color:var(--navy-deep); border:1px solid #8A6D1F; border-radius:999px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 3px 8px rgba(0,0,0,.35);
   font-weight:800; font-size:13px; padding:9px 14px; letter-spacing:.04em; cursor:pointer; white-space:nowrap;
+  transition:transform .12s ease, box-shadow .12s ease;
+  animation:btnBreathe 4.5s ease-in-out infinite;
 }
-header .hcall:active{background:var(--gold-light);}
+header .hcall:active{transform:translateY(1.5px);}
 
 /* ---------- Layout / views ---------- */
 main{max-width:760px; margin:0 auto; padding:0 16px;}
@@ -57,28 +135,137 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
 .hero{margin:16px -16px 0; position:relative;}
 .hero img{width:100%; display:block; max-height:300px; object-fit:cover;}
 .hero .hero-cap{
-  position:absolute; left:0; right:0; bottom:0; padding:34px 18px 14px;
+  position:absolute; left:0; right:0; bottom:0; padding:34px 18px 24px;
   background:linear-gradient(transparent, rgba(18,10,56,.88)); color:#fff;
 }
 .hero .hero-cap .t1{font-size:21px; font-weight:800; letter-spacing:.06em; text-transform:uppercase;}
 .hero .hero-cap .t2{color:var(--gold-light); font-size:13px; letter-spacing:.14em; text-transform:uppercase;}
+
+/* ---------- Lightbar (approved, v1.1 — see NOTAS-DISENO.md) ----------
+   The approved front photo sits right under the hero photo, same width,
+   dissolved into the page by the shared fade rule (.lightbar above).
+   The bar NEVER moves and the photo is never redrawn: only glow layers
+   aligned to its real modules flash — green and white strobes, fast,
+   continuous, patterns running in from both sides (left and right layers
+   in counterphase, center where they meet). Under prefers-reduced-motion
+   the flashing stops and the bar stays as a still photo. */
+.lightbar{margin:2px -16px 0; position:relative; line-height:0;}
+.lightbar img{width:100%; display:block;}
+.lb-glow{position:absolute; inset:0; mix-blend-mode:screen; pointer-events:none; opacity:.05;}
+.lb-g-left{
+  background:
+    radial-gradient(ellipse 6% 36% at 15.5% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%),
+    radial-gradient(ellipse 6% 36% at 32% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%);
+  animation:lbStrobe 1.15s linear infinite;
+}
+.lb-g-right{
+  background:
+    radial-gradient(ellipse 6% 36% at 67% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%),
+    radial-gradient(ellipse 6% 36% at 84% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%);
+  animation:lbStrobe 1.15s linear -.575s infinite;
+}
+.lb-g-center{
+  background:radial-gradient(ellipse 6% 36% at 48.5% 52%, rgba(0,255,120,.85) 0%, rgba(0,255,120,0) 70%);
+  animation:lbStrobe 1.15s linear -.28s infinite;
+}
+.lb-w-left{
+  background:
+    radial-gradient(ellipse 6% 36% at 7% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 6% 36% at 24% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 6% 36% at 40% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%);
+  animation:lbStrobe 0.95s linear -.2s infinite;
+}
+.lb-w-right{
+  background:
+    radial-gradient(ellipse 6% 36% at 58% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 6% 36% at 75.5% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 6% 36% at 92.5% 52%, rgba(255,255,255,.8) 0%, rgba(255,255,255,0) 70%);
+  animation:lbStrobe 0.95s linear -.675s infinite;
+}
+/* strobe pattern: double flash, then rest — sharp, fast, endless */
+@keyframes lbStrobe{
+  0%, 6%{opacity:.95;}
+  10%, 16%{opacity:.06;}
+  20%, 26%{opacity:.95;}
+  34%, 100%{opacity:.06;}
+}
 .badge247{
   display:inline-block; margin-top:14px; background:rgba(201,162,39,.14); color:var(--gold-dark);
   border:1px solid var(--gold); border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:700; letter-spacing:.05em;
 }
 
-/* ---------- Buttons ---------- */
+/* ---------- Buttons — metallic 3D (DESIGN RULE nº 3 — v1.1, see NOTAS-DISENO.md) ----------
+   Every action button keeps ITS OWN color (gold = Call Now / primary,
+   green = WhatsApp / success, navy = primary dark, light = ghost) but is
+   rendered METALLIC 3D: metal gradient with top light, bevel edge, soft
+   depth shadow, and a pressed state that sinks. Sober animation LOOP:
+   a calm gold shine sweeps the main buttons every ~6 s and the main
+   button's shadow breathes continuously — never fast blinking. In forms
+   the loops live only on action buttons; fields are never animated.
+   Everything stops under prefers-reduced-motion. */
 .btn{
   display:inline-flex; align-items:center; justify-content:center; gap:8px;
-  border:none; border-radius:12px; padding:14px 18px; font-size:16px; font-weight:700;
+  position:relative; overflow:hidden;
+  border-radius:12px; padding:14px 18px; font-size:16px; font-weight:700;
   cursor:pointer; text-decoration:none; width:100%; margin:6px 0; letter-spacing:.02em;
+  transition:transform .12s ease, box-shadow .12s ease;
 }
-.btn-gold{background:linear-gradient(180deg,var(--gold-light),var(--gold)); color:var(--navy-deep); box-shadow:var(--shadow);}
-.btn-navy{background:var(--navy); color:#fff;}
-.btn-outline{background:#fff; color:var(--navy); border:1.5px solid var(--navy);}
-.btn-ghost{background:transparent; color:var(--navy); border:1.5px solid var(--line);}
-.btn-green{background:var(--green); color:#fff;}
-.btn-red{background:#fff; color:var(--red); border:1.5px solid var(--red);}
+.btn:active{transform:translateY(1.5px);}
+.btn-gold{
+  background:linear-gradient(180deg,#F6E27A 0%, #E9C766 30%, var(--gold) 55%, #9A7B1C 100%);
+  color:var(--navy-deep); border:1px solid #8A6D1F;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 4px 10px rgba(18,10,56,.28);
+  animation:btnBreathe 4.5s ease-in-out infinite;
+}
+.btn-green{
+  background:linear-gradient(180deg,#5BE584 0%, #25D366 48%, #0E9F4E 100%);
+  color:#fff; border:1px solid #0B7A3B; text-shadow:0 1px 1px rgba(0,60,25,.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5), inset 0 -2px 4px rgba(0,60,25,.35), 0 4px 10px rgba(18,10,56,.25);
+}
+.btn-navy{
+  background:linear-gradient(180deg,#4A63B8 0%, var(--navy) 55%, #170C42 100%);
+  color:#fff; border:1px solid #120A38;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 4px rgba(0,0,0,.4), 0 4px 10px rgba(18,10,56,.3);
+}
+.btn-outline{
+  background:linear-gradient(180deg,#FFFFFF 0%, #EFECE2 100%); color:var(--navy); border:1.5px solid var(--navy);
+  box-shadow:inset 0 1px 0 #fff, 0 3px 8px rgba(18,10,56,.15);
+}
+.btn-ghost{
+  background:linear-gradient(180deg,#FFFFFF 0%, #EDEAE0 100%); color:var(--navy); border:1.5px solid var(--line);
+  box-shadow:inset 0 1px 0 #fff, 0 3px 8px rgba(18,10,56,.12);
+}
+.btn-red{
+  background:linear-gradient(180deg,#FFFFFF 0%, #F6E9E7 100%); color:var(--red); border:1.5px solid var(--red);
+  box-shadow:inset 0 1px 0 #fff, 0 3px 8px rgba(18,10,56,.12);
+}
+.btn-green:active,.btn-navy:active,.btn-outline:active,.btn-ghost:active,.btn-red:active{
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.25), 0 1px 3px rgba(18,10,56,.2);
+}
+/* calm shine sweep, looping (sweep ~1.1 s, rest ~4.9 s) */
+.btn-gold::after, header .hcall::after{
+  content:""; position:absolute; top:0; bottom:0; left:0; width:45%; pointer-events:none;
+  background:linear-gradient(105deg, transparent, rgba(255,255,255,.5), transparent);
+  transform:translateX(-170%) skewX(-18deg);
+  animation:btnShine 6s ease-in-out infinite;
+}
+@keyframes btnShine{
+  0%{transform:translateX(-170%) skewX(-18deg);}
+  18%{transform:translateX(360%) skewX(-18deg);}
+  100%{transform:translateX(360%) skewX(-18deg);}
+}
+/* breathing shadow of the main buttons, continuous and very subtle */
+@keyframes btnBreathe{
+  0%,100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 4px 10px rgba(18,10,56,.28);}
+  50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(90,66,0,.35), 0 4px 16px rgba(201,162,39,.5);}
+}
+/* soft touch ripple (span injected by the ripple listener) */
+.ripple{
+  position:absolute; border-radius:50%; pointer-events:none; opacity:.9;
+  background:radial-gradient(circle, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 62%);
+  transform:scale(.35); animation:rip .6s ease-out forwards;
+}
+@keyframes rip{to{transform:scale(1.5); opacity:0;}}
 .btn[disabled]{opacity:.45; pointer-events:none;}
 .btn-row{display:flex; gap:10px;}
 .btn-row .btn{flex:1;}
@@ -90,7 +277,7 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
 .svc-card{padding:0; overflow:hidden;}
 .svc-card img{width:100%; height:180px; object-fit:cover; display:block;}
 .svc-card .svc-body{padding:14px 16px 16px;}
-.svc-card h3{color:var(--navy); font-size:17px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:6px;}
+.svc-card h3{color:var(--navy); font-size:var(--fs-h3); letter-spacing:.03em; text-transform:uppercase; margin-bottom:var(--sp-2);}
 .svc-card ul{margin:8px 0 8px 18px; padding:0;}
 .svc-card li{margin:3px 0;}
 .chips{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0;}
@@ -109,6 +296,29 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
 #lightbox img{max-width:94vw; max-height:80vh; border-radius:10px; border:2px solid var(--gold);}
 #lightbox .lb-btns{display:flex; gap:12px; margin-top:16px;}
 #lightbox button{background:var(--gold); color:var(--navy-deep); border:none; border-radius:999px; padding:10px 18px; font-weight:800; cursor:pointer;}
+
+/* ---------- Content image fade (DESIGN RULE — v1.1, see NOTAS-DISENO.md) ----------
+   No content image may end in a hard rectangle against the page background.
+   Every content image dissolves into the background through a gradient mask
+   on all four sides. ONE shared rule: to fade a new image, add its selector
+   here and tune --fade-x / --fade-y if needed. (Excluded on purpose: the
+   lightbox viewer and the photo cropper — tools that must show exact edges.) */
+.hero img, .lightbar, .svc-card img, .ggrid img, .photo-preview, .thumb-row img, img.fade-img{
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0, #000 var(--fade-x, 6%), #000 calc(100% - var(--fade-x, 6%)), transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 var(--fade-y, 10%), #000 calc(100% - var(--fade-y, 10%)), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent 0, #000 var(--fade-x, 6%), #000 calc(100% - var(--fade-x, 6%)), transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 var(--fade-y, 10%), #000 calc(100% - var(--fade-y, 10%)), transparent 100%);
+  mask-composite: intersect;
+}
+.hero img{--fade-x:5%; --fade-y:7%;}
+.lightbar{--fade-x:4%; --fade-y:14%;}
+.svc-card img{--fade-x:5%; --fade-y:12%;}
+.ggrid img{--fade-x:7%; --fade-y:10%; border:none; border-radius:0;}
+.photo-preview{--fade-x:6%; --fade-y:8%; border:none;}
+.thumb-row img{--fade-x:5%; --fade-y:7%; border:none;}
 
 /* ---------- Forms ---------- */
 label.flabel{display:block; font-size:12.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--navy); margin:14px 0 6px;}
@@ -148,7 +358,7 @@ input.invalid,select.invalid,textarea.invalid{border-color:var(--red);}
 .progress{height:8px; background:#DDD6BE; border-radius:99px; overflow:hidden; margin:14px 0 4px;}
 .progress i{display:block; height:100%; background:linear-gradient(90deg,var(--gold-dark),var(--gold),var(--gold-light)); width:0%; transition:width .25s;}
 .step-head{display:flex; align-items:baseline; justify-content:space-between; margin-top:8px;}
-.step-head h2{color:var(--navy); font-size:20px;}
+.step-head h2{color:var(--navy); font-size:var(--fs-h2);}
 .step-head .of{font-size:13px; color:var(--muted); font-weight:700; letter-spacing:.08em;}
 .sig-wrap{background:#fff; border:1.5px dashed var(--gold-dark); border-radius:10px; overflow:hidden;}
 #sigCanvas{width:100%; height:180px; display:block; touch-action:none;}
@@ -196,6 +406,14 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
   padding:11px 20px; font-size:14.5px; font-weight:600; opacity:0; pointer-events:none; transition:.25s; max-width:92vw; text-align:center;
 }
 .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+/* ---------- SOS background pass progress ---------- */
+.sos-step{padding:7px 2px; border-bottom:1px solid var(--line); font-size:14px; font-weight:600; color:var(--ink);}
+.sos-step:last-child{border-bottom:none;}
+.sos-mark{display:inline-block; width:22px; text-align:center; font-weight:800;}
+.sos-step.ok .sos-mark{color:var(--green);}
+.sos-step.warn .sos-mark{color:#B26A00;}
+.sos-step.bad .sos-mark{color:#B3261E;}
 </style>
 </head>
 <body>
@@ -219,11 +437,23 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
         <div class="t1">Protect. Serve. Excel.</div>
       </div>
     </div>
+    <!-- Lightbar (approved design, v1.1): the approved front photo of the bar,
+         static in place; ONLY its lights flash — green/white strobes running
+         from both sides, endlessly, via glow layers aligned to the real
+         modules. The photo itself is never redrawn. -->
+    <div class="lightbar" aria-hidden="true">
+      <img src="img/lightbar.jpg" alt="">
+      <div class="lb-glow lb-g-left"></div>
+      <div class="lb-glow lb-g-right"></div>
+      <div class="lb-glow lb-g-center"></div>
+      <div class="lb-glow lb-w-left"></div>
+      <div class="lb-glow lb-w-right"></div>
+    </div>
     <span class="badge247">&#128336; Open 24 Hours a Day · 365 Days a Year · On Call (305) 521-8700</span>
 
     <button class="btn btn-gold" onclick="openExt('tel:+13055218700')">&#128222; Call (305) 521-8700</button>
     <div class="btn-row">
-      <button class="btn btn-navy" onclick="openExt('https://wa.me/13055218700')">WhatsApp Us</button>
+      <button class="btn btn-green" onclick="openExt('https://wa.me/13052009626')">WhatsApp Us</button>
       <button class="btn btn-outline" onclick="showView('contact')">Contact</button>
     </div>
 
@@ -249,7 +479,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
   <section class="view" id="view-about">
     <h2 class="sec-title">About Us</h2>
     <div class="card gold-top">
-      <h3 style="color:var(--navy); margin-bottom:8px;">Professional Security for Every Environment</h3>
+      <h3 class="metal-title" style="margin-bottom:8px;">Professional Security for Every Environment</h3>
       <p><b>Capitol Security Services</b> is a professional security company based in South Florida with <b>over 15 years of experience</b> protecting what matters most.</p>
       <p>From logistics centers and schools to churches and construction sites, we provide reliable and faith-driven protection with a commitment to excellence, discipline, and respect.</p>
     </div>
@@ -267,7 +497,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
     </div>
     <h2 class="sec-title">Recognition</h2>
     <div class="card" style="text-align:center;">
-      <img src="img/award.jpg" alt="BusinessRate Best of 2026 Award — Capitol Security Services Inc, Security Guard Service, Hialeah Florida" style="max-width:250px; width:70%; border-radius:10px;">
+      <img class="fade-img" src="img/award.jpg" alt="BusinessRate Best of 2026 Award — Capitol Security Services Inc, Security Guard Service, Hialeah Florida" style="max-width:250px; width:70%; --fade-x:8%; --fade-y:8%;">
       <p class="small" style="margin-top:8px;">BusinessRate Best of 2026 — Security Guard Service, Hialeah, Florida</p>
     </div>
   </section>
@@ -301,7 +531,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
       <button class="btn btn-navy" onclick="openExt('https://maps.apple.com/?q=7760+West+20th+Avenue+%233,+Hialeah,+FL+33016')">Open in Maps</button>
       <div class="btn-row">
         <button class="btn btn-gold" onclick="openExt('tel:+13055218700')">Call</button>
-        <button class="btn btn-outline" onclick="openExt('https://wa.me/13055218700')">WhatsApp</button>
+        <button class="btn btn-green" onclick="openExt('https://wa.me/13052009626')">WhatsApp</button>
       </div>
       <div class="btn-row">
         <button class="btn btn-ghost" onclick="openExt('https://www.facebook.com/CapitolSecurityServices')">Facebook</button>
@@ -608,7 +838,7 @@ function renderApply(){
   if (A._done) { root.innerHTML = passScreenHTML(); return; }
   root.innerHTML =
     '<div style="display:flex; align-items:center; gap:10px; margin-top:16px;">' +
-      '<img src="logo.png" style="width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);" alt="Capitol Security seal">' +
+      '<img src="logo.png" style="width:40px;height:40px;border-radius:24%;border:2px solid var(--gold);object-fit:cover;" alt="Capitol Security seal">' +
       '<div><div style="font-weight:800; color:var(--navy); letter-spacing:.05em;">CAPITOL SECURITY SERVICES</div>' +
       '<div class="small">Welcome — Employment Application</div></div>' +
       '<button class="btn btn-red btn-sm" style="margin-left:auto;" onclick="cancelApply()">Cancel</button></div>' +
@@ -666,7 +896,7 @@ function checkLine(key, text){
 }
 function credBlock(objName, title, required){
   const c = A[objName];
-  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">' + title + (required ? ' <span style="color:var(--red)">*</span>' : '') + '</h3>' +
+  return '<div class="card"><h3 class="metal-title" style="font-size:16px;">' + title + (required ? ' <span class="req-star">*</span>' : '') + '</h3>' +
     txtIn(objName, 'number', 'License/Certification', c.number, {req: required}) +
     txtIn(objName, 'issued', 'Issued Date', c.issued, {mask: 'date', ph: 'mm/dd/yyyy', req: required}) +
     txtIn(objName, 'expiration', 'Expiration Date', c.expiration, {mask: 'date', ph: 'mm/dd/yyyy', req: required}) +
@@ -738,7 +968,7 @@ function(){ /* Step 3 — Credentials */
   h += credBlock('unarmed', 'Unarmed License', false);
   h += credBlock('armed', 'Armed License', false);
   A.extraCreds.forEach((c, i) => { h += extraCredBlock(i); });
-  h += '<div class="card"><h3 style="color:var(--navy); font-size:16px;">Add New Licensing or Credentials</h3>' +
+  h += '<div class="card"><h3 class="metal-title" style="font-size:16px;">Add New Licensing or Credentials</h3>' +
     '<label class="flabel" for="extra-type">Select a Licensing Or Credentials</label>' +
     '<select id="extra-type"><option value="">Select Credential</option>' +
     EXTRA_CREDS.map(t => '<option>' + esc(t) + '</option>').join('') + '</select>' +
@@ -767,7 +997,7 @@ function availToggle(day){
 function availAll(){ A.availability = DAYS.slice(); saveDraft(); renderApplyBody(); }
 function extraCredBlock(i){
   const c = A.extraCreds[i];
-  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">' + esc(c.type) + '</h3>' +
+  return '<div class="card"><h3 class="metal-title" style="font-size:16px;">' + esc(c.type) + '</h3>' +
     '<label class="flabel" for="f-xc' + i + '-number">License/Certification</label>' +
     '<input type="text" id="f-xc' + i + '-number" value="' + esc(c.number) + '" oninput="A.extraCreds[' + i + '].number=this.value; saveDraft();">' +
     '<label class="flabel" for="f-xc' + i + '-issued">Issued Date</label>' +
@@ -906,7 +1136,7 @@ function(){ const e = [];
 /* ---------- Clone: steps 5–9 ---------- */
 function refBlock(objName, title){
   const r = A[objName];
-  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">' + title + '</h3>' +
+  return '<div class="card"><h3 class="metal-title" style="font-size:16px;">' + title + '</h3>' +
     txtIn(objName, 'first', 'First Name', r.first) +
     txtIn(objName, 'last', 'Last Name', r.last) +
     txtIn(objName, 'mobile', 'Mobile Number', r.mobile, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
@@ -915,7 +1145,7 @@ function refBlock(objName, title){
 }
 function jobBlock(i){
   const j = A.jobs[i]; const o = 'jobs[' + i + ']';
-  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">Employment ' + (i + 1) + '</h3>' +
+  return '<div class="card"><h3 class="metal-title" style="font-size:16px;">Employment ' + (i + 1) + '</h3>' +
     txtIn(o, 'company', 'Employer Company Name', j.company) +
     txtIn(o, 'from', 'From', j.from, {mask: 'date', ph: 'mm/dd/yyyy'}) +
     txtIn(o, 'to', 'To', j.to, {mask: 'date', ph: 'mm/dd/yyyy'}) +
@@ -931,7 +1161,7 @@ function jobBlock(i){
 }
 function eduBlock(objName, title){
   const e = A[objName];
-  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">' + title + '</h3>' +
+  return '<div class="card"><h3 class="metal-title" style="font-size:16px;">' + title + '</h3>' +
     txtIn(objName, 'name', 'School Name & Address', e.name) +
     txtIn(objName, 'from', 'From', e.from, {mask: 'date', ph: 'mm/dd/yyyy'}) +
     txtIn(objName, 'to', 'To', e.to, {mask: 'date', ph: 'mm/dd/yyyy'}) +
@@ -986,7 +1216,7 @@ function(){ /* Step 9 — Acknowledgement & Authorization */
     '<div class="sig-wrap"><canvas id="sigCanvas"></canvas></div>' +
     '<div class="btn-row"><button class="btn btn-ghost" onclick="sigClear()">Clear Signature</button></div>' +
     fErr('signature') +
-    '<p class="small">Draw your signature with your finger. Note: at the end, the official SOS form will also ask you to sign on its final screen before you tap “Save” there.</p>';
+    '<p class="small">Draw your signature with your finger. When you tap “Send My Application” on the last screen, your signature is drawn into the official SOS form automatically in the background — you will not be asked to sign again.</p>';
 });
 function langAdd(l){
   if (!A.languages.includes(l)) A.languages.push(l);
@@ -994,8 +1224,9 @@ function langAdd(l){
 }
 function langRemove(i){ A.languages.splice(i, 1); saveDraft(); renderApplyBody(); }
 
-/* ---------- signature pad ---------- */
-let sigCtx = null, sigDrawing = false;
+/* ---------- signature pad (v1.1: strokes are recorded so the background
+   SOS pass can replay the exact trace into the official form's pad) ---------- */
+let sigCtx = null, sigDrawing = false, sigCur = null;
 function initSignature(){
   const c = document.getElementById('sigCanvas'); if (!c) return;
   const dpr = window.devicePixelRatio || 1;
@@ -1004,20 +1235,22 @@ function initSignature(){
   sigCtx = c.getContext('2d');
   sigCtx.scale(dpr, dpr);
   sigCtx.lineWidth = 2.2; sigCtx.lineCap = 'round'; sigCtx.strokeStyle = '#120A38';
+  if (!A.signatureStrokes) A.signatureStrokes = {w: w, h: h, strokes: []};
+  if (A.signatureStrokes.w !== w || A.signatureStrokes.h !== h) A.signatureStrokes = {w: w, h: h, strokes: A.signatureStrokes.strokes || []};
   if (A.signature) {
     const img = new Image();
     img.onload = () => sigCtx.drawImage(img, 0, 0, w, h);
     img.src = A.signature;
   }
-  const pos = e => { const r = c.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
-  c.addEventListener('pointerdown', e => { sigDrawing = true; const p = pos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); c.setPointerCapture(e.pointerId); });
-  c.addEventListener('pointermove', e => { if (!sigDrawing) return; const p = pos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); });
-  c.addEventListener('pointerup', () => { sigDrawing = false; A.signature = c.toDataURL('image/png'); saveDraft(); });
+  const pos = e => { const r = c.getBoundingClientRect(); return {x: Math.round((e.clientX - r.left) * 10) / 10, y: Math.round((e.clientY - r.top) * 10) / 10}; };
+  c.addEventListener('pointerdown', e => { sigDrawing = true; const p = pos(e); sigCur = [p]; A.signatureStrokes.strokes.push(sigCur); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!sigDrawing) return; const p = pos(e); const last = sigCur[sigCur.length - 1]; if (!last || Math.abs(p.x - last.x) + Math.abs(p.y - last.y) >= 1.5) sigCur.push(p); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); });
+  c.addEventListener('pointerup', () => { sigDrawing = false; sigCur = null; A.signature = c.toDataURL('image/png'); saveDraft(); });
 }
 function sigClear(){
   const c = document.getElementById('sigCanvas'); if (!c || !sigCtx) return;
   sigCtx.clearRect(0, 0, c.clientWidth, 180);
-  A.signature = ''; saveDraft();
+  A.signature = ''; A.signatureStrokes = null; saveDraft();
 }
 STEP_VALIDATE.push(
 function(){ return []; },  /* Step 5 */
@@ -1038,38 +1271,132 @@ function(){ const e = [];
 );
 
 /* ---------- pass screen & SOS handoff ---------- */
+/* ---------- pass screen & SOS background handoff (v1.1) ----------
+   The applicant NEVER sees SOS. Tapping “Send My Application” hands the
+   data to the native shell, which runs the official SOS form in a hidden
+   web view and submits it in the background (photo injected, signature
+   replayed, final “Save” pressed by the process). Progress and the final
+   result are reported back here through __capSOSProgress/__capSOSResult. */
+let sosState = {phase: 'idle', steps: {}, notes: [], confirmation: '', error: '', warnings: []};
+const SOS_STEP_NAMES = ['Start', 'Applicant Information', 'Emergency Contact', 'Credentials', 'Information', 'References & Employment', 'Education', 'Skills', 'Others', 'Signature & Submit'];
 function sosPayload(){
   const p = JSON.parse(JSON.stringify(A));
   p.hasPhoto = !!A.photo; p.hasSignature = !!A.signature;
+  /* v1.1 background pass: include the REAL photo and signature so the hidden
+     SOS session can inject the photo (DataTransfer) and replay the signature
+     strokes into the official form's signature pad. */
+  p.photoData = A.photo || '';
+  p.signatureData = A.signature || '';
+  p.signatureStrokes = A.signatureStrokes || null;
   delete p.photo; delete p.signature; delete p._done;
-  ['dl', 'stateId', 'workPermit', 'unarmed', 'armed'].forEach(k => { p[k].hasPhoto = !!A[k].photo; delete p[k].photo; });
-  p.extraCreds = A.extraCreds.map(c => ({type: c.type, number: c.number, issued: c.issued, expiration: c.expiration, hasPhoto: !!c.photo}));
+  ['dl', 'stateId', 'workPermit', 'unarmed', 'armed'].forEach(k => { p[k].hasPhoto = !!A[k].photo; p[k].photoData = A[k].photo || ''; delete p[k].photo; });
+  p.extraCreds = A.extraCreds.map(c => ({type: c.type, number: c.number, issued: c.issued, expiration: c.expiration, hasPhoto: !!c.photo, photoData: c.photo || ''}));
   return p;
 }
+function sosProgressHTML(){
+  let rows = '';
+  for (let i = 0; i < 10; i++) {
+    const st = sosState.steps[i];
+    let mark = '·', cls = '';
+    if (st) {
+      if (st.state === 'done') { mark = '&#10004;'; cls = 'ok'; }
+      else if (st.state === 'partial') { mark = '!'; cls = 'warn'; }
+      else if (st.state === 'failed') { mark = '&#10007;'; cls = 'bad'; }
+      else { mark = '&#8987;'; }
+    }
+    const detail = st && st.total ? ' <span class="small">(' + st.filled + ' of ' + st.total + ' fields' + (st.needs && st.needs.length ? '; needs attention: ' + esc(st.needs.join(', ')) : '') + ')</span>' : '';
+    rows += '<div class="sos-step ' + cls + '"><span class="sos-mark">' + mark + '</span> Step ' + (i + 1) + ' — ' + SOS_STEP_NAMES[i] + detail + '</div>';
+  }
+  return '<div class="card gold-top"><h3 class="metal-title" style="margin-top:0;">Sending your application…</h3>' +
+    '<p class="small">Your application is being submitted to Capitol Security through the official SOS system, in the background. Keep the app open — this usually takes under a minute.</p>' + rows + '</div>';
+}
 function passScreenHTML(){
-  return '<div style="text-align:center; margin-top:26px;">' +
+  let h = '<div style="text-align:center; margin-top:26px;">' +
     '<div style="font-size:52px; color:var(--green);">&#10004;</div>' +
-    '<h2 style="color:var(--navy);">Application Complete</h2>' +
+    '<h2 class="metal-title">Application Complete</h2>' +
     '<p>Thank you, <b>' + esc(A.firstName) + ' ' + esc(A.lastName) + '</b>. Your application is fully filled out in the app.</p></div>' +
     '<div class="card gold-top">' +
     '<p class="kv">Email: <b>' + esc(A.primaryEmail || A.email) + '</b><br>Mobile: <b>' + esc(A.mobile) + '</b><br>' +
-    'Interest: <b>' + esc(A.interest) + '</b><br>Available to start: <b>' + esc(A.startDate) + '</b></p>' +
-    '<h3 style="color:var(--navy); margin:12px 0 6px;">Final step — send it to SOS</h3>' +
-    '<p>Tap the button below: the official SOS application opens <b>inside this app</b>, already filled in with your answers. Then:</p>' +
-    '<p>1. Review each screen.<br>2. Upload your photo on the Credentials screen (the same photo you used here).<br>3. Draw your signature on the final SOS screen.<br>4. Tap <b>“Save”</b> in SOS to submit.</p>' +
-    '<button class="btn btn-gold" onclick="sendToSOS()">Continue to SOS — Review &amp; Submit</button>' +
-    '<div id="pass-fallback"></div>' +
-    '<button class="btn btn-ghost" onclick="newApplication()">Start a New Application</button>' +
-    '</div>';
+    'Interest: <b>' + esc(A.interest) + '</b><br>Available to start: <b>' + esc(A.startDate) + '</b></p>';
+  if (sosState.phase === 'sent') {
+    h += '<h3 style="color:var(--green); margin:12px 0 6px;">&#10004; Application sent</h3>' +
+      '<p>Your application was submitted to Capitol Security through SOS.</p>' +
+      (sosState.confirmation ? '<p class="kv">SOS confirmation: <b>' + esc(sosState.confirmation) + '</b></p>' : '') +
+      (sosState.warnings && sosState.warnings.length ? '<p class="small">Note: these optional items could not be transferred and the office may ask you for them: ' + esc(sosState.warnings.join(', ')) + '.</p>' : '');
+  } else if (sosState.phase === 'sending') {
+    h += '</div>' + sosProgressHTML() + '<div>';
+  } else if (sosState.phase === 'error') {
+    h += '<h3 style="color:#B3261E; margin:12px 0 6px;">The application could not be sent</h3>' +
+      '<p>' + esc(sosState.error || 'Something went wrong while submitting.') + '</p>' +
+      '<p class="small">Your answers are saved in the app — fix anything that needs it and try again. Nothing was submitted.</p>' +
+      '<button class="btn btn-gold" onclick="sendToSOS()">Try Again</button>';
+  } else {
+    h += '<h3 class="metal-title" style="margin:12px 0 6px;">Final step — send your application</h3>' +
+      '<p>Tap the button below and the app submits your application to Capitol Security through the official SOS system <b>in the background</b> — including your photo and your signature. You will see the result right here.</p>' +
+      '<button class="btn btn-gold" onclick="sendToSOS()">Send My Application</button>' +
+      '<div id="pass-fallback"></div>';
+  }
+  h += '<button class="btn btn-ghost" onclick="newApplication()">Start a New Application</button></div>';
+  return h;
 }
 function sendToSOS(){
+  sosState = {phase: 'sending', steps: {}, notes: [], confirmation: '', error: '', warnings: []};
+  renderApply();
   const ok = bridge('sos', {data: JSON.stringify(sosPayload())});
   if (!ok) {
+    sosState.phase = 'idle'; renderApply();
     document.getElementById('pass-fallback').innerHTML =
-      '<div class="note-box">You are viewing this in a browser. In the Capitol Security iPhone app, this button opens the SOS form inside the app and fills it in automatically.</div>' +
+      '<div class="note-box">You are viewing this in a browser. Inside the Capitol Security iPhone app, this button submits your application to SOS automatically in the background.</div>' +
       '<button class="btn btn-navy" onclick="openExt(\'https://my.securityonlinesolutions.com#/employmentApplication/6ef6ec2d6b315206254897a74ab8374a77\')">Open the SOS Application Website</button>';
   }
 }
+/* Called by the native shell with background-pass progress and the result. */
+window.__capSOSProgress = function(m){
+  if (!m) return;
+  if (typeof m.step === 'number') {
+    sosState.steps[m.step] = {state: m.state || 'filling', filled: m.filled || 0, total: m.total || 0, needs: m.needs || []};
+  }
+  if (m.note) sosState.notes.push(m.note);
+  if (sosState.phase === 'sending' && A._done) renderApply();
+};
+window.__capSOSResult = function(m){
+  if (!m) return;
+  if (m.ok) {
+    sosState.phase = 'sent';
+    sosState.confirmation = m.confirmation || '';
+    sosState.warnings = m.warnings || [];
+  } else {
+    sosState.phase = 'error';
+    sosState.error = m.error || 'The submission did not complete.';
+    if (typeof m.step === 'number' && m.needs && m.needs.length) {
+      sosState.error += ' (Step ' + (m.step + 1) + ' — ' + (SOS_STEP_NAMES[m.step] || '') + ': ' + m.needs.join(', ') + ')';
+    }
+  }
+  if (A._done) renderApply();
+  window.scrollTo(0, 0);
+};
+
+/* ---------- Touch ripple on action buttons (DESIGN RULE nº 3) ----------
+   One shared listener; disabled entirely under prefers-reduced-motion. */
+(function () {
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.addEventListener('pointerdown', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.btn, .hcall') : null;
+      if (!b) return;
+      var r = b.getBoundingClientRect();
+      if (!r.width) return;
+      var s = document.createElement('span');
+      s.className = 'ripple';
+      var d = Math.max(r.width, r.height) * 1.1;
+      s.style.width = s.style.height = d + 'px';
+      s.style.left = (e.clientX - r.left - d / 2) + 'px';
+      s.style.top = (e.clientY - r.top - d / 2) + 'px';
+      b.appendChild(s);
+      setTimeout(function () { s.remove(); }, 650);
+    }, true);
+  } catch (e) {}
+})();
 function newApplication(){
   A = defaultApplication(); aStep = 0; saveDraft(); renderApply(); window.scrollTo(0, 0);
 }
@@ -1131,7 +1458,7 @@ function doLogin(){
 function doLogout(){ session = null; store('cs_session', null); reportPhotos = []; renderWork(); }
 function panelHead(u, subtitle){
   return '<div class="card gold-top" style="display:flex; align-items:center; gap:12px;">' +
-    '<img src="logo.png" style="width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);" alt="Capitol Security seal">' +
+    '<img src="logo.png" style="width:46px;height:46px;border-radius:24%;border:2px solid var(--gold);object-fit:cover;" alt="Capitol Security seal">' +
     '<div><div style="font-weight:800; color:var(--navy);">' + esc(u.name) + '</div>' +
     '<span class="role-badge">' + esc(u.role) + '</span><div class="small" style="margin-top:4px;">' + esc(subtitle || '') + '</div></div>' +
     '<button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="doLogout()">Sign Out</button></div>';
@@ -1156,14 +1483,14 @@ function guardHTML(u){
   if (!post) {
     h += '<div class="note-box">You do not have a post assigned yet. Please contact your supervisor.</div>';
   } else {
-    h += '<div class="card"><h3 style="color:var(--navy);">My Post</h3>' +
+    h += '<div class="card"><h3 class="metal-title">My Post</h3>' +
       '<p style="margin:6px 0 0;"><b>' + esc(post.name) + '</b><br><span class="kv">' + esc(post.address || '') + '</span></p>' +
       '<p class="kv" style="margin-top:8px;">Status: <b>' + (clockedIn ? 'Clocked IN since ' + fmtDT(last.ts) : 'Clocked OUT') + '</b></p>' +
       (clockedIn
         ? '<button class="btn btn-navy" onclick="doClock(\'out\')">Clock Out</button>'
         : '<button class="btn btn-green" onclick="doClock(\'in\')">Clock In</button>') +
       '<p class="small">Your time and, if available, your location are recorded with each clock action.</p></div>';
-    h += '<div class="card gold-top"><h3 style="color:var(--navy);">New Report</h3>' +
+    h += '<div class="card gold-top"><h3 class="metal-title">New Report</h3>' +
       '<label class="flabel" for="gr-type">Report Type</label>' +
       '<select id="gr-type"><option>Patrol Report</option><option>Incident Report</option></select>' +
       '<label class="flabel" for="gr-notes">Notes</label>' +
@@ -1218,7 +1545,7 @@ function clientHTML(u){
     h += '<div class="note-box">Your account is not linked to a property yet. Please contact Capitol Security.</div>';
     return h;
   }
-  h += '<div class="card"><h3 style="color:var(--navy);">' + esc(post.name) + '</h3><p class="kv">' + esc(post.address || '') + '</p></div>';
+  h += '<div class="card"><h3 class="metal-title">' + esc(post.name) + '</h3><p class="kv">' + esc(post.address || '') + '</p></div>';
   const list = reports().filter(r => r.postId === post.id).sort((a, b) => b.ts - a.ts);
   h += '<h2 class="sec-title">Service Reports</h2>' +
     (list.length ? list.map(r => reportCard(r, true)).join('') : '<p class="small">No reports for your property yet.</p>');
@@ -1252,7 +1579,7 @@ function wtabHTML(){
       '</table></div>';
   }
   if (wTab === 'posts') {
-    return '<div class="card gold-top"><h3 style="color:var(--navy);">New Post / Property</h3>' +
+    return '<div class="card gold-top"><h3 class="metal-title">New Post / Property</h3>' +
       '<label class="flabel" for="np-name">Name</label><input type="text" id="np-name" placeholder="Ex. Doral Warehouse — Night Patrol">' +
       '<label class="flabel" for="np-addr">Address</label><input type="text" id="np-addr">' +
       '<button class="btn btn-gold" onclick="supCreatePost()">Create Post</button></div>' +
@@ -1261,7 +1588,7 @@ function wtabHTML(){
   }
   /* accounts */
   const postOpts = '<option value="">— None —</option>' + posts().map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
-  return '<div class="card gold-top"><h3 style="color:var(--navy);">New Account</h3>' +
+  return '<div class="card gold-top"><h3 class="metal-title">New Account</h3>' +
     '<label class="flabel" for="na-name">Full Name</label><input type="text" id="na-name">' +
     '<label class="flabel" for="na-user">Username</label><input type="text" id="na-user" autocomplete="off">' +
     '<label class="flabel" for="na-pass">Password</label><input type="text" id="na-pass" autocomplete="off">' +
@@ -1271,7 +1598,7 @@ function wtabHTML(){
     accounts().map(a => '<div class="card"><b style="color:var(--navy);">' + esc(a.name) + '</b> <span class="role-badge">' + esc(a.role) + '</span><br>' +
       '<span class="kv">User: <b>' + esc(a.user) + '</b>' + (a.postId ? ' · Post: <b>' + esc(postName(a.postId)) + '</b>' : '') + '</span>' +
       (a.id !== currentUser().id ? '<button class="btn btn-red" onclick="supDeleteAccount(\'' + a.id + '\')">Delete Account</button>' : '') + '</div>').join('') +
-    '<div class="card"><h3 style="color:var(--navy);">Change My Password</h3>' +
+    '<div class="card"><h3 class="metal-title">Change My Password</h3>' +
     '<label class="flabel" for="pw-cur">Current Password</label><input type="password" id="pw-cur">' +
     '<label class="flabel" for="pw-new">New Password</label><input type="password" id="pw-new">' +
     '<button class="btn btn-navy" onclick="supChangePass()">Change Password</button></div>';

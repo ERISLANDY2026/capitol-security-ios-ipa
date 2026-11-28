@@ -1,17 +1,40 @@
-/* Capitol Security — SOS auto-fill script.
-   Injected by the native shell into the REAL SOS employment application
-   (my.securityonlinesolutions.com) after the page loads. It fills the
-   form with the data the applicant entered in the app's clone form
-   (window.__CAP_DATA), walks through the steps with "Next Step" when the
-   step validates, and STOPS at the two things only the applicant can do:
-   uploading their photo (step 3) and drawing the signature + tapping
-   "Save" (step 9). It NEVER clicks "Save". */
+/* Capitol Security — SOS BACKGROUND fill engine (v1.1).
+   Injected by the native shell into a HIDDEN WKWebView that loads the REAL
+   SOS employment application (my.securityonlinesolutions.com). The applicant
+   never sees this page: they filled the app's clone form and tapped "Send".
+   This engine fills every step with the clone data (window.__CAP_DATA),
+   injects the applicant photo and credential-card photos (DataTransfer),
+   replays the signature strokes into the SOS signature pad, presses the
+   final "Save" itself, captures SOS's confirmation, and reports progress
+   and the final result to the native shell through
+   window.webkit.messageHandlers.sosbg (types: "progress" and "result").
+
+   Design rules (learned from the v1.0 failure on a real iPhone):
+   - NO infinite waits. Every field has its own attempt + time limit; a
+     failed field is recorded and the engine CONTINUES with the rest.
+   - Masked fields (dates mm/dd/yyyy, phones ___-___-____) are TYPED digit
+     by digit with real keyboard events; plain "value =" writes are known
+     to be reverted by the SOS framework.
+   - Searchable combos are solved by opening the real dropdown, typing in
+     its filter and clicking the real option element, then verifying.
+   - Every write is verified by reading the field back.
+   - After each step the engine reports the real tally (filled X of Y,
+     needs: [...]) instead of an eternal "filling..." message. */
 (function () {
   if (window.__capFillRunning) return;
   window.__capFillRunning = true;
   var D = window.__CAP_DATA || {};
+  var ENGINE_DEADLINE = Date.now() + 420000; /* 7 min hard cap */
 
-  /* ---------- status banner ---------- */
+  /* ================= reporting ================= */
+  function post(obj) {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sosbg) {
+        window.webkit.messageHandlers.sosbg.postMessage(obj);
+      }
+    } catch (e) {}
+    try { if (window.__capOnReport) window.__capOnReport(obj); } catch (e) {}
+  }
   var banner = document.createElement('div');
   banner.id = 'cap-banner';
   banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#28176F;color:#fff;' +
@@ -19,315 +42,970 @@
     'text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.35);';
   function say(msg) { banner.textContent = msg; }
   function attach() { if (!document.getElementById('cap-banner') && document.body) document.body.appendChild(banner); }
-  attach();
-  say('Capitol Security: filling in your application…');
 
-  /* ---------- helpers ---------- */
+  /* ================= small utils ================= */
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function pastDeadline() { return Date.now() > ENGINE_DEADLINE; }
+  async function waitFor(fn, timeout, interval) {
+    var start = Date.now();
+    interval = interval || 200;
+    while (true) {
+      var v = null;
+      try { v = fn(); } catch (e) {}
+      /* NOTE: only null/undefined/false mean "not yet" — 0 is a VALID value
+         (currentStep() returns 0 for the first step; a truthiness check here
+         made the engine wait forever on step 0 and report "did not load"). */
+      if (v !== null && v !== undefined && v !== false) return v;
+      if (Date.now() - start > timeout || pastDeadline()) return null;
+      await sleep(interval);
+    }
+  }
   function visible(el) {
     if (!el) return false;
     var r = el.getBoundingClientRect();
     var cs = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';
   }
-  function norm(s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function norm(s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/:$/, ''); }
+  function digits(s) { return (s || '').replace(/\D/g, ''); }
+  function all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function vis(sel, root) { return all(sel, root).filter(visible); }
+
   function labelText(el) {
     var t = '';
     if (el.id) {
-      var lb = document.querySelector('label[for="' + el.id + '"]');
+      var lb = document.querySelector('label[for="' + CSS.escape(el.id) + '"]');
       if (lb) t = lb.textContent;
     }
+    if (!t) { var p = el.closest('label'); if (p) t = p.textContent; }
+    if (!t && el.getAttribute('aria-label')) t = el.getAttribute('aria-label');
     if (!t) {
-      var p = el.closest('label');
-      if (p) t = p.textContent;
-    }
-    if (!t) {
-      var wrap = el.closest('div,td,li,section');
-      if (wrap) {
-        var cand = wrap.querySelector('label,span,p,div');
-        if (cand && cand.textContent.length < 90) t = cand.textContent;
+      /* nearest preceding label-ish element inside the field's block */
+      var block = el.closest('div,td,li,section,fieldset');
+      if (block) {
+        var prev = el.previousElementSibling;
+        var hops = 0;
+        while (prev && hops < 3) {
+          if (/^(LABEL|SPAN|P|DIV)$/.test(prev.tagName) && prev.textContent.trim().length < 200 && prev.querySelectorAll('input,textarea,select').length === 0) { t = prev.textContent; break; }
+          prev = prev.previousElementSibling; hops++;
+        }
+        if (!t) {
+          var cand = block.querySelector('label, .label, span');
+          if (cand && cand.textContent.length < 200) t = cand.textContent;
+        }
       }
     }
     return norm(t);
   }
-  function setVal(el, val) {
+  function matchesLabel(el, words) {
+    var lt = labelText(el);
+    var ph = norm(el.getAttribute && el.getAttribute('placeholder'));
+    for (var i = 0; i < words.length; i++) {
+      var w = norm(words[i]);
+      if (lt === w || lt.indexOf(w) === 0 || ph === w) return true;
+    }
+    return false;
+  }
+
+  /* ================= field result tracking ================= */
+  function StepReport(step) { this.step = step; this.fields = []; }
+  StepReport.prototype.add = function (name, ok, required) {
+    this.fields.push({ name: name, ok: !!ok, required: !!required });
+  };
+  StepReport.prototype.tally = function () {
+    var t = { filled: 0, total: 0, needs: [], failedOptional: [] };
+    this.fields.forEach(function (f) {
+      /* total counts EVERY attempted field (required and optional) so the
+         per-step report is honest ("7 of 9 fields"); needs stays reserved
+         for required failures, optional failures go to warnings. */
+      t.total++;
+      if (f.ok) t.filled++;
+      else if (f.required) t.needs.push(f.name);
+      else t.failedOptional.push(f.name);
+    });
+    return t;
+  };
+
+  /* ================= low-level writers ================= */
+  function nativeSet(el, val) {
+    var proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype
+      : el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype
+      : window.HTMLInputElement.prototype;
+    var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (desc && desc.set) desc.set.call(el, String(val)); else el.value = String(val);
+  }
+  function fire(el, type, opts) {
+    var ev;
+    try { ev = new Event(type, Object.assign({ bubbles: true, cancelable: true }, opts || {})); }
+    catch (e) { ev = document.createEvent('Event'); ev.initEvent(type, true, true); }
+    el.dispatchEvent(ev);
+  }
+  function keyEvent(el, type, key) {
+    var code = 0;
+    if (key && key.length === 1) code = key.charCodeAt(0);
+    if (key === 'Backspace') code = 8; if (key === 'Enter') code = 13; if (key === 'Tab') code = 9;
+    var ev;
+    try {
+      ev = new KeyboardEvent(type, { key: key, bubbles: true, cancelable: true, code: key === ' ' ? 'Space' : ('Key' + (key || '').toUpperCase()) });
+    } catch (e) { ev = document.createEvent('Event'); ev.initEvent(type, true, true); }
+    try { Object.defineProperty(ev, 'keyCode', { value: code }); } catch (e) {}
+    try { Object.defineProperty(ev, 'which', { value: code }); } catch (e) {}
+    try { Object.defineProperty(ev, 'charCode', { value: type === 'keypress' ? code : 0 }); } catch (e) {}
+    el.dispatchEvent(ev);
+    return ev;
+  }
+  /* Type one character the way a keyboard would; fall back to insertText. */
+  async function typeChar(el, ch) {
+    var before = el.value;
+    var kd = keyEvent(el, 'keydown', ch);
+    keyEvent(el, 'keypress', ch);
+    if (!kd.defaultPrevented && el.value === before) {
+      var ok = false;
+      try { ok = document.execCommand && document.execCommand('insertText', false, ch); } catch (e) {}
+      if (!ok && el.value === before) {
+        /* last resort: grow the value through the native setter */
+        nativeSet(el, before + ch);
+        fire(el, 'input', { inputType: 'insertText', data: ch });
+      }
+    }
+    keyEvent(el, 'keyup', ch);
+  }
+  async function clearField(el) {
+    try { el.focus(); } catch (e) {}
+    try { el.select(); } catch (e) {}
+    for (var i = 0; i < 14; i++) {
+      keyEvent(el, 'keydown', 'Backspace');
+      keyEvent(el, 'keyup', 'Backspace');
+      if (el.value === '' || digits(el.value).length === 0) break;
+      await sleep(12);
+    }
+    if (el.value !== '') { nativeSet(el, ''); fire(el, 'input'); fire(el, 'change'); }
+  }
+  /* Type a string char by char (masked fields: pass digitsOnly=true). */
+  async function typeText(el, str, digitsOnly) {
+    try { el.focus(); el.scrollIntoView({ block: 'center' }); } catch (e) {}
+    await clearField(el);
+    var s = digitsOnly ? digits(str) : String(str);
+    for (var i = 0; i < s.length; i++) { await typeChar(el, s[i]); await sleep(28); }
+    fire(el, 'change'); 
+    try { el.blur(); } catch (e) {}
+    fire(el, 'blur');
+  }
+  /* Plain text: native setter + events, verify, retry by typing. */
+  async function setText(el, val) {
     if (!el || val === undefined || val === null || val === '') return false;
-    el.focus();
-    var proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
-    var setter = Object.getOwnPropertyDescriptor(proto, 'value');
-    if (setter && setter.set) setter.set.call(el, String(val)); else el.value = String(val);
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-    el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.dispatchEvent(new Event('blur', { bubbles: true }));
-    return true;
+    try { el.focus(); el.scrollIntoView({ block: 'center' }); } catch (e) {}
+    nativeSet(el, val);
+    fire(el, 'input', { inputType: 'insertText', data: String(val) });
+    fire(el, 'change');
+    try { el.blur(); } catch (e) {}
+    fire(el, 'blur');
+    await sleep(120);
+    if ((el.value || '') === String(val)) return true;
+    await typeText(el, val, false);
+    await sleep(80);
+    return (el.value || '') === String(val) || norm(el.value) === norm(val);
   }
-  function fields() {
-    return Array.prototype.slice.call(document.querySelectorAll('input, textarea, select')).filter(visible);
+  /* Masked date: type digits, verify digits. One retry. */
+  async function setDate(el, val) {
+    var want = digits(val);
+    if (!el || want.length !== 8) return false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await typeText(el, want, true);
+      await sleep(150);
+      if (digits(el.value) === want) return true;
+    }
+    /* fallback: native set + events, verify */
+    nativeSet(el, val); fire(el, 'input'); fire(el, 'change'); fire(el, 'blur');
+    await sleep(120);
+    return digits(el.value) === want;
   }
-  function fillByLabel(words, val, opts) {
-    opts = opts || {};
+  /* Masked phone: type 10 digits (drop leading 1), verify digits. */
+  async function setPhone(el, val) {
+    var want = digits(val);
+    if (want.length === 11 && want.charAt(0) === '1') want = want.slice(1);
+    if (!el || want.length !== 10) return false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await typeText(el, want, true);
+      await sleep(150);
+      if (digits(el.value) === want) return true;
+    }
+    return false;
+  }
+
+  /* ================= finders ================= */
+  function textInputs(root) {
+    return vis('input, textarea', root).filter(function (e) {
+      return ['checkbox', 'radio', 'file', 'hidden', 'submit', 'button'].indexOf(e.type) < 0;
+    });
+  }
+  function findByLabel(words, root) {
+    var list = textInputs(root || document);
+    for (var i = 0; i < list.length; i++) if (matchesLabel(list[i], words)) return list[i];
+    /* Second pass, long phrases only (>= 6 chars): some real SOS labels bury
+       the key phrase mid-sentence ("Do you have a family member currently
+       working at…?"). Short words ('to', 'from') never take this pass —
+       contains-matching them would hit the wrong fields. */
+    var longWords = words.filter(function (w) { return norm(w).length >= 6; });
+    if (longWords.length) {
+      for (var j = 0; j < list.length; j++) {
+        var lt = labelText(list[j]);
+        for (var k = 0; k < longWords.length; k++) {
+          if (lt.indexOf(norm(longWords[k])) >= 0) return list[j];
+        }
+      }
+    }
+    return null;
+  }
+  /* Scope = smallest ancestor block whose text starts with / contains the heading */
+  function findBlock(headingWords, mustContainSel) {
+    var heads = vis('h1,h2,h3,h4,h5,legend,label,div,span,p').filter(function (e) {
+      return e.children.length <= 3 && e.textContent.trim().length < 70;
+    });
+    /* Among ALL matching headings prefer the SHORTEST text — the most
+       specific block title. (Document order alone matched the section H2
+       "Employment History" before the H3 "Employment 1", scoping the job
+       fields to the whole step and overwriting Reference 1's phone.) */
+    var best = null;
+    for (var i = 0; i < heads.length; i++) {
+      var t = norm(heads[i].textContent);
+      for (var j = 0; j < headingWords.length; j++) {
+        if (t === norm(headingWords[j]) || t.indexOf(norm(headingWords[j])) === 0) {
+          if (!best || t.length < best.t.length) best = { el: heads[i], t: t };
+        }
+      }
+    }
+    if (best) {
+      var node = best.el;
+      for (var up = 0; up < 6 && node; up++) {
+        node = node.parentElement;
+        if (node && (!mustContainSel || node.querySelector(mustContainSel))) return node;
+      }
+      return best.el.closest('div,section,fieldset,li') || best.el.parentElement;
+    }
+    return null;
+  }
+
+  /* ================= radios & checkboxes ================= */
+  function optionLabelText(input) {
+    var t = '';
+    if (input.id) { var lb = document.querySelector('label[for="' + CSS.escape(input.id) + '"]'); if (lb) t = lb.textContent; }
+    if (!t) { var p = input.closest('label'); if (p) t = p.textContent; }
+    if (!t) { var n = input.parentElement; if (n) t = n.textContent; }
+    return norm(t);
+  }
+  function clickOption(input) {
+    var label = null;
+    if (input.id) label = document.querySelector('label[for="' + CSS.escape(input.id) + '"]');
+    if (!label) label = input.closest('label');
+    var target = label || input;
+    try { target.scrollIntoView({ block: 'center' }); } catch (e) {}
+    target.click();
+    if (!input.checked) input.click();
+    return input.checked;
+  }
+  /* Answer a Yes/No-style question: find the question text, search its block
+     for the radio/checkbox whose label is `val`. Progressive scope widening. */
+  async function answerQuestion(questionWords, val, kind) {
     if (val === undefined || val === null || val === '') return false;
-    var list = fields();
-    for (var i = 0; i < list.length; i++) {
-      var el = list[i];
-      if (opts.type && el.type !== opts.type) continue;
-      if (el.type === 'checkbox' || el.type === 'radio' || el.type === 'file' || el.type === 'hidden') continue;
-      var lt = labelText(el);
-      var ph = norm(el.getAttribute('placeholder'));
-      for (var j = 0; j < words.length; j++) {
-        var w = norm(words[j]);
-        if (lt === w || lt.indexOf(w) === 0 || ph === w) { return setVal(el, val); }
+    var want = norm(val);
+    var heads = vis('label,span,p,div,legend,h4,h5').filter(function (e) {
+      var t = norm(e.textContent);
+      if (t.length > 700) return false;
+      return questionWords.some(function (w) { return t.indexOf(norm(w)) >= 0; });
+    });
+    heads.sort(function (a, b) { return a.textContent.length - b.textContent.length; });
+    for (var h = 0; h < heads.length; h++) {
+      var scope = heads[h];
+      for (var up = 0; up < 6 && scope; up++) {
+        var inputs = all('input[type=' + (kind || 'radio') + ']', scope).filter(function (i) { return visible(i) || true; });
+        var visInputs = inputs.filter(visible);
+        var use = visInputs.length ? visInputs : inputs;
+        for (var i = 0; i < use.length; i++) {
+          if (optionLabelText(use[i]) === want) return clickOption(use[i]);
+        }
+        if (use.length) break; /* options live here but not our value; wider scope only adds noise */
+        scope = scope.parentElement;
       }
     }
     return false;
   }
-  function checkByText(text) {
-    var target = norm(text);
-    var boxes = Array.prototype.slice.call(document.querySelectorAll('input[type=checkbox], input[type=radio]')).filter(visible);
+  async function checkByLabelText(text, root) {
+    var want = norm(text);
+    var boxes = all('input[type=checkbox]', root || document);
     for (var i = 0; i < boxes.length; i++) {
-      var b = boxes[i];
-      var t = '';
-      if (b.id) { var lb = document.querySelector('label[for="' + b.id + '"]'); if (lb) t = lb.textContent; }
-      if (!t) { var p = b.closest('label'); if (p) t = p.textContent; }
-      if (!t) { var n = b.parentElement; if (n) t = n.textContent; }
-      if (norm(t) === target || norm(t).indexOf(target) === 0) {
-        if (!b.checked) b.click();
+      if (optionLabelText(boxes[i]) === want) {
+        if (!boxes[i].checked) clickOption(boxes[i]);
+        return boxes[i].checked;
+      }
+    }
+    return false;
+  }
+
+  /* ================= searchable combos ================= */
+  function comboControl(words, root) {
+    /* native select first */
+    var sels = vis('select', root || document);
+    for (var i = 0; i < sels.length; i++) if (matchesLabel(sels[i], words)) return { kind: 'select', el: sels[i] };
+    /* input-based combo (placeholder "Select a …" or readonly input by label) */
+    var inputs = textInputs(root || document);
+    for (var j = 0; j < inputs.length; j++) {
+      var ph = norm(inputs[j].getAttribute('placeholder'));
+      if (matchesLabel(inputs[j], words) && (ph.indexOf('select') === 0 || inputs[j].readOnly || inputs[j].getAttribute('role') === 'combobox')) {
+        return { kind: 'input', el: inputs[j] };
+      }
+    }
+    /* div/button-based combo: element showing "Select a …" near the label */
+    var labels = vis('label,span,div,p').filter(function (e) {
+      return e.children.length <= 2 && norm(e.textContent).length < 60 &&
+        words.some(function (w) { return norm(e.textContent) === norm(w) || norm(e.textContent).indexOf(norm(w)) === 0; });
+    });
+    for (var k = 0; k < labels.length; k++) {
+      var block = labels[k].closest('div,section,li,td') || labels[k].parentElement;
+      if (!block) continue;
+      var clickables = vis('div,button,span,a', block).filter(function (e) {
+        var t = norm(e.textContent);
+        return t.indexOf('select') === 0 && t.length < 60;
+      });
+      if (clickables.length) {
+        /* shortest text first; on ties prefer the DEEPEST element — wrapper
+           divs share the box's text ("Select a …") but clicking a wrapper
+           does not open the dropdown (v1.1 mock caught exactly this). */
+        function depth(e) { var d = 0; while (e.parentElement) { d++; e = e.parentElement; } return d; }
+        clickables.sort(function (a, b) {
+          return (a.textContent.length - b.textContent.length) || (depth(b) - depth(a));
+        });
+        return { kind: 'div', el: clickables[0] };
+      }
+      var anyInput = textInputs(block)[0];
+      if (anyInput) return { kind: 'input', el: anyInput };
+    }
+    return null;
+  }
+  function comboDisplayValue(ctrl) {
+    if (!ctrl) return '';
+    if (ctrl.kind === 'select') {
+      var o = ctrl.el.options[ctrl.el.selectedIndex];
+      return o ? norm(o.textContent) : '';
+    }
+    if (ctrl.kind === 'input') return norm(ctrl.el.value);
+    return norm(ctrl.el.textContent);
+  }
+  /* A combo "has" the value if its display shows it OR a selected-item chip
+     with that exact text exists in its block (multi-select combos). */
+  function comboHasValue(ctrl, val) {
+    if (comboDisplayValue(ctrl) === norm(val)) return true;
+    /* Chips may live several levels above the clickable box (box -> combo
+       wrapper -> slot -> field block): climb a few ancestors. */
+    var scope = ctrl.el;
+    for (var up = 0; up < 4 && scope; up++) {
+      scope = scope.parentElement;
+      if (!scope) break;
+      var chips = vis('span, div, li', scope);
+      for (var i = 0; i < chips.length; i++) {
+        if (norm(chips[i].textContent) !== norm(val)) continue;
+        if (chips[i].closest('ul, [role=listbox]')) continue; /* still an option, not a chip */
+        if (chips[i] === ctrl.el || ctrl.el.contains(chips[i])) continue;
         return true;
       }
     }
-    /* clickable pills / list items */
-    var clickables = Array.prototype.slice.call(document.querySelectorAll('button, li, span, div')).filter(visible);
-    for (var k = 0; k < clickables.length; k++) {
-      var c = clickables[k];
-      if (c.children.length === 0 && norm(c.textContent) === target) { c.click(); return true; }
-    }
     return false;
   }
-  function chooseOption(words, val) {
-    /* native <select> matched by label */
-    var sels = Array.prototype.slice.call(document.querySelectorAll('select')).filter(visible);
-    for (var i = 0; i < sels.length; i++) {
-      var lt = labelText(sels[i]);
-      for (var j = 0; j < words.length; j++) {
-        if (lt.indexOf(norm(words[j])) === 0) {
-          var opts = Array.prototype.slice.call(sels[i].options);
-          for (var o = 0; o < opts.length; o++) {
-            if (norm(opts[o].textContent) === norm(val)) {
-              sels[i].value = opts[o].value;
-              sels[i].dispatchEvent(new Event('change', { bubbles: true }));
-              sels[i].dispatchEvent(new Event('input', { bubbles: true }));
-              return true;
-            }
+  function findOptionElement(val) {
+    var want = norm(val);
+    var cands = vis('li, [role=option], [role=listbox] *, .dropdown-item, .ng-option, .combo-option, option');
+    var best = null;
+    for (var i = 0; i < cands.length; i++) {
+      var t = norm(cands[i].textContent);
+      if (t === want) {
+        if (!best || cands[i].textContent.length < best.textContent.length) best = cands[i];
+      }
+    }
+    if (best) return best;
+    for (var j = 0; j < cands.length; j++) {
+      if (norm(cands[j].textContent).indexOf(want) === 0 && cands[j].textContent.length < 80) return cands[j];
+    }
+    return null;
+  }
+  async function solveCombo(words, val, opts) {
+    opts = opts || {};
+    if (val === undefined || val === null || val === '') return false;
+    var ctrl = comboControl(words, opts.root);
+    if (!ctrl) return false;
+    if (ctrl.kind === 'select') {
+      var options = all('option', ctrl.el);
+      for (var i = 0; i < options.length; i++) {
+        if (norm(options[i].textContent) === norm(val)) {
+          ctrl.el.focus();
+          nativeSet(ctrl.el, options[i].value);
+          fire(ctrl.el, 'input'); fire(ctrl.el, 'change');
+          await sleep(150);
+          return comboDisplayValue(ctrl) === norm(val);
+        }
+      }
+      return false;
+    }
+    if (comboDisplayValue(ctrl) === norm(val)) return true;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try { ctrl.el.scrollIntoView({ block: 'center' }); } catch (e) {}
+      ctrl.el.click();
+      if (ctrl.kind === 'input') { try { ctrl.el.focus(); } catch (e) {} }
+      var opt = await waitFor(function () { return findOptionElement(val); }, 2600);
+      if (!opt) {
+        /* the dropdown may have its own filter input: type the value there
+           (or into the combo input itself when it is editable) */
+        var filter = await waitFor(function () {
+          var ins = textInputs(document).filter(function (e) { return e !== ctrl.el; });
+          for (var i = 0; i < ins.length; i++) {
+            var block = ins[i].closest('div');
+            if (block && /select|search|filter/i.test((ins[i].getAttribute('placeholder') || '') + ' ' + (ins[i].className || ''))) return ins[i];
           }
+          return null;
+        }, 900);
+        var target = filter || (ctrl.kind === 'input' && !ctrl.el.readOnly ? ctrl.el : null);
+        if (target) {
+          await typeText(target, val, false);
+          opt = await waitFor(function () { return findOptionElement(val); }, 2600);
         }
       }
+      if (!opt) continue;
+      try { opt.scrollIntoView({ block: 'center' }); } catch (e) {}
+      opt.click();
+      await sleep(350);
+      if (comboHasValue(ctrl, val)) return true;
+      /* some combos keep the value in a hidden input / chip: accept if the
+         option list closed and the control now shows the value anywhere */
+      var blockText = ctrl.el.closest('div,section,li') ? norm(ctrl.el.closest('div,section,li').textContent) : '';
+      if (blockText.indexOf(norm(val)) >= 0 && !findOptionElement(val)) return true;
     }
-    /* searchable combo: click to open, type, click the option */
-    var inputs = fields().filter(function (e) { return e.tagName === 'INPUT' && e.type !== 'checkbox' && e.type !== 'radio' && e.type !== 'file'; });
-    for (var m = 0; m < inputs.length; m++) {
-      var inp = inputs[m];
-      var lt2 = labelText(inp);
-      for (var n = 0; n < words.length; n++) {
-        if (lt2.indexOf(norm(words[n])) === 0) {
-          inp.click(); inp.focus();
-          setVal(inp, val);
-          return waitForOption(val, 2500);
-        }
-      }
-    }
-    return false;
+    return comboHasValue(ctrl, val);
   }
-  function waitForOption(val, ms) {
-    var start = Date.now();
-    return new Promise(function (resolve) {
-      (function tick() {
-        var items = Array.prototype.slice.call(document.querySelectorAll('li, [role=option], [role=listbox] div, .dropdown-item, option')).filter(visible);
-        for (var i = 0; i < items.length; i++) {
-          if (norm(items[i].textContent) === norm(val)) { items[i].click(); resolve(true); return; }
-        }
-        if (Date.now() - start > ms) { resolve(false); return; }
-        setTimeout(tick, 200);
-      })();
+
+  /* ================= file injection (photo / card photos) ================= */
+  function dataURLtoFile(dataURL, filename) {
+    var parts = dataURL.split(',');
+    var mime = (parts[0].match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+    var bin = atob(parts[1] || '');
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var ext = mime.indexOf('png') >= 0 ? 'png' : 'jpg';
+    return new File([arr], filename.replace(/\.\w+$/, '') + '.' + ext, { type: mime });
+  }
+  async function injectFile(input, dataURL, filename) {
+    if (!input || !dataURL) return false;
+    try {
+      var file = dataURLtoFile(dataURL, filename);
+      var dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+    } catch (e) { return false; }
+    if (!input.files || input.files.length !== 1) return false;
+    fire(input, 'input'); fire(input, 'change');
+    return true;
+  }
+  function findCropperSave() {
+    var btns = vis('button, a, input[type=button], input[type=submit]').filter(function (b) {
+      return norm(b.textContent || b.value) === 'save';
     });
+    for (var i = 0; i < btns.length; i++) {
+      var anc = btns[i];
+      for (var up = 0; up < 6 && anc; up++) {
+        anc = anc.parentElement;
+        if (!anc) break;
+        var cls = (anc.className || '') + ' ' + (anc.getAttribute('role') || '');
+        if (/modal|dialog|crop|overlay|popup/i.test(cls) || (anc.querySelector('img,canvas') && getComputedStyle(anc).position === 'fixed')) return btns[i];
+      }
+    }
+    return null;
   }
+  /* Inject a photo and confirm the SOS cropper with its default framing. */
+  async function injectPhotoAndCrop(input, dataURL, filename) {
+    if (!await injectFile(input, dataURL, filename)) return false;
+    var saveBtn = await waitFor(findCropperSave, 7000);
+    if (!saveBtn) {
+      /* no cropper appeared: the change event alone may have registered it */
+      return true;
+    }
+    saveBtn.click();
+    var closed = await waitFor(function () { return !findCropperSave(); }, 5000);
+    return !!closed;
+  }
+  function fileInputs() { return all('input[type=file]'); }
+  function blockHeadingText(el) {
+    var node = el;
+    for (var up = 0; up < 7 && node; up++) {
+      node = node.parentElement;
+      if (!node) break;
+      var h = node.querySelector('h1,h2,h3,h4,h5,legend,.card-title,.block-title');
+      if (h && norm(h.textContent).length < 70) return norm(h.textContent);
+    }
+    return '';
+  }
+
+  /* ================= navigation ================= */
   function nextButton() {
-    var btns = Array.prototype.slice.call(document.querySelectorAll('button, a, input[type=button], input[type=submit]')).filter(visible);
+    var btns = vis('button, a, input[type=button], input[type=submit]');
     for (var i = 0; i < btns.length; i++) {
       var t = norm(btns[i].textContent || btns[i].value);
       if (t === 'next step' || t === 'next' || t.indexOf('start application') === 0) return btns[i];
     }
     return null;
   }
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  async function advance() {
-    for (var i = 0; i < 24; i++) {
-      var b = nextButton();
-      if (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true') { b.click(); await sleep(1400); return true; }
-      await sleep(400);
-    }
-    return false;
+  function btnEnabled(b) {
+    return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !/disabled/.test(b.className || '');
   }
-  function credBlockFill(startWords, cred) {
-    if (!cred) return;
-    fillByLabel(startWords.concat(['license/certification', 'license number', 'certification']), cred.number);
-    /* issued / expiration dates near the same block are best-effort */
-    fillByLabel(['issued date', 'issued'], cred.issued);
-    fillByLabel(['expiration date', 'expiration', 'expires'], cred.expiration);
-  }
-
-  /* ---------- per-step fillers ---------- */
-  async function step0() {
-    fillByLabel(['first name'], D.firstName);
-    fillByLabel(['last name'], D.lastName);
-    fillByLabel(['email'], D.email || D.primaryEmail);
-    checkByText('I accept');
-    var boxes = Array.prototype.slice.call(document.querySelectorAll('input[type=checkbox]')).filter(visible);
-    boxes.forEach(function (b) { if (!b.checked) b.click(); });
-    await advance();
-  }
-  async function step1() {
-    fillByLabel(['first name'], D.firstName);
-    fillByLabel(['last name'], D.lastName);
-    fillByLabel(['d.o.b', 'date of birth', 'dob'], D.dob);
-    await chooseOption(['gender'], D.gender);
-    await chooseOption(['ethnicity'], D.ethnicity);
-    fillByLabel(['address'], D.address);
-    await chooseOption(['state'], D.state);
-    await sleep(500);
-    await chooseOption(['city'], D.city);
-    fillByLabel(['city'], D.city);
-    await chooseOption(['county'], D.county);
-    fillByLabel(['county'], D.county);
-    fillByLabel(['zip code', 'zip'], D.zip);
-    fillByLabel(['mobile number', 'mobile'], D.mobile, {});
-    fillByLabel(['home number', 'home'], D.homePhone);
-    fillByLabel(['work number', 'work'], D.workPhone);
-    fillByLabel(['other number', 'other'], D.otherPhone);
-    fillByLabel(['primary email'], D.primaryEmail);
-    fillByLabel(['secondary email'], D.secondaryEmail);
-    if (D.citizen) { checkByText(D.citizen); }
-    if (D.veteran) { /* second Yes/No group: best effort via labels */ fillYesNoNear('veteran', D.veteran); }
-    await advance();
-  }
-  function fillYesNoNear(word, val) {
-    var heads = Array.prototype.slice.call(document.querySelectorAll('label, span, p, div')).filter(visible);
-    for (var i = 0; i < heads.length; i++) {
-      if (norm(heads[i].textContent).indexOf(word) >= 0 && heads[i].textContent.length < 60) {
-        var scope = heads[i].closest('div, section, li') || document;
-        var radios = Array.prototype.slice.call(scope.querySelectorAll('input[type=radio]')).filter(visible);
-        for (var j = 0; j < radios.length; j++) {
-          var t = '';
-          var p = radios[j].closest('label'); if (p) t = p.textContent;
-          if (!t && radios[j].id) { var lb = document.querySelector('label[for="' + radios[j].id + '"]'); if (lb) t = lb.textContent; }
-          if (norm(t) === norm(val)) { radios[j].click(); return true; }
-        }
-      }
-    }
-    return false;
-  }
-  async function step2() {
-    fillByLabel(['full name', 'name'], D.emName);
-    await chooseOption(['relationship'], D.emRelationship);
-    fillByLabel(['mobile number', 'mobile'], D.emMobile);
-    fillByLabel(['home number', 'home'], D.emHome);
-    fillByLabel(['work number', 'work'], D.emWork);
-    fillByLabel(['other number', 'other'], D.emOther);
-    await advance();
-  }
-  async function step3() {
-    credBlockFill(['driver license'], D.dl);
-    credBlockFill(['state id'], D.stateId);
-    credBlockFill(['work permit'], D.workPermit);
-    credBlockFill(['unarmed'], D.unarmed);
-    credBlockFill(['armed'], D.armed);
-    say('Almost there: please upload your photo and your Driver License photo on this screen — exactly like in the app — then tap "Next Step". Auto-fill continues on the following screens.');
-    /* Do not advance: the applicant must upload the photo here. */
-  }
-  async function step4() {
-    fillYesNoNear('eligible to work', D.eligible);
-    if (D.interest) checkByText(D.interest);
-    (D.availability || []).forEach(function (d) { checkByText(d); });
-    if ((D.availability || []).length === 7) checkByText('All');
-    fillYesNoNear('smartphone', D.smartphone);
-    fillYesNoNear('reliable transportation', D.vehicle);
-    fillByLabel(['date available to start', 'available to start'], D.startDate);
-    fillByLabel(['expected earnings', 'expected'], D.wage);
-    await advance();
-  }
-  async function step5() {
-    if (D.ref1) {
-      fillByLabel(['first name'], D.ref1.first);
-      fillByLabel(['last name'], D.ref1.last);
-      fillByLabel(['mobile number', 'mobile'], D.ref1.mobile);
-      fillByLabel(['occupation'], D.ref1.occupation);
-      fillByLabel(['years known'], D.ref1.years);
-    }
-    await advance();
-  }
-  async function step6() { await advance(); }
-  async function step7() {
-    (D.languages || []).forEach(function (l) { chooseOption(['language'], l); });
-    if (D.computerLevel) checkByText(D.computerLevel);
-    fillYesNoNear('sos mobile app', D.sosApp);
-    fillYesNoNear('golf', D.golfCar);
-    fillByLabel(['other skills'], D.otherSkills);
-    await advance();
-  }
-  async function step8() {
-    fillByLabel(['family member'], D.family);
-    fillYesNoNear('ever work for this company', D.workedBefore);
-    fillYesNoNear('convicted of a felony', D.felony);
-    fillByLabel(['remarks'], D.remarks);
-    fillYesNoNear('essential function', D.essential);
-    await advance();
-  }
-  async function step9() {
-    say('Your application is filled in. Last step: draw your signature in the box below and tap the green "Save" button to submit it to Capitol Security.');
-    /* Signature + Save are the applicant's own actions. Never automated. */
-  }
-
-  /* ---------- runner: detect the current step by its heading ---------- */
   function currentStep() {
-    var heads = Array.prototype.slice.call(document.querySelectorAll('h1, h2, h3, h4, div, span')).filter(visible);
+    var heads = vis('h1, h2, h3, h4').filter(function (e) { return e.textContent.trim().length < 90; });
     for (var i = 0; i < heads.length; i++) {
       var t = norm(heads[i].textContent);
-      if (t.length > 90) continue;
       if (t.indexOf('acknowledgement') >= 0 || t.indexOf('acknowledgment') >= 0) return 9;
-      if (t === 'others' || t.indexOf('other information') >= 0) return 8;
-      if (t === 'skills') return 7;
-      if (t === 'education') return 6;
-      if (t.indexOf('employment history') >= 0 || t.indexOf('personal reference') >= 0) return 5;
-      if (t === 'information' && t.indexOf('applicant') < 0) return 4;
-      if (t.indexOf('credentials') >= 0 || t.indexOf('licensing') >= 0) return 3;
+      if (t === 'others') return 8;
+      if (t.indexOf('skills') >= 0) return 7;
+      if (t.indexOf('education') >= 0) return 6;
+      if (t.indexOf('personal reference') >= 0 || t.indexOf('employment history') >= 0) return 5;
+      if (t.indexOf('credentials') >= 0) return 3;
       if (t.indexOf('emergency contact') >= 0) return 2;
       if (t.indexOf('applicant information') >= 0) return 1;
+      if (t === 'information') return 4;
       if (t.indexOf('employment application') >= 0) return 0;
     }
+    /* fallbacks by distinctive content */
+    if (all('canvas').some(visible)) return 9;
+    if (fileInputs().length && document.body.textContent.indexOf('Credentials') >= 0) return 3;
     return -1;
   }
-  var done = {};
+  async function advance(fromStep) {
+    var btn = await waitFor(function () { var b = nextButton(); return btnEnabled(b) ? b : null; }, 12000);
+    if (!btn) return false;
+    btn.click();
+    var moved = await waitFor(function () {
+      var s = currentStep();
+      return (s >= 0 && s !== fromStep) ? s : null;
+    }, 9000);
+    return moved !== null;
+  }
+
+  /* ================= step fillers ================= */
+  async function fillText(rep, name, words, val, required, root) {
+    if (val === undefined || val === null || val === '') { if (required) rep.add(name, false, true); return false; }
+    var el = findByLabel(words, root);
+    var ok = el ? await setText(el, val) : false;
+    rep.add(name, ok, required);
+    return ok;
+  }
+  async function fillDate(rep, name, words, val, required, root) {
+    if (!val) { if (required) rep.add(name, false, true); return false; }
+    var el = findByLabel(words, root);
+    var ok = el ? await setDate(el, val) : false;
+    rep.add(name, ok, required);
+    return ok;
+  }
+  async function fillPhone(rep, name, words, val, required, root) {
+    if (!val) { if (required) rep.add(name, false, true); return false; }
+    var el = findByLabel(words, root);
+    var ok = el ? await setPhone(el, val) : false;
+    rep.add(name, ok, required);
+    return ok;
+  }
+  async function fillCombo(rep, name, words, val, required, root) {
+    if (!val) { if (required) rep.add(name, false, true); return false; }
+    var ok = await solveCombo(words, val, { root: root });
+    rep.add(name, ok, required);
+    return ok;
+  }
+  async function fillYesNo(rep, name, questionWords, val, required) {
+    if (!val) { if (required) rep.add(name, false, true); return false; }
+    var ok = await answerQuestion(questionWords, val, 'radio');
+    rep.add(name, ok, required);
+    return ok;
+  }
+
+  async function step0(rep) {
+    await fillText(rep, 'First Name', ['first name'], D.firstName, true);
+    await fillText(rep, 'Last Name', ['last name'], D.lastName, true);
+    await fillText(rep, 'Email', ['email'], D.email || D.primaryEmail, true);
+    var boxes = vis('input[type=checkbox]');
+    var checked = 0;
+    for (var i = 0; i < boxes.length; i++) { if (!boxes[i].checked) clickOption(boxes[i]); if (boxes[i].checked) checked++; }
+    rep.add('Terms accepted', boxes.length > 0 && checked === boxes.length, true);
+  }
+  async function step1(rep) {
+    await fillText(rep, 'First Name', ['first name'], D.firstName, true);
+    await fillText(rep, 'Last Name', ['last name'], D.lastName, true);
+    await fillDate(rep, 'D.O.B', ['d.o.b', 'date of birth', 'dob'], D.dob, true);
+    await fillCombo(rep, 'Gender', ['gender'], D.gender, true);
+    await fillCombo(rep, 'Ethnicity', ['ethnicity'], D.ethnicity, true);
+    await fillText(rep, 'Address', ['address'], D.address, true);
+    await fillCombo(rep, 'State', ['state'], D.state, true);
+    await sleep(600); /* City/County options depend on State */
+    await fillCombo(rep, 'City', ['city'], D.city, true);
+    await sleep(400);
+    await fillCombo(rep, 'County', ['county'], D.county, true);
+    await fillText(rep, 'Zip Code', ['zip code', 'zip'], D.zip, true);
+    await fillPhone(rep, 'Mobile Number', ['mobile number', 'mobile'], D.mobile, true);
+    await fillPhone(rep, 'Home Number', ['home number'], D.homePhone, false);
+    await fillPhone(rep, 'Work Number', ['work number'], D.workPhone, false);
+    await fillPhone(rep, 'Other Number', ['other number'], D.otherPhone, false);
+    await fillText(rep, 'Primary Email', ['primary email'], D.primaryEmail || D.email, true);
+    await fillText(rep, 'Secondary Email', ['secondary email'], D.secondaryEmail, false);
+    await fillYesNo(rep, 'U.S. Citizen', ['u.s. citizen', 'us citizen', 'citizen'], D.citizen, true);
+    await fillYesNo(rep, 'U.S. Veteran', ['veteran'], D.veteran, true);
+  }
+  async function step2(rep) {
+    await fillText(rep, 'Emergency Contact Name', ['full name', 'name'], D.emName, false);
+    await fillCombo(rep, 'Relationship', ['relationship'], D.emRelationship, false);
+    await fillPhone(rep, 'Emergency Mobile', ['mobile number', 'mobile'], D.emMobile, false);
+    await fillPhone(rep, 'Emergency Home', ['home number'], D.emHome, false);
+    await fillPhone(rep, 'Emergency Work', ['work number'], D.emWork, false);
+    await fillPhone(rep, 'Emergency Other', ['other number'], D.emOther, false);
+  }
+  async function credBlock(rep, blockWords, cred, label, required) {
+    if (!cred || (!cred.number && !cred.issued && !cred.expiration && !cred.photoData)) {
+      if (required) { rep.add(label, false, true); }
+      return;
+    }
+    var block = findBlock(blockWords, 'input');
+    if (!block) { rep.add(label, false, required); return; }
+    var numEl = findByLabel(['license/certification', 'license number', 'certification number', 'license'], block);
+    var okNum = cred.number ? (numEl ? await setText(numEl, cred.number) : false) : true;
+    var issEl = findByLabel(['issued date', 'issued'], block);
+    var okIss = cred.issued ? (issEl ? await setDate(issEl, cred.issued) : false) : true;
+    var expEl = findByLabel(['expiration date', 'expiration', 'expires'], block);
+    var okExp = cred.expiration ? (expEl ? await setDate(expEl, cred.expiration) : false) : true;
+    rep.add(label + ' number', okNum, required);
+    rep.add(label + ' issued', okIss, required);
+    rep.add(label + ' expiration', okExp, required);
+    if (cred.photoData) {
+      var inputs = fileInputs().filter(function (i) { return block.contains(i); });
+      var okPhoto = inputs.length ? await injectPhotoAndCrop(inputs[0], cred.photoData, label.replace(/\s+/g, '') + '.jpg') : false;
+      rep.add(label + ' photo', okPhoto, false);
+    }
+  }
+  async function step3(rep) {
+    /* Applicant photo — REQUIRED by SOS, injected from the clone photo. */
+    var inputs = fileInputs();
+    var photoInput = null;
+    for (var i = 0; i < inputs.length; i++) {
+      var h = blockHeadingText(inputs[i]);
+      var around = inputs[i].closest('div,section');
+      var aroundText = around ? norm(around.textContent).slice(0, 200) : '';
+      if (h.indexOf('license') < 0 && h.indexOf('card') < 0 && aroundText.indexOf('license') < 0) { photoInput = inputs[i]; break; }
+    }
+    if (!photoInput && inputs.length) photoInput = inputs[0];
+    var okPhoto = false;
+    if (photoInput && D.photoData) okPhoto = await injectPhotoAndCrop(photoInput, D.photoData, 'applicant-photo.jpg');
+    rep.add('Photo', okPhoto, true);
+
+    await credBlock(rep, ['driver license'], D.dl, 'Driver License', true);
+    await credBlock(rep, ['state id'], D.stateId, 'State ID', false);
+    await credBlock(rep, ['work permit'], D.workPermit, 'Work Permit', false);
+    await credBlock(rep, ['unarmed'], D.unarmed, 'Unarmed License', false);
+    await credBlock(rep, ['armed'], D.armed, 'Armed License', false);
+
+    /* Extra credentials the applicant added in the clone (best effort). */
+    var extras = D.extraCreds || [];
+    for (var e = 0; e < extras.length; e++) {
+      var ex = extras[e];
+      if (!ex || !ex.type) continue;
+      var addBtn = vis('button, a').filter(function (b) { return norm(b.textContent).indexOf('add new licensing') >= 0 || norm(b.textContent).indexOf('add new credential') >= 0; })[0];
+      if (!addBtn) { rep.add('Extra: ' + ex.type, false, false); continue; }
+      addBtn.click();
+      await sleep(600);
+      var okType = await solveCombo(['licensing or credentials', 'select credential', 'credential'], ex.type, {});
+      var dlgAdd = vis('button').filter(function (b) { return norm(b.textContent) === 'add'; })[0];
+      if (dlgAdd) { dlgAdd.click(); await sleep(700); }
+      if (okType) await credBlock(rep, [ex.type], ex, ex.type, false);
+      else rep.add('Extra: ' + ex.type, false, false);
+    }
+  }
+  async function step4(rep) {
+    await fillYesNo(rep, 'Eligible to work in US', ['eligible to work'], D.eligible, true);
+    if (D.interest) {
+      var okInt = await answerQuestion(['are you interested in', 'interested in'], D.interest, 'radio');
+      rep.add('Interest', okInt, true);
+    } else rep.add('Interest', false, true);
+    /* Availability checkboxes */
+    var days = D.availability || [];
+    var okDays = true;
+    if (days.length >= 7) {
+      okDays = await checkByLabelText('All');
+      if (!okDays) { for (var d1 = 0; d1 < days.length; d1++) { if (!await checkByLabelText(days[d1])) okDays = false; } }
+    } else {
+      for (var d2 = 0; d2 < days.length; d2++) { if (!await checkByLabelText(days[d2])) okDays = false; }
+    }
+    rep.add('Availability', days.length ? okDays : false, true);
+    await fillYesNo(rep, 'Smartphone reports', ['smartphone'], D.smartphone, true);
+    await fillYesNo(rep, 'Reliable transportation', ['reliable transportation', 'transportation'], D.vehicle, true);
+    await fillDate(rep, 'Date available to start', ['date available to start', 'available to start'], D.startDate, true);
+    await fillText(rep, 'Expected earnings', ['expected earnings', 'expected'], D.wage, true);
+  }
+  async function refBlock(rep, heading, ref, label) {
+    if (!ref || (!ref.first && !ref.last && !ref.mobile)) return;
+    var block = findBlock([heading], 'input');
+    var scope = block || document;
+    await fillText(rep, label + ' first name', ['first name'], ref.first, false, scope);
+    await fillText(rep, label + ' last name', ['last name'], ref.last, false, scope);
+    await fillPhone(rep, label + ' mobile', ['mobile number', 'mobile'], ref.mobile, false, scope);
+    await fillText(rep, label + ' occupation', ['occupation'], ref.occupation, false, scope);
+    await fillText(rep, label + ' years known', ['years known'], ref.years, false, scope);
+  }
+  async function step5(rep) {
+    await refBlock(rep, 'personal reference 1', D.ref1, 'Reference 1');
+    await refBlock(rep, 'personal reference 2', D.ref2, 'Reference 2');
+    var jobs = D.jobs || [];
+    for (var j = 0; j < jobs.length; j++) {
+      var job = jobs[j];
+      if (!job || (!job.company && !job.title)) continue;
+      if (j > 0) {
+        var addBtn = vis('button, a').filter(function (b) { return norm(b.textContent) === 'add'; })[0];
+        if (addBtn) { addBtn.click(); await sleep(600); }
+      }
+      var block = findBlock(['employment ' + (j + 1), 'employment history'], 'input');
+      var scope = block || document;
+      var lbl = 'Job ' + (j + 1);
+      await fillText(rep, lbl + ' company', ['employer company name', 'company name', 'employer'], job.company, false, scope);
+      await fillDate(rep, lbl + ' from', ['from'], job.from, false, scope);
+      await fillDate(rep, lbl + ' to', ['to'], job.to, false, scope);
+      await fillPhone(rep, lbl + ' mobile', ['mobile number', 'mobile'], job.mobile, false, scope);
+      await fillText(rep, lbl + ' supervisor', ['supervisor name', 'supervisor'], job.supervisor, false, scope);
+      await fillText(rep, lbl + ' title', ['job title', 'title'], job.title, false, scope);
+      await fillText(rep, lbl + ' wage', ['hourly wage', 'ending salary', 'wage'], job.wage, false, scope);
+      await fillText(rep, lbl + ' reason', ['reason for leaving', 'reason'], job.reason, false, scope);
+      await fillText(rep, lbl + ' responsibilities', ['responsibilities'], job.responsibilities, false, scope);
+    }
+  }
+  async function eduBlock(rep, heading, edu, label) {
+    if (!edu || (!edu.name && !edu.from && !edu.to)) return;
+    var block = findBlock([heading], 'input');
+    var scope = block || document;
+    await fillText(rep, label + ' school', ['school name & address', 'school name', 'school'], edu.name, false, scope);
+    await fillDate(rep, label + ' from', ['from'], edu.from, false, scope);
+    await fillDate(rep, label + ' to', ['to'], edu.to, false, scope);
+    if (edu.graduated) {
+      var ok = await answerQuestion(['graduated'], edu.graduated, 'radio');
+      /* scoped radios preferred; answerQuestion searches globally by question
+         text, which for repeated "Graduated" blocks is best-effort */
+      rep.add(label + ' graduated', ok, false);
+    }
+  }
+  async function step6(rep) {
+    await eduBlock(rep, 'high school', D.eduHs, 'High School');
+    await eduBlock(rep, 'college', D.eduCollege, 'College');
+    await eduBlock(rep, 'other', D.eduOther, 'Other Education');
+  }
+  async function step7(rep) {
+    var langs = D.languages || [];
+    for (var i = 0; i < langs.length; i++) {
+      var ok = await solveCombo(['language'], langs[i], {});
+      rep.add('Language: ' + langs[i], ok, false);
+      await sleep(300);
+    }
+    if (D.computerLevel) {
+      var okC = await answerQuestion(['computer skill level', 'computer skill'], D.computerLevel, 'radio');
+      rep.add('Computer level', okC, true);
+    } else rep.add('Computer level', false, true);
+    await fillYesNo(rep, 'Used SOS app', ['sos mobile app'], D.sosApp, true);
+    await fillYesNo(rep, 'Golf-car patrol', ['golf'], D.golfCar, true);
+    await fillText(rep, 'Other skills', ['other skills'], D.otherSkills, false);
+  }
+  async function step8(rep) {
+    await fillText(rep, 'Family member', ['family member', 'relatives or friends', 'relatives', 'family'], D.family, false);
+    await fillYesNo(rep, 'Worked for this company', ['ever work for this company'], D.workedBefore, true);
+    await fillYesNo(rep, 'Felony conviction', ['convicted of a felony', 'felony'], D.felony, true);
+    await fillText(rep, 'Remarks', ['remarks'], D.remarks, false);
+    await fillYesNo(rep, 'Essential functions', ['essential function'], D.essential, true);
+  }
+
+  /* ================= signature (step 9) ================= */
+  function padPixelCount(canvas) {
+    try {
+      var ctx = canvas.getContext('2d');
+      var w = canvas.width, h = canvas.height;
+      if (!w || !h) return 0;
+      var data = ctx.getImageData(0, 0, w, h).data;
+      var count = 0;
+      for (var i = 3; i < data.length; i += 16) { if (data[i] > 0) count++; }
+      return count;
+    } catch (e) { return -1; }
+  }
+  function pointer(canvas, type, x, y) {
+    var opts = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 };
+    try { canvas.dispatchEvent(new PointerEvent(type, opts)); } catch (e) {}
+    var mt = type === 'pointerdown' ? 'mousedown' : type === 'pointerup' ? 'mouseup' : 'mousemove';
+    try { canvas.dispatchEvent(new MouseEvent(mt, opts)); } catch (e) {}
+  }
+  async function doSignature(rep) {
+    var canvases = vis('canvas');
+    var canvas = null;
+    for (var i = 0; i < canvases.length; i++) {
+      var around = canvases[i].closest('div,section');
+      if (around && /signature/i.test(around.textContent)) { canvas = canvases[i]; break; }
+    }
+    if (!canvas && canvases.length) {
+      canvases.sort(function (a, b) { return (b.width * b.height) - (a.width * a.height); });
+      canvas = canvases[0];
+    }
+    if (!canvas) { rep.add('Signature', false, true); return false; }
+    try { canvas.scrollIntoView({ block: 'center' }); } catch (e) {}
+    await sleep(250);
+    var rect = canvas.getBoundingClientRect();
+    var method = '';
+    var strokes = D.signatureStrokes;
+    if (strokes && strokes.strokes && strokes.strokes.length && rect.width > 10) {
+      var sx = rect.width / (strokes.w || rect.width);
+      var sy = rect.height / (strokes.h || rect.height);
+      for (var s = 0; s < strokes.strokes.length; s++) {
+        var pts = strokes.strokes[s];
+        if (!pts || !pts.length) continue;
+        pointer(canvas, 'pointerdown', rect.left + pts[0].x * sx, rect.top + pts[0].y * sy);
+        for (var p = 1; p < pts.length; p++) {
+          pointer(canvas, 'pointermove', rect.left + pts[p].x * sx, rect.top + pts[p].y * sy);
+          if (p % 6 === 0) await sleep(10);
+        }
+        pointer(canvas, 'pointerup', rect.left + pts[pts.length - 1].x * sx, rect.top + pts[pts.length - 1].y * sy);
+        await sleep(60);
+      }
+      method = 'strokes';
+      await sleep(250);
+    }
+    var ink = padPixelCount(canvas);
+    if ((ink === 0 || ink < 0) && D.signatureData) {
+      /* fallback: paint the captured signature image onto the pad and wake it */
+      var img = new Image();
+      var loaded = await new Promise(function (res) {
+        img.onload = function () { res(true); };
+        img.onerror = function () { res(false); };
+        img.src = D.signatureData;
+        setTimeout(function () { res(false); }, 3000);
+      });
+      if (loaded) {
+        try {
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          pointer(canvas, 'pointerdown', rect.left + 4, rect.top + 4);
+          pointer(canvas, 'pointerup', rect.left + 4, rect.top + 4);
+          method = 'image';
+        } catch (e) {}
+        await sleep(200);
+        ink = padPixelCount(canvas);
+      }
+    }
+    var ok = ink > 0;
+    rep.add('Signature (' + (method || 'none') + ')', ok, true);
+    return ok;
+  }
+
+  /* ================= final submit ================= */
+  function saveButton() {
+    var btns = vis('button, a, input[type=button], input[type=submit]');
+    for (var i = 0; i < btns.length; i++) {
+      if (findCropperSave() === btns[i]) continue;
+      if (norm(btns[i].textContent || btns[i].value) === 'save') return btns[i];
+    }
+    return null;
+  }
+  async function submitAndConfirm() {
+    var btn = await waitFor(function () { var b = saveButton(); return btnEnabled(b) ? b : null; }, 10000);
+    if (!btn) btn = saveButton();
+    if (!btn) return { ok: false, error: 'The final Save button was not found in SOS.' };
+    btn.click();
+    var startUrl = location.href;
+    var found = await waitFor(function () {
+      if (location.href !== startUrl) return { type: 'nav', text: document.body ? document.body.innerText.slice(0, 400) : '' };
+      var text = document.body ? (document.body.innerText || '') : '';
+      /* Prefer an explicit confirmation reference wherever it appears on
+         the page; only fall back to the generic success wording (a plain
+         "Thank You!" heading sits earlier in the text and would otherwise
+         win by position). */
+      var m = text.match(/(confirmation[^\n]{0,100})/i) ||
+        text.match(/(application[^\n]{0,80}(?:submitted|received|sent|complete)[^\n]{0,100}|successfully[^\n]{0,100}|thank you[^\n]{0,140})/i);
+      if (m) return { type: 'text', text: m[0].replace(/\s+/g, ' ').trim() };
+      var errs = vis('div,span,p').filter(function (e) {
+        return /is required/i.test(e.textContent) && e.textContent.length < 80;
+      });
+      if (errs.length && currentStep() === 9) return { type: 'rejected', text: errs.map(function (e) { return e.textContent.trim(); }).join('; ') };
+      return null;
+    }, 25000, 500);
+    if (found && (found.type === 'text' || found.type === 'nav')) {
+      return { ok: true, confirmation: found.text || 'Submitted (SOS page changed)' };
+    }
+    if (found && found.type === 'rejected') {
+      return { ok: false, error: 'SOS asked for corrections: ' + found.text };
+    }
+    return { ok: false, error: 'Save was pressed in SOS but no confirmation came back. The application may or may not have been received — check with the office before sending again.' };
+  }
+
+  /* ================= runner ================= */
+  var FILLERS = [step0, step1, step2, step3, step4, step5, step6, step7, step8];
   async function run() {
     attach();
-    for (var round = 0; round < 40; round++) {
-      var s = currentStep();
-      if (s < 0) { await sleep(1200); continue; }
-      if (done[s]) { await sleep(1200); continue; }
-      done[s] = true;
-      say('Capitol Security: filling step ' + (s + 1) + ' of 10…');
-      try {
-        if (s === 0) await step0();
-        else if (s === 1) await step1();
-        else if (s === 2) await step2();
-        else if (s === 3) { await step3(); return; }
-        else if (s === 4) await step4();
-        else if (s === 5) await step5();
-        else if (s === 6) await step6();
-        else if (s === 7) await step7();
-        else if (s === 8) await step8();
-        else if (s === 9) { await step9(); return; }
-      } catch (e) { /* keep going; the applicant can correct anything by hand */ }
-      await sleep(800);
+    say('Capitol Security: submitting your application in the background…');
+    var warnings = [];
+    try {
+      var first = await waitFor(function () { var s = currentStep(); return s >= 0 ? s : null; }, 30000);
+      if (first === null) {
+        post({ type: 'result', ok: false, error: 'The SOS form did not load. Check the internet connection and try again.' });
+        return;
+      }
+      for (var step = 0; step <= 9; step++) {
+        if (pastDeadline()) {
+          post({ type: 'result', ok: false, step: step, error: 'The submission timed out at step ' + (step + 1) + '. Nothing was submitted — your answers are saved in the app.' });
+          return;
+        }
+        var cur = await waitFor(function () { var s = currentStep(); return s === step ? s : (s > step ? s : null); }, 20000);
+        if (cur === null) {
+          post({ type: 'result', ok: false, step: step, error: 'SOS did not reach step ' + (step + 1) + ' as expected. Nothing was submitted.' });
+          return;
+        }
+        if (cur > step) continue; /* already past this step */
+        post({ type: 'progress', step: step, state: 'filling', filled: 0, total: 0, needs: [] });
+        say('Capitol Security: filling step ' + (step + 1) + ' of 10…');
+        var rep = new StepReport(step);
+        if (step < 9) {
+          await FILLERS[step](rep);
+        } else {
+          await doSignature(rep);
+        }
+        var tally = rep.tally();
+        tally.failedOptional.forEach(function (f) { warnings.push('Step ' + (step + 1) + ': ' + f); });
+        post({
+          type: 'progress', step: step,
+          state: tally.needs.length ? 'partial' : 'done',
+          filled: tally.filled, total: tally.total, needs: tally.needs
+        });
+        say('Capitol Security: step ' + (step + 1) + ' — ' + tally.filled + ' of ' + tally.total + ' fields filled' +
+          (tally.needs.length ? ' — needs attention: ' + tally.needs.join(', ') : ''));
+        if (tally.needs.length) {
+          post({
+            type: 'result', ok: false, step: step, needs: tally.needs,
+            error: 'SOS still needs these fields on step ' + (step + 1) + ' (' + tally.needs.join(', ') + '). Nothing was submitted — check those answers in the app and send again.'
+          });
+          return;
+        }
+        if (step === 9) {
+          say('Capitol Security: signing and submitting…');
+          var res = await submitAndConfirm();
+          if (res.ok) {
+            post({ type: 'result', ok: true, confirmation: res.confirmation, warnings: warnings });
+            say('Capitol Security: application sent. ' + res.confirmation);
+          } else {
+            post({ type: 'result', ok: false, step: 9, error: res.error });
+            say('Capitol Security: ' + res.error);
+          }
+          return;
+        }
+        var adv = await advance(step);
+        if (!adv) {
+          post({
+            type: 'result', ok: false, step: step,
+            error: 'SOS would not advance past step ' + (step + 1) + ' even though its fields were filled. Nothing was submitted — your answers are saved in the app; please try again.'
+          });
+          return;
+        }
+      }
+    } catch (e) {
+      post({ type: 'result', ok: false, error: 'Unexpected error during submission: ' + (e && e.message ? e.message : e) });
     }
-    say('Auto-fill finished what it could. Please review every screen before you sign and tap "Save".');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();
