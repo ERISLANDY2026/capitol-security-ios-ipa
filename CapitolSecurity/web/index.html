@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Capitol Security</title>
+<style>
+:root{
+  --navy:#28176F; --navy-dark:#1B0F4C; --navy-deep:#120A38;
+  --gold:#C9A227; --gold-light:#E7C65B; --gold-dark:#9A7B1A;
+  --paper:#F7F5EF; --card:#FFFFFF; --ink:#211D33; --muted:#6F6A88;
+  --line:#E4DFCE; --red:#B3372C; --green:#1E7B45;
+  --shadow:0 2px 10px rgba(18,10,56,.10);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--paper); color:var(--ink); font-size:16px; line-height:1.45;
+  padding-bottom:86px;
+}
+h1,h2,h3{font-family:inherit; margin:0;}
+.sec-title{
+  font-size:13px; letter-spacing:.22em; text-transform:uppercase; color:var(--navy);
+  font-weight:800; margin:26px 0 12px; display:flex; align-items:center; gap:10px;
+}
+.sec-title::after{content:""; flex:1; height:2px; background:linear-gradient(90deg,var(--gold),transparent);}
+p{margin:0 0 10px;}
+.small{font-size:13px; color:var(--muted);}
+a{color:var(--navy);}
+
+/* ---------- Header ---------- */
+header{
+  position:sticky; top:0; z-index:50;
+  background:linear-gradient(135deg,var(--navy-deep),var(--navy) 60%,var(--navy-dark));
+  color:#fff; padding:10px 16px calc(10px);
+  display:flex; align-items:center; gap:12px;
+  border-bottom:3px solid var(--gold);
+  box-shadow:0 2px 12px rgba(18,10,56,.35);
+}
+header img{width:44px; height:44px; border-radius:50%; background:var(--navy); border:2px solid var(--gold);}
+header .hname{font-weight:800; letter-spacing:.14em; font-size:15px; text-transform:uppercase; line-height:1.15;}
+header .hlic{font-size:11px; color:var(--gold-light); letter-spacing:.18em; text-transform:uppercase;}
+header .hcall{
+  margin-left:auto; background:var(--gold); color:var(--navy-deep); border:none; border-radius:999px;
+  font-weight:800; font-size:13px; padding:9px 14px; letter-spacing:.04em; cursor:pointer; white-space:nowrap;
+}
+header .hcall:active{background:var(--gold-light);}
+
+/* ---------- Layout / views ---------- */
+main{max-width:760px; margin:0 auto; padding:0 16px;}
+.view{display:none;}
+.view.active{display:block; animation:fade .18s ease-in;}
+@keyframes fade{from{opacity:0} to{opacity:1}}
+
+/* ---------- Hero ---------- */
+.hero{margin:16px -16px 0; position:relative;}
+.hero img{width:100%; display:block; max-height:300px; object-fit:cover;}
+.hero .hero-cap{
+  position:absolute; left:0; right:0; bottom:0; padding:34px 18px 14px;
+  background:linear-gradient(transparent, rgba(18,10,56,.88)); color:#fff;
+}
+.hero .hero-cap .t1{font-size:21px; font-weight:800; letter-spacing:.06em; text-transform:uppercase;}
+.hero .hero-cap .t2{color:var(--gold-light); font-size:13px; letter-spacing:.14em; text-transform:uppercase;}
+.badge247{
+  display:inline-block; margin-top:14px; background:rgba(201,162,39,.14); color:var(--gold-dark);
+  border:1px solid var(--gold); border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:700; letter-spacing:.05em;
+}
+
+/* ---------- Buttons ---------- */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  border:none; border-radius:12px; padding:14px 18px; font-size:16px; font-weight:700;
+  cursor:pointer; text-decoration:none; width:100%; margin:6px 0; letter-spacing:.02em;
+}
+.btn-gold{background:linear-gradient(180deg,var(--gold-light),var(--gold)); color:var(--navy-deep); box-shadow:var(--shadow);}
+.btn-navy{background:var(--navy); color:#fff;}
+.btn-outline{background:#fff; color:var(--navy); border:1.5px solid var(--navy);}
+.btn-ghost{background:transparent; color:var(--navy); border:1.5px solid var(--line);}
+.btn-green{background:var(--green); color:#fff;}
+.btn-red{background:#fff; color:var(--red); border:1.5px solid var(--red);}
+.btn[disabled]{opacity:.45; pointer-events:none;}
+.btn-row{display:flex; gap:10px;}
+.btn-row .btn{flex:1;}
+.btn-sm{padding:10px 14px; font-size:14px; width:auto;}
+
+/* ---------- Cards ---------- */
+.card{background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:16px; margin:12px 0;}
+.card.gold-top{border-top:4px solid var(--gold);}
+.svc-card{padding:0; overflow:hidden;}
+.svc-card img{width:100%; height:180px; object-fit:cover; display:block;}
+.svc-card .svc-body{padding:14px 16px 16px;}
+.svc-card h3{color:var(--navy); font-size:17px; letter-spacing:.08em; text-transform:uppercase; margin-bottom:6px;}
+.svc-card ul{margin:8px 0 8px 18px; padding:0;}
+.svc-card li{margin:3px 0;}
+.chips{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0;}
+.chip{background:#fff; border:1px solid var(--line); border-radius:999px; padding:7px 12px; font-size:13.5px; font-weight:600; color:var(--navy);}
+
+/* ---------- Gallery ---------- */
+.ggrid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+.ggrid img{width:100%; height:150px; object-fit:cover; border-radius:12px; border:1px solid var(--line); cursor:pointer; display:block;}
+.video-wrap{position:relative; padding-top:56.25%; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#000;}
+.video-wrap iframe{position:absolute; inset:0; width:100%; height:100%; border:0;}
+#lightbox{
+  position:fixed; inset:0; background:rgba(10,6,32,.96); z-index:200; display:none;
+  align-items:center; justify-content:center; flex-direction:column;
+}
+#lightbox.open{display:flex;}
+#lightbox img{max-width:94vw; max-height:80vh; border-radius:10px; border:2px solid var(--gold);}
+#lightbox .lb-btns{display:flex; gap:12px; margin-top:16px;}
+#lightbox button{background:var(--gold); color:var(--navy-deep); border:none; border-radius:999px; padding:10px 18px; font-weight:800; cursor:pointer;}
+
+/* ---------- Forms ---------- */
+label.flabel{display:block; font-size:12.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--navy); margin:14px 0 6px;}
+label.flabel .req{color:var(--red);}
+input[type=text],input[type=email],input[type=tel],input[type=password],input[type=number],input[type=date],select,textarea{
+  width:100%; padding:12px 13px; border:1.5px solid var(--line); border-radius:10px; font-size:16px;
+  background:#fff; color:var(--ink); font-family:inherit; appearance:none;
+}
+input:focus,select:focus,textarea:focus{outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,39,.22);}
+textarea{min-height:96px; resize:vertical;}
+.err{color:var(--red); font-size:13px; margin-top:4px; display:none; font-weight:600;}
+.err.show{display:block;}
+input.invalid,select.invalid,textarea.invalid{border-color:var(--red);}
+.radio-row,.check-row{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 2px;}
+.radio-pill,.check-pill{
+  border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:9px 16px;
+  font-size:15px; font-weight:600; cursor:pointer; user-select:none;
+}
+.radio-pill.sel,.check-pill.sel{background:var(--navy); color:#fff; border-color:var(--navy);}
+.check-line{display:flex; gap:10px; align-items:flex-start; background:#fff; border:1.5px solid var(--line); border-radius:10px; padding:12px; margin:8px 0; cursor:pointer;}
+.check-line input{width:20px; height:20px; margin-top:2px; accent-color:var(--navy);}
+.combo{position:relative;}
+.combo-list{
+  position:absolute; left:0; right:0; top:calc(100% + 4px); max-height:230px; overflow:auto; z-index:60;
+  background:#fff; border:1.5px solid var(--gold); border-radius:10px; box-shadow:var(--shadow); display:none;
+}
+.combo-list.open{display:block;}
+.combo-list div{padding:11px 13px; cursor:pointer; font-size:15px;}
+.combo-list div:active,.combo-list div:hover{background:rgba(201,162,39,.16);}
+.lang-chips{display:flex; flex-wrap:wrap; gap:7px; margin-top:8px;}
+.lang-chips span{background:var(--navy); color:#fff; border-radius:999px; padding:5px 8px 5px 12px; font-size:13.5px; display:inline-flex; gap:7px; align-items:center;}
+.lang-chips span b{cursor:pointer; color:var(--gold-light); font-weight:900;}
+.note-box{background:rgba(201,162,39,.13); border:1px solid var(--gold); border-radius:10px; padding:12px 14px; font-size:14.5px; margin:12px 0;}
+.legal{font-size:14px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:8px 0;}
+
+/* Wizard */
+.progress{height:8px; background:#DDD6BE; border-radius:99px; overflow:hidden; margin:14px 0 4px;}
+.progress i{display:block; height:100%; background:linear-gradient(90deg,var(--gold-dark),var(--gold),var(--gold-light)); width:0%; transition:width .25s;}
+.step-head{display:flex; align-items:baseline; justify-content:space-between; margin-top:8px;}
+.step-head h2{color:var(--navy); font-size:20px;}
+.step-head .of{font-size:13px; color:var(--muted); font-weight:700; letter-spacing:.08em;}
+.sig-wrap{background:#fff; border:1.5px dashed var(--gold-dark); border-radius:10px; overflow:hidden;}
+#sigCanvas{width:100%; height:180px; display:block; touch-action:none;}
+.crop-box{
+  width:270px; height:360px; max-width:82vw; margin:10px auto; position:relative; overflow:hidden;
+  border:2px solid var(--gold); border-radius:10px; background:#222; touch-action:none;
+}
+.crop-box img{position:absolute; left:0; top:0; max-width:none; user-select:none; -webkit-user-drag:none;}
+.photo-preview{width:150px; height:200px; object-fit:cover; border-radius:10px; border:2px solid var(--gold); display:block; margin:8px auto;}
+.thumb-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
+.thumb-row img{width:74px; height:74px; object-fit:cover; border-radius:8px; border:1px solid var(--line); cursor:pointer;}
+
+/* Work zone */
+.role-badge{display:inline-block; background:var(--navy); color:var(--gold-light); border-radius:999px; padding:4px 12px; font-size:12px; font-weight:800; letter-spacing:.12em; text-transform:uppercase;}
+.wtabs{display:flex; gap:6px; flex-wrap:wrap; margin:12px 0;}
+.wtabs button{flex:1; min-width:100px; border:1.5px solid var(--navy); background:#fff; color:var(--navy); border-radius:10px; padding:10px 6px; font-weight:700; font-size:13.5px; cursor:pointer;}
+.wtabs button.sel{background:var(--navy); color:#fff;}
+.rep-type{font-size:11.5px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; padding:3px 9px; border-radius:999px;}
+.rep-patrol{background:rgba(40,23,111,.12); color:var(--navy);}
+.rep-incident{background:rgba(179,55,44,.13); color:var(--red);}
+table.clocks{width:100%; border-collapse:collapse; font-size:14px;}
+table.clocks td,table.clocks th{border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top;}
+.kv{font-size:14px; color:var(--muted);}
+.kv b{color:var(--ink);}
+
+/* ---------- Tab bar ---------- */
+nav#tabbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:100;
+  background:linear-gradient(180deg,var(--navy),var(--navy-deep));
+  border-top:3px solid var(--gold); display:flex;
+  padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -3px 14px rgba(18,10,56,.35);
+}
+nav#tabbar button{
+  flex:1; background:none; border:none; color:#BDB6D9; padding:9px 2px 8px; cursor:pointer;
+  font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+  display:flex; flex-direction:column; align-items:center; gap:3px;
+}
+nav#tabbar button svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+nav#tabbar button.sel{color:var(--gold-light);}
+footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size:12.5px;}
+.toast{
+  position:fixed; left:50%; bottom:104px; transform:translateX(-50%) translateY(20px); z-index:300;
+  background:var(--navy-deep); color:#fff; border:1.5px solid var(--gold); border-radius:999px;
+  padding:11px 20px; font-size:14.5px; font-weight:600; opacity:0; pointer-events:none; transition:.25s; max-width:92vw; text-align:center;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<header>
+  <img src="logo.png" alt="Capitol Security seal">
+  <div>
+    <div class="hname">Capitol Security</div>
+    <div class="hlic">Services · Lic. B-1000295</div>
+  </div>
+  <button class="hcall" onclick="openExt('tel:+13055218700')">&#128222; Call Now</button>
+</header>
+
+<main>
+  <!-- ================= HOME ================= -->
+  <section class="view" id="view-home">
+    <div class="hero">
+      <img src="img/hero.jpg" alt="Capitol Security patrol fleet at the Capitol">
+      <div class="hero-cap">
+        <div class="t2">Capitol Security Services</div>
+        <div class="t1">Protect. Serve. Excel.</div>
+      </div>
+    </div>
+    <span class="badge247">&#128336; Open 24 Hours a Day · 365 Days a Year · On Call (305) 521-8700</span>
+
+    <button class="btn btn-gold" onclick="openExt('tel:+13055218700')">&#128222; Call (305) 521-8700</button>
+    <div class="btn-row">
+      <button class="btn btn-navy" onclick="openExt('https://wa.me/13055218700')">WhatsApp Us</button>
+      <button class="btn btn-outline" onclick="showView('contact')">Contact</button>
+    </div>
+
+    <h2 class="sec-title">Our Services</h2>
+    <div id="home-services"></div>
+    <button class="btn btn-navy" onclick="showView('services')">View All Services</button>
+
+    <h2 class="sec-title">Why Capitol</h2>
+    <div class="card gold-top">
+      <p><b>Over 15 years of experience</b> protecting South Florida — logistics centers, schools, churches and construction sites — with reliable, faith-driven protection, excellence, discipline and respect.</p>
+      <button class="btn btn-outline" onclick="showView('about')">About Us</button>
+    </div>
+
+    <h2 class="sec-title">Join Our Team</h2>
+    <div class="card gold-top">
+      <p>We are always looking for dedicated, reliable and professional individuals to join our growing team. Complete your employment application right here in the app — no redirects.</p>
+      <button class="btn btn-gold" onclick="showView('apply')">Apply for a Job</button>
+    </div>
+    <footer class="site">Copyright © 2026 Capitol Security Services — All Rights Reserved.<br>7760 West 20th Avenue #3, Hialeah, Florida 33016</footer>
+  </section>
+
+  <!-- ================= ABOUT ================= -->
+  <section class="view" id="view-about">
+    <h2 class="sec-title">About Us</h2>
+    <div class="card gold-top">
+      <h3 style="color:var(--navy); margin-bottom:8px;">Professional Security for Every Environment</h3>
+      <p><b>Capitol Security Services</b> is a professional security company based in South Florida with <b>over 15 years of experience</b> protecting what matters most.</p>
+      <p>From logistics centers and schools to churches and construction sites, we provide reliable and faith-driven protection with a commitment to excellence, discipline, and respect.</p>
+    </div>
+    <h2 class="sec-title">Our Mission</h2>
+    <div class="card">
+      <p style="font-size:17px;">“To deliver peace of mind through professional and dedicated security services — ensuring that every client, employee, and visitor feels protected, valued, and respected.”</p>
+    </div>
+    <h2 class="sec-title">What Makes Us Different</h2>
+    <div class="card">
+      <p><b style="color:var(--navy);">15 Years of Proven Experience:</b> A solid track record protecting South Florida's communities and businesses.</p>
+      <p><b style="color:var(--navy);">Faith-Driven Protection:</b> We operate with values of honesty, integrity, and compassion.</p>
+      <p><b style="color:var(--navy);">Highly Trained Guards:</b> Certified professionals, ready to serve armed or unarmed, in every type of environment.</p>
+      <p><b style="color:var(--navy);">Custom Security Plans:</b> Tailored solutions for logistics companies, schools, churches, and special events.</p>
+      <p style="margin-bottom:0;"><b style="color:var(--navy);">Community Commitment:</b> We see security not only as protection — but as service to others.</p>
+    </div>
+    <h2 class="sec-title">Recognition</h2>
+    <div class="card" style="text-align:center;">
+      <img src="img/award.jpg" alt="BusinessRate Best of 2026 Award — Capitol Security Services Inc, Security Guard Service, Hialeah Florida" style="max-width:250px; width:70%; border-radius:10px;">
+      <p class="small" style="margin-top:8px;">BusinessRate Best of 2026 — Security Guard Service, Hialeah, Florida</p>
+    </div>
+  </section>
+
+  <!-- ================= SERVICES ================= -->
+  <section class="view" id="view-services">
+    <h2 class="sec-title">Services</h2>
+    <p>At Capitol Security Services, we customize every security plan to meet your needs — from logistics and schools to churches and construction sites. Our team combines experience, discipline, and integrity to deliver reliable protection 24/7.</p>
+    <div id="services-list"></div>
+    <button class="btn btn-gold" onclick="openExt('tel:+13055218700')">&#128222; Request Service: (305) 521-8700</button>
+  </section>
+
+  <!-- ================= GALLERY ================= -->
+  <section class="view" id="view-gallery">
+    <h2 class="sec-title">Gallery</h2>
+    <div class="video-wrap">
+      <iframe src="https://player.vimeo.com/video/1041267338?h=e3198076fb&amp;badge=0&amp;byline=0&amp;portrait=0&amp;title=0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Capitol Security patrol video"></iframe>
+    </div>
+    <p class="small" style="margin-top:6px;">Capitol Security patrol unit on duty. (Video streams from Vimeo — internet required.)</p>
+    <div class="ggrid" id="gallery-grid" style="margin-top:12px;"></div>
+  </section>
+
+  <!-- ================= CONTACT ================= -->
+  <section class="view" id="view-contact">
+    <h2 class="sec-title">Contact Us</h2>
+    <div class="card gold-top">
+      <p style="margin-bottom:4px;"><b>Capitol Security Services</b></p>
+      <p class="kv">7760 West 20th Avenue #3<br>Hialeah, Florida 33016</p>
+      <p class="kv">Phone: <b>(305) 521-8700</b><br>Email: <b>info@capitolsecurity.net</b></p>
+      <p class="kv">Hours: <b>Open 24 hours a day, 365 days a year</b></p>
+      <button class="btn btn-navy" onclick="openExt('https://maps.apple.com/?q=7760+West+20th+Avenue+%233,+Hialeah,+FL+33016')">Open in Maps</button>
+      <div class="btn-row">
+        <button class="btn btn-gold" onclick="openExt('tel:+13055218700')">Call</button>
+        <button class="btn btn-outline" onclick="openExt('https://wa.me/13055218700')">WhatsApp</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="openExt('https://www.facebook.com/CapitolSecurityServices')">Facebook</button>
+        <button class="btn btn-ghost" onclick="openExt('https://www.instagram.com/capitolsecurity8700')">Instagram</button>
+      </div>
+      <button class="btn btn-navy" onclick="openModal('https://capitolsecurity.reamaze.com','Live Chat')">&#128172; Live Chat</button>
+    </div>
+
+    <h2 class="sec-title">Drop Us a Line</h2>
+    <div class="card">
+      <label class="flabel" for="ct-name">Name</label>
+      <input type="text" id="ct-name" autocomplete="name">
+      <label class="flabel" for="ct-email">Email <span class="req">*</span></label>
+      <input type="email" id="ct-email" autocomplete="email">
+      <div class="err" id="ct-email-err">Email is Required</div>
+      <label class="flabel" for="ct-msg">Message</label>
+      <textarea id="ct-msg"></textarea>
+      <button class="btn btn-gold" onclick="sendContact()">Send Message</button>
+      <p class="small">Sending opens your email app addressed to info@capitolsecurity.net with your message ready to send.</p>
+    </div>
+
+    <h2 class="sec-title">Subscribe</h2>
+    <div class="card">
+      <p class="small" style="margin-bottom:6px;">Get company news and updates by email.</p>
+      <label class="flabel" for="sub-email">Email</label>
+      <input type="email" id="sub-email" autocomplete="email">
+      <button class="btn btn-navy" onclick="sendSubscribe()">Sign Up</button>
+    </div>
+  </section>
+
+  <!-- ================= APPLY (SOS CLONE) ================= -->
+  <section class="view" id="view-apply">
+    <div id="apply-root"></div>
+  </section>
+
+  <!-- ================= WORK ZONE ================= -->
+  <section class="view" id="view-work">
+    <div id="work-root"></div>
+  </section>
+</main>
+
+<div id="lightbox">
+  <img id="lb-img" src="" alt="Gallery photo enlarged">
+  <div class="lb-btns">
+    <button onclick="lbNav(-1)">&#8249; Prev</button>
+    <button onclick="closeLB()">Close</button>
+    <button onclick="lbNav(1)">Next &#8250;</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<nav id="tabbar">
+  <button data-view="home" class="sel" onclick="showView('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
+  <button data-view="services" onclick="showView('services')"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Services</button>
+  <button data-view="gallery" onclick="showView('gallery')"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 4-4 5 5"/></svg>Gallery</button>
+  <button data-view="apply" onclick="showView('apply')"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>Apply</button>
+  <button data-view="contact" onclick="showView('contact')"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Contact</button>
+  <button data-view="work" onclick="showView('work')"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Work</button>
+</nav>
+
+<script>
+"use strict";
+/* ================= Helpers & native bridge ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+function bridge(action, payload){
+  const msg = Object.assign({action: action}, payload || {});
+  try {
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge) {
+      window.webkit.messageHandlers.bridge.postMessage(msg); return true;
+    }
+  } catch(e) {}
+  return false;
+}
+function openExt(url){
+  if (/^(tel:|mailto:|sms:)/.test(url)) { if (!bridge('open', {url})) location.href = url; return; }
+  if (!bridge('open', {url})) window.open(url, '_blank');
+}
+function openModal(url, title){
+  if (!bridge('modal', {url: url, title: title})) window.open(url, '_blank');
+}
+function store(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {} }
+function read(key, dflt){ try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : dflt; } catch(e) { return dflt; } }
+
+/* ================= Navigation ================= */
+function showView(name){
+  $$('.view').forEach(v => v.classList.remove('active'));
+  const el = $('#view-' + name); if (el) el.classList.add('active');
+  $$('#tabbar button').forEach(b => b.classList.toggle('sel', b.dataset.view === name));
+  window.scrollTo(0, 0);
+  if (name === 'apply') renderApply();
+  if (name === 'work') renderWork();
+}
+
+/* ================= Data (from capitolsecurity.net) ================= */
+const SERVICES = [
+  { name: "Construction", img: "img/g11.jpg",
+    intro: "At Capitol Security Services, we specialize in providing comprehensive security solutions for construction sites, ensuring your project stays on track and within budget. Our construction site security services include:",
+    bullets: ["Perimeter security and access control","Patrols of the site, including monitoring of CCTV and alarm systems","Secure storage of materials and equipment","Vandalism and theft deterrence","Monitoring of unauthorized access and trespassing","Traffic management and control","Customized security plans tailored to your specific construction site needs"],
+    closing: "Our experienced security personnel are trained to mitigate risks, prevent losses, and ensure a safe and secure work environment for your crew and assets. Trust us to protect your construction site and help you complete your project on time, within budget, and without incident." },
+  { name: "Logistics", img: "img/g09.jpg",
+    intro: "At Capitol Security Services, we understand the importance of securing your supply chain and logistics operations. Our experienced security personnel are trained to protect your goods and cargo. Our logistics security services include:",
+    bullets: ["Warehouse security and access control","Supply chain risk assessments and mitigation strategies","Customized security plans tailored to your specific logistics needs"],
+    closing: "Our goal is to provide end-to-end security solutions that give you peace of mind and protect your bottom line. Trust us to secure your logistics operations and keep your goods moving smoothly and securely." },
+  { name: "Health Care", img: "img/guard.jpg",
+    intro: "At Capitol Security Services, we understand the unique security challenges that healthcare facilities face. Our trained and experienced security personnel are dedicated to providing a safe and secure environment for patients, staff, and visitors. Our healthcare security services include:",
+    bullets: ["Patient watch and escort services","Secure transportation of patients and medical records","Access control and visitor management","Monitoring of CCTV and alarm systems","Compliance with HIPAA regulations and patient privacy"],
+    closing: "Our goal is to provide a secure and calm environment, allowing healthcare professionals to focus on providing top-notch care while we protect the well-being of everyone in the facility." },
+  { name: "Escorts", img: "img/g05.jpg",
+    intro: "At Capitol Security Services, we utilize the latest technology in transportation security: escorts and secure transportation for high-value or sensitive goods and supply chain from point A to point B — with mobile patrol tracking assuring the client no interruptions.",
+    bullets: [], closing: "" },
+  { name: "Armed & Unarmed", img: "img/g06.jpg",
+    intro: "At Capitol Security Services, we offer both armed and unarmed security guard services to meet the unique needs of our clients. Our armed security guards are trained and licensed professionals who are equipped to handle high-risk situations, while our unarmed security guards provide a visible presence and excellent customer service. Both our armed and unarmed guards are highly trained, thoroughly vetted, and dedicated to providing top-notch security services to ensure the safety and well-being of our clients and their assets.",
+    bullets: [], closing: "" },
+  { name: "Churches", img: "img/church.jpg",
+    intro: "At Capitol Security Services, we understand the importance of creating a safe and secure environment for places of worship. Our experienced and trained security personnel can provide a range of services tailored to the unique needs of churches, including:",
+    bullets: ["Unobtrusive security presence during services and events","Patrols of the premises to deter and detect potential threats","Access control and visitor screening","Crowd management and event security","Consultation and guidance on security best practices and emergency preparedness"],
+    closing: "Our goal is to provide a high level of security while being sensitive to the welcoming and inclusive nature of churches. Trust us to protect your community so you can focus on worship, fellowship, and serving others." }
+];
+const GALLERY = ["img/hero.jpg","img/g05.jpg","img/g01.jpg","img/g02.jpg","img/g03.jpg","img/g04.jpg","img/g06.jpg","img/g07.jpg","img/g08.jpg","img/g09.jpg","img/g10.jpg","img/g11.jpg","img/g12.jpg","img/guard.jpg","img/church.jpg","img/award.jpg"];
+
+function svcCard(s){
+  const bullets = s.bullets.length ? '<ul>' + s.bullets.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>' : '';
+  const closing = s.closing ? '<p>' + esc(s.closing) + '</p>' : '';
+  return '<div class="card svc-card"><img src="' + s.img + '" alt="' + esc(s.name) + ' — Capitol Security"><div class="svc-body"><h3>' +
+    esc(s.name) + '</h3><p>' + esc(s.intro) + '</p>' + bullets + closing + '</div></div>';
+}
+$('#services-list').innerHTML = SERVICES.map(svcCard).join('');
+$('#home-services').innerHTML = '<div class="chips">' + SERVICES.map(s =>
+  '<span class="chip" onclick="showView(\'services\')">' + esc(s.name) + '</span>').join('') + '</div>';
+$('#gallery-grid').innerHTML = GALLERY.map((g, i) =>
+  '<img src="' + g + '" alt="Capitol Security photo ' + (i + 1) + '" onclick="openLB(' + i + ')">').join('');
+
+/* ================= Lightbox ================= */
+let lbIndex = 0;
+function openLB(i){ lbIndex = i; $('#lb-img').src = GALLERY[i]; $('#lightbox').classList.add('open'); }
+function closeLB(){ $('#lightbox').classList.remove('open'); }
+function lbNav(d){ lbIndex = (lbIndex + d + GALLERY.length) % GALLERY.length; $('#lb-img').src = GALLERY[lbIndex]; }
+function openLBsrc(src){ $('#lb-img').src = src; $('#lightbox').classList.add('open'); }
+
+/* ================= Contact ================= */
+function sendContact(){
+  const email = $('#ct-email').value.trim();
+  const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  $('#ct-email').classList.toggle('invalid', !ok);
+  $('#ct-email-err').classList.toggle('show', !ok);
+  if (!ok) return;
+  const name = $('#ct-name').value.trim();
+  const msg = $('#ct-msg').value.trim();
+  const subject = encodeURIComponent('Website / App Contact — ' + (name || email));
+  const body = encodeURIComponent('Name: ' + name + '\nEmail: ' + email + '\n\n' + msg);
+  openExt('mailto:info@capitolsecurity.net?subject=' + subject + '&body=' + body);
+}
+function sendSubscribe(){
+  const email = $('#sub-email').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#sub-email').classList.add('invalid'); toast('Please enter a valid email.'); return; }
+  $('#sub-email').classList.remove('invalid');
+  openExt('mailto:info@capitolsecurity.net?subject=' + encodeURIComponent('Subscribe') +
+          '&body=' + encodeURIComponent('Please subscribe this email to Capitol Security updates: ' + email));
+  toast('Opening your email app to complete sign-up.');
+}
+</script>
+
+<script>
+/* ============================================================
+   EMPLOYMENT APPLICATION — faithful in-app clone of the SOS
+   Online Solutions form used by Capitol Security Services
+   (10 screens, same fields, order, required rules and lists).
+   On completion, the data is passed to the real SOS form
+   inside the app (native bridge) — see INFORME-V1.md.
+   ============================================================ */
+const STATES53 = ["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","District of Columbia","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Puerto Rico","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming","Non-U.S."];
+const RELATIONSHIPS = ["Wife","Husband","Sister","Brother","Mother","Father","Grandmother","Grandfather","Girlfriend","Boyfriend","Son","Daughter","Friend","Other"];
+const LANGUAGES = ["Afrikaans","Albanian","Amharic","Arabic","Armenian","Azerbaijani","Basque","Belarusian","Bengali","Bosnian","Bulgarian","Burmese","Cantonese","Catalan","Cebuano","Chinese","Creole","Croatian","Czech","Danish","Dutch","Estonian","Farsi","Filipino","Finnish","French","Galician","Georgian","German","Greek","Gujarati","Haitian Creole","Hausa","Hawaiian","Hebrew","Hindi","Hmong","Hungarian","Icelandic","Igbo","Indonesian","Irish","Italian","Japanese","Javanese","Kannada","Kazakh","Khmer","Korean","Kurdish","Lao","Latin","Latvian","Lithuanian","Macedonian","Malay","Malayalam","Maltese","Maori","Marathi","Mongolian","Nepali","Norwegian","Pashto","Persian","Polish","Portuguese","Punjabi","Quechua","Romanian","Russian","Samoan","Serbian","Sesotho","Shona","Sindhi","Sinhala","Slovak","Slovenian","Somali","Spanish","Sundanese","Swahili","Swedish","Tagalog","Tajik","Tamil","Telugu","Thai","Tibetan","Tigrinya","Tongan","Turkish","Ukrainian","Urdu","Uzbek","Vietnamese","Welsh","Xhosa","Yiddish","Yoruba","Zulu"];
+const EXTRA_CREDS = ["Resident Card","Concealed / Firearm","Shotgun Waiver","Baton Certification","Handcuff Certification","Pepper Spray Certification","CPR Certification","First AID Certification","Crowd Certification","Training","TWIC License","Port License","Airport License"];
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+function blankCred(){ return {number:"", issued:"", expiration:"", photo:""}; }
+function blankJob(){ return {company:"", from:"", to:"", mobile:"", supervisor:"", title:"", wage:"", reason:"", responsibilities:""}; }
+function blankRef(){ return {first:"", last:"", mobile:"", occupation:"", years:""}; }
+function blankEdu(){ return {name:"", from:"", to:"", graduated:""}; }
+function defaultApplication(){
+  return {
+    firstName:"", lastName:"", email:"", acceptTerms1:false, acceptTerms2:false,
+    dob:"", gender:"", ethnicity:"", address:"", state:"", city:"", county:"", zip:"",
+    mobile:"", homePhone:"", workPhone:"", otherPhone:"", primaryEmail:"", secondaryEmail:"",
+    citizen:"", veteran:"",
+    emName:"", emRelationship:"", emMobile:"", emHome:"", emWork:"", emOther:"",
+    photo:"", dl: Object.assign(blankCred(), {}), stateId: blankCred(), workPermit: blankCred(),
+    unarmed: blankCred(), armed: blankCred(), extraCreds: [],
+    eligible:"", interest:"", availability: [], smartphone:"", vehicle:"", startDate:"", wage:"",
+    ref1: blankRef(), ref2: blankRef(), jobs: [blankJob()],
+    eduHs: blankEdu(), eduCollege: blankEdu(), eduOther: blankEdu(),
+    languages: [], computerLevel:"", sosApp:"", golfCar:"", otherSkills:"",
+    family:"", workedBefore:"", felony:"", remarks:"", essential:"",
+    signature:"", _done:false
+  };
+}
+let A = read('cs_draft', null);
+if (!A || typeof A !== 'object' || !('firstName' in A)) A = defaultApplication();
+let aStep = 0;
+function saveDraft(){ store('cs_draft', A); }
+function Aset(key, val){ A[key] = val; saveDraft(); }
+function AsetIn(obj, key, val){ obj[key] = val; saveDraft(); }
+
+/* ---------- masks & validation ---------- */
+function phoneMask(el){
+  let d = el.value.replace(/\D/g, '').slice(0, 10);
+  let out = d;
+  if (d.length > 6) out = d.slice(0,3) + '-' + d.slice(3,6) + '-' + d.slice(6);
+  else if (d.length > 3) out = d.slice(0,3) + '-' + d.slice(3);
+  el.value = out; return out;
+}
+function dateMask(el){
+  let d = el.value.replace(/\D/g, '').slice(0, 8);
+  let out = d;
+  if (d.length > 4) out = d.slice(0,2) + '/' + d.slice(2,4) + '/' + d.slice(4);
+  else if (d.length > 2) out = d.slice(0,2) + '/' + d.slice(2);
+  el.value = out; return out;
+}
+function validDate(s){
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || '');
+  if (!m) return false;
+  const mo = +m[1], da = +m[2], ye = +m[3];
+  if (mo < 1 || mo > 12 || da < 1 || da > 31 || ye < 1900 || ye > 2100) return false;
+  const d = new Date(ye, mo - 1, da);
+  return d.getFullYear() === ye && d.getMonth() === mo - 1 && d.getDate() === da;
+}
+function validEmail(s){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s || ''); }
+function validPhone(s){ return (String(s || '').replace(/\D/g, '').length) === 10; }
+
+/* ---------- reusable field builders ---------- */
+function fErr(key){ return '<div class="err" id="e-' + key + '"></div>'; }
+function showErr(key, msg){
+  const e = document.getElementById('e-' + key);
+  if (e) { e.textContent = msg; e.classList.add('show'); }
+  const inp = document.getElementById('f-' + key);
+  if (inp) inp.classList.add('invalid');
+}
+function clearErrs(){ $$('#apply-root .err').forEach(e => e.classList.remove('show')); $$('#apply-root .invalid').forEach(e => e.classList.remove('invalid')); }
+function txt(key, label, val, o){
+  o = o || {};
+  const req = o.req ? ' <span class="req">*</span>' : '';
+  const mask = o.mask === 'phone' ? ' oninput="Aset(\'' + key + '\', phoneMask(this))"'
+             : o.mask === 'date' ? ' oninput="Aset(\'' + key + '\', dateMask(this))"'
+             : ' oninput="Aset(\'' + key + '\', this.value)"';
+  return '<label class="flabel" for="f-' + key + '">' + label + req + '</label>' +
+    '<input type="' + (o.type || 'text') + '" id="f-' + key + '" value="' + esc(val) + '"' +
+    (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + mask + '>' + fErr(key);
+}
+function txtIn(objName, key, label, val, o){
+  o = o || {};
+  const req = o.req ? ' <span class="req">*</span>' : '';
+  const id = objName + '-' + key;
+  const mask = o.mask === 'phone' ? ' oninput="AsetIn(A.' + objName + ', \'' + key + '\', phoneMask(this))"'
+             : o.mask === 'date' ? ' oninput="AsetIn(A.' + objName + ', \'' + key + '\', dateMask(this))"'
+             : ' oninput="AsetIn(A.' + objName + ', \'' + key + '\', this.value)"';
+  return '<label class="flabel" for="f-' + id + '">' + label + req + '</label>' +
+    '<input type="' + (o.type || 'text') + '" id="f-' + id + '" value="' + esc(val) + '"' +
+    (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + mask + '>' +
+    '<div class="err" id="e-' + id + '"></div>';
+}
+function pills(key, options, val, label, req){
+  const h = '<label class="flabel">' + label + (req ? ' <span class="req">*</span>' : '') + '</label><div class="radio-row">' +
+    options.map(op => '<span class="radio-pill' + (val === op ? ' sel' : '') + '" onclick="pillSet(\'' + key + '\',\'' + esc(op) + '\')">' + esc(op) + '</span>').join('') +
+    '</div>' + fErr(key);
+  return h;
+}
+function pillSet(key, val){ Aset(key, val); renderApplyBody(); }
+function combo(key, options, val, label, req, ph){
+  return '<label class="flabel" for="f-' + key + '">' + label + (req ? ' <span class="req">*</span>' : '') + '</label>' +
+    '<div class="combo"><input type="text" id="f-' + key + '" value="' + esc(val) + '" placeholder="' + esc(ph || 'Select') + '" autocomplete="off"' +
+    ' onfocus="comboOpen(\'' + key + '\')" oninput="comboFilter(\'' + key + '\')">' +
+    '<div class="combo-list" id="cl-' + key + '">' +
+    options.map(op => '<div data-v="' + esc(op) + '" onclick="comboPick(\'' + key + '\', this.dataset.v)">' + esc(op) + '</div>').join('') +
+    '</div></div>' + fErr(key);
+}
+function comboOpen(key){
+  const list = document.getElementById('cl-' + key); if (!list) return;
+  comboFilter(key); list.classList.add('open');
+  setTimeout(() => document.addEventListener('click', function h(e){
+    if (!e.target.closest('.combo')) { list.classList.remove('open'); document.removeEventListener('click', h); }
+  }), 10);
+}
+function comboFilter(key){
+  const inp = document.getElementById('f-' + key); const list = document.getElementById('cl-' + key);
+  if (!inp || !list) return;
+  const q = inp.value.toLowerCase();
+  Array.from(list.children).forEach(d => { d.style.display = d.dataset.v.toLowerCase().includes(q) ? '' : 'none'; });
+}
+function comboPick(key, val){ Aset(key, val); renderApplyBody(); }
+
+/* ---------- wizard shell ---------- */
+const STEP_TITLES = ["Employment Application","Applicant Information","Emergency Contact","Credentials Information","Information","Personal References & Employment","Education History","Skills Information","Others","Acknowledgement & Authorization"];
+function renderApply(){
+  const root = $('#apply-root');
+  if (A._done) { root.innerHTML = passScreenHTML(); return; }
+  root.innerHTML =
+    '<div style="display:flex; align-items:center; gap:10px; margin-top:16px;">' +
+      '<img src="logo.png" style="width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);" alt="Capitol Security seal">' +
+      '<div><div style="font-weight:800; color:var(--navy); letter-spacing:.05em;">CAPITOL SECURITY SERVICES</div>' +
+      '<div class="small">Welcome — Employment Application</div></div>' +
+      '<button class="btn btn-red btn-sm" style="margin-left:auto;" onclick="cancelApply()">Cancel</button></div>' +
+    '<div class="progress"><i style="width:' + Math.round((aStep) / 9 * 100) + '%"></i></div>' +
+    '<div class="step-head"><h2>' + STEP_TITLES[aStep] + '</h2><span class="of">STEP ' + (aStep + 1) + ' OF 10</span></div>' +
+    '<div id="apply-body"></div>' +
+    '<div class="btn-row" style="margin-top:18px;">' +
+      (aStep > 0 ? '<button class="btn btn-outline" onclick="applyNav(-1)">Previous Step</button>' : '<span style="flex:1"></span>') +
+      (aStep === 0 ? '<button class="btn btn-gold" onclick="applyNext()">Start Application Process</button>'
+        : aStep === 9 ? '<button class="btn btn-green" onclick="applyFinish()">Finish Application</button>'
+        : '<button class="btn btn-gold" onclick="applyNext()">Next Step</button>') +
+    '</div>' +
+    '<p class="small" style="text-align:center; margin-top:10px;">Your progress is saved on this device as you go.</p>';
+  renderApplyBody();
+}
+function renderApplyBody(){
+  const b = $('#apply-body'); if (!b) return;
+  b.innerHTML = STEP_RENDER[aStep]();
+  if (aStep === 3) initPhotoUI();
+  if (aStep === 9) initSignature();
+}
+function cancelApply(){ showView('home'); toast('Application saved — you can continue later.'); }
+function applyNav(d){ aStep = Math.max(0, Math.min(9, aStep + d)); renderApply(); window.scrollTo(0, 0); }
+function applyNext(){
+  clearErrs();
+  const errs = STEP_VALIDATE[aStep]();
+  if (errs.length) {
+    errs.forEach(e => showErr(e[0], e[1]));
+    toast('Please complete the required fields.');
+    const first = document.getElementById('f-' + errs[0][0]);
+    if (first) first.scrollIntoView({behavior: 'smooth', block: 'center'});
+    return;
+  }
+  applyNav(1);
+}
+function applyFinish(){
+  clearErrs();
+  const errs = STEP_VALIDATE[9]();
+  if (errs.length) { errs.forEach(e => showErr(e[0], e[1])); toast('Please sign the application.'); return; }
+  A._done = true; saveDraft(); renderApply(); window.scrollTo(0, 0);
+}
+</script>
+
+<script>
+/* ---------- Clone: step renders & validators ---------- */
+function showErrId(errId, msg){
+  const e = document.getElementById(errId);
+  if (e) { e.textContent = msg; e.classList.add('show'); }
+  const inp = document.getElementById(errId.replace(/^e-/, 'f-'));
+  if (inp) inp.classList.add('invalid');
+}
+function checkLine(key, text){
+  return '<label class="check-line"><input type="checkbox" id="f-' + key + '"' + (A[key] ? ' checked' : '') +
+    ' onchange="Aset(\'' + key + '\', this.checked)"><span>' + text + '</span></label>' + fErr(key);
+}
+function credBlock(objName, title, required){
+  const c = A[objName];
+  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">' + title + (required ? ' <span style="color:var(--red)">*</span>' : '') + '</h3>' +
+    txtIn(objName, 'number', 'License/Certification', c.number, {req: required}) +
+    txtIn(objName, 'issued', 'Issued Date', c.issued, {mask: 'date', ph: 'mm/dd/yyyy', req: required}) +
+    txtIn(objName, 'expiration', 'Expiration Date', c.expiration, {mask: 'date', ph: 'mm/dd/yyyy', req: required}) +
+    '<label class="flabel">Photo of Card</label>' +
+    '<input type="file" accept="image/*" onchange="cardPhotoChosen(\'' + objName + '\', this)">' +
+    (c.photo ? '<div class="thumb-row"><img src="' + c.photo + '" alt="' + title + ' photo" onclick="openLBsrc(this.src)"></div>' : '') +
+    '</div>';
+}
+
+const STEP_RENDER = [
+function(){ /* Step 0 — Start */
+  return '<p>Welcome to Capitol Security Services, Inc. — Employment Application. Please complete all steps. Your answers are passed to our official application system (SOS Online Solutions) at the end, inside this app.</p>' +
+    txt('firstName', 'First Name', A.firstName, {req: true}) +
+    txt('lastName', 'Last Name', A.lastName, {req: true}) +
+    txt('email', 'Email', A.email, {req: true, type: 'email'}) +
+    checkLine('acceptTerms1', 'I accept <b>Terms and Conditions</b> and <b>Disclaimer</b>') +
+    checkLine('acceptTerms2', 'I accept <b>SOS Online Solutions Terms and Conditions</b>');
+},
+function(){ /* Step 1 — Applicant Information */
+  if (!A.primaryEmail && A.email) A.primaryEmail = A.email;
+  return txt('firstName', 'First Name', A.firstName, {req: true}) +
+    txt('lastName', 'Last Name', A.lastName, {req: true}) +
+    txt('dob', 'D.O.B', A.dob, {req: true, mask: 'date', ph: 'mm/dd/yyyy'}) +
+    combo('gender', ['Male', 'Female'], A.gender, 'Gender', true, 'Select a Gender') +
+    combo('ethnicity', ['Asian', 'Black', 'Hispanic', 'Other', 'White'], A.ethnicity, 'Ethnicity', true, 'Select an Ethnicity') +
+    txt('address', 'Address', A.address, {req: true}) +
+    combo('state', STATES53, A.state, 'State', true, 'Select a State') +
+    txt('city', 'City', A.city, {req: true}) +
+    txt('county', 'County', A.county, {req: true}) +
+    txt('zip', 'Zip Code', A.zip, {req: true}) +
+    txt('mobile', 'Mobile Number (+1 US)', A.mobile, {req: true, mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txt('homePhone', 'Home Number', A.homePhone, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txt('workPhone', 'Work Number', A.workPhone, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txt('otherPhone', 'Other Number', A.otherPhone, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txt('primaryEmail', 'Primary Email', A.primaryEmail, {req: true, type: 'email'}) +
+    txt('secondaryEmail', 'Secondary Email', A.secondaryEmail, {type: 'email'}) +
+    pills('citizen', ['Yes', 'No'], A.citizen, 'U.S. Citizen', true) +
+    pills('veteran', ['Yes', 'No'], A.veteran, 'U.S. Veteran', true);
+},
+function(){ /* Step 2 — Emergency Contact (all optional) */
+  return '<p class="small">This entire step is optional.</p>' +
+    txt('emName', 'Full Name', A.emName) +
+    combo('emRelationship', RELATIONSHIPS, A.emRelationship, 'Relationship', false, 'Select a Relationship') +
+    txt('emMobile', 'Mobile Number', A.emMobile, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txt('emHome', 'Home Number', A.emHome, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txt('emWork', 'Work Number', A.emWork, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txt('emOther', 'Other Number', A.emOther, {mask: 'phone', ph: '___-___-____', type: 'tel'});
+},
+function(){ /* Step 3 — Credentials */
+  let h = '<label class="flabel">Your Photo <span class="req">*</span></label>' +
+    '<p class="small">Please upload a clear and recent photo of yourself. Take a selfie now using your device\'s camera, or upload a photo from your gallery. Make sure your face is fully visible, well-lit, and without accessories (such as hats or sunglasses) that may hide your features.</p>';
+  if (A.photo) {
+    h += '<img class="photo-preview" src="' + A.photo + '" alt="Your application photo">' +
+      '<button class="btn btn-ghost" onclick="Aset(\'photo\',\'\'); renderApplyBody();">Change Photo</button>';
+  } else {
+    h += '<input type="file" id="photo-file" accept="image/*" onchange="photoChosen(this)">' +
+      '<div id="crop-ui" style="display:none;">' +
+        '<div class="crop-box" id="crop-box"><img id="crop-img" alt="Crop your photo"></div>' +
+        '<label class="flabel">Zoom</label>' +
+        '<input type="range" id="crop-zoom" min="1" max="3" step="0.01" value="1" style="width:100%;" oninput="cropZoom(this.value)">' +
+        '<div class="btn-row"><button class="btn btn-gold" onclick="cropSave()">Save Photo</button>' +
+        '<button class="btn btn-ghost" onclick="cropCancel()">Cancel</button></div>' +
+      '</div>';
+  }
+  h += '<div class="err" id="e-photo"></div>';
+  h += credBlock('dl', 'Driver License Card', true);
+  h += credBlock('stateId', 'State ID Card', false);
+  h += credBlock('workPermit', 'Work Permit', false);
+  h += credBlock('unarmed', 'Unarmed License', false);
+  h += credBlock('armed', 'Armed License', false);
+  A.extraCreds.forEach((c, i) => { h += extraCredBlock(i); });
+  h += '<div class="card"><h3 style="color:var(--navy); font-size:16px;">Add New Licensing or Credentials</h3>' +
+    '<label class="flabel" for="extra-type">Select a Licensing Or Credentials</label>' +
+    '<select id="extra-type"><option value="">Select Credential</option>' +
+    EXTRA_CREDS.map(t => '<option>' + esc(t) + '</option>').join('') + '</select>' +
+    '<button class="btn btn-navy" onclick="addExtraCred()">Add</button></div>';
+  return h;
+},
+function(){ /* Step 4 — Information */
+  let avail = '<label class="flabel">Availability <span class="req">*</span></label><div class="check-row">' +
+    '<span class="check-pill' + (A.availability.length === 7 ? ' sel' : '') + '" onclick="availAll()">All</span>' +
+    DAYS.map(d => '<span class="check-pill' + (A.availability.includes(d) ? ' sel' : '') + '" onclick="availToggle(\'' + d + '\')">' + d + '</span>').join('') +
+    '</div>' + fErr('availability');
+  return pills('eligible', ['Yes', 'No'], A.eligible, 'If you are hired, are you able to provide documentation to prove that you are eligible to work in the US?', true) +
+    pills('interest', ['Full Time', 'Part Time', 'Both'], A.interest, 'Are you interested in?', true) +
+    avail +
+    pills('smartphone', ['Yes', 'No'], A.smartphone, 'Are you comfortable using a smartphone to log daily activity reports, take incident photos, and scan NFC or QR checkpoints?', true) +
+    pills('vehicle', ['Yes', 'No'], A.vehicle, 'Do you have reliable transportation to and from work?', true) +
+    txt('startDate', 'Date available to start', A.startDate, {req: true, mask: 'date', ph: 'mm/dd/yyyy'}) +
+    txt('wage', 'Expected earnings per hour', A.wage, {req: true, ph: 'Ex. 10.15'});
+}
+];
+function availToggle(day){
+  const i = A.availability.indexOf(day);
+  if (i >= 0) A.availability.splice(i, 1); else A.availability.push(day);
+  saveDraft(); renderApplyBody();
+}
+function availAll(){ A.availability = DAYS.slice(); saveDraft(); renderApplyBody(); }
+function extraCredBlock(i){
+  const c = A.extraCreds[i];
+  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">' + esc(c.type) + '</h3>' +
+    '<label class="flabel" for="f-xc' + i + '-number">License/Certification</label>' +
+    '<input type="text" id="f-xc' + i + '-number" value="' + esc(c.number) + '" oninput="A.extraCreds[' + i + '].number=this.value; saveDraft();">' +
+    '<label class="flabel" for="f-xc' + i + '-issued">Issued Date</label>' +
+    '<input type="text" id="f-xc' + i + '-issued" value="' + esc(c.issued) + '" placeholder="mm/dd/yyyy" oninput="A.extraCreds[' + i + '].issued=dateMask(this); saveDraft();">' +
+    '<label class="flabel" for="f-xc' + i + '-expiration">Expiration Date</label>' +
+    '<input type="text" id="f-xc' + i + '-expiration" value="' + esc(c.expiration) + '" placeholder="mm/dd/yyyy" oninput="A.extraCreds[' + i + '].expiration=dateMask(this); saveDraft();">' +
+    '<label class="flabel">Photo of Card</label>' +
+    '<input type="file" accept="image/*" onchange="extraPhotoChosen(' + i + ', this)">' +
+    (c.photo ? '<div class="thumb-row"><img src="' + c.photo + '" alt="Credential photo" onclick="openLBsrc(this.src)"></div>' : '') +
+    '<button class="btn btn-red" onclick="A.extraCreds.splice(' + i + ',1); saveDraft(); renderApplyBody();">Remove</button></div>';
+}
+function addExtraCred(){
+  const sel = document.getElementById('extra-type');
+  if (!sel || !sel.value) { toast('Select a credential first.'); return; }
+  A.extraCreds.push(Object.assign(blankCred(), {type: sel.value}));
+  saveDraft(); renderApplyBody(); toast(sel.value + ' added — complete its fields.');
+}
+
+/* ---------- photo capture / crop ---------- */
+let cropState = null;
+function photoChosen(input){
+  const f = input.files && input.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = function(){
+    const ui = document.getElementById('crop-ui'); if (ui) ui.style.display = 'block';
+    const cimg = document.getElementById('crop-img');
+    const box = document.getElementById('crop-box');
+    const bw = box.clientWidth, bh = box.clientHeight;
+    const base = Math.max(bw / img.naturalWidth, bh / img.naturalHeight);
+    cropState = { img: img, base: base, zoom: 1, x: (bw - img.naturalWidth * base) / 2, y: (bh - img.naturalHeight * base) / 2, bw: bw, bh: bh };
+    cimg.src = url; layoutCrop();
+  };
+  img.src = url;
+}
+function layoutCrop(){
+  if (!cropState) return;
+  const cimg = document.getElementById('crop-img'); if (!cimg) return;
+  const w = cropState.img.naturalWidth * cropState.base * cropState.zoom;
+  const h = cropState.img.naturalHeight * cropState.base * cropState.zoom;
+  cropState.x = Math.min(0, Math.max(cropState.bw - w, cropState.x));
+  cropState.y = Math.min(0, Math.max(cropState.bh - h, cropState.y));
+  cimg.style.width = w + 'px'; cimg.style.height = h + 'px';
+  cimg.style.left = cropState.x + 'px'; cimg.style.top = cropState.y + 'px';
+}
+function cropZoom(v){ if (cropState) { cropState.zoom = parseFloat(v); layoutCrop(); } }
+function initPhotoUI(){
+  const box = document.getElementById('crop-box'); if (!box) return;
+  let drag = null;
+  box.addEventListener('pointerdown', e => { if (!cropState) return; drag = {x: e.clientX, y: e.clientY, ox: cropState.x, oy: cropState.y}; box.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', e => { if (!drag || !cropState) return; cropState.x = drag.ox + (e.clientX - drag.x); cropState.y = drag.oy + (e.clientY - drag.y); layoutCrop(); });
+  box.addEventListener('pointerup', () => { drag = null; });
+}
+function cropSave(){
+  if (!cropState) return;
+  const canvas = document.createElement('canvas'); canvas.width = 600; canvas.height = 800;
+  const ctx = canvas.getContext('2d');
+  const k = 600 / cropState.bw;
+  const w = cropState.img.naturalWidth * cropState.base * cropState.zoom;
+  const h = cropState.img.naturalHeight * cropState.base * cropState.zoom;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 600, 800);
+  ctx.drawImage(cropState.img, cropState.x * k, cropState.y * k, w * k, h * k);
+  A.photo = canvas.toDataURL('image/jpeg', 0.85);
+  cropState = null; saveDraft(); renderApplyBody(); toast('Photo saved.');
+}
+function cropCancel(){ cropState = null; renderApplyBody(); }
+function fileToDataURL(file, maxDim, cb){
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = function(){
+    let w = img.naturalWidth, h = img.naturalHeight;
+    const s = Math.min(1, maxDim / Math.max(w, h)); w = Math.round(w * s); h = Math.round(h * s);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    URL.revokeObjectURL(url);
+    cb(c.toDataURL('image/jpeg', 0.8));
+  };
+  img.src = url;
+}
+function cardPhotoChosen(objName, input){
+  const f = input.files && input.files[0]; if (!f) return;
+  fileToDataURL(f, 1000, d => { A[objName].photo = d; saveDraft(); renderApplyBody(); toast('Card photo saved.'); });
+}
+function extraPhotoChosen(i, input){
+  const f = input.files && input.files[0]; if (!f) return;
+  fileToDataURL(f, 1000, d => { A.extraCreds[i].photo = d; saveDraft(); renderApplyBody(); });
+}
+
+/* ---------- validators ---------- */
+function reqField(errs, key, val, label){ if (!val || !String(val).trim()) errs.push([key, label + ' is Required']); }
+const STEP_VALIDATE = [
+function(){ const e = [];
+  reqField(e, 'firstName', A.firstName, 'First Name');
+  reqField(e, 'lastName', A.lastName, 'Last Name');
+  if (!validEmail(A.email)) e.push(['email', 'Email is Required']);
+  if (!A.acceptTerms1) e.push(['acceptTerms1', 'You must accept the Terms and Conditions and Disclaimer']);
+  if (!A.acceptTerms2) e.push(['acceptTerms2', 'You must accept the SOS Online Solutions Terms and Conditions']);
+  return e; },
+function(){ const e = [];
+  reqField(e, 'firstName', A.firstName, 'First Name');
+  reqField(e, 'lastName', A.lastName, 'Last Name');
+  if (!validDate(A.dob)) e.push(['dob', 'D.O.B is Required (mm/dd/yyyy)']);
+  reqField(e, 'gender', A.gender, 'Gender');
+  reqField(e, 'ethnicity', A.ethnicity, 'Ethnicity');
+  reqField(e, 'address', A.address, 'Address');
+  reqField(e, 'state', A.state, 'State');
+  reqField(e, 'city', A.city, 'City');
+  reqField(e, 'county', A.county, 'County');
+  reqField(e, 'zip', A.zip, 'Zip Code');
+  if (!validPhone(A.mobile)) e.push(['mobile', 'Mobile Number is Required']);
+  if (!validEmail(A.primaryEmail)) e.push(['primaryEmail', 'Primary Email is Required']);
+  reqField(e, 'citizen', A.citizen, 'U.S. Citizen');
+  reqField(e, 'veteran', A.veteran, 'U.S. Veteran');
+  return e; },
+function(){ return []; },
+function(){ const e = [];
+  if (!A.photo) showErrId('e-photo', 'Photo is Required');
+  if (!A.dl.number.trim()) showErrId('e-dl-number', 'License/Certification is Required');
+  if (!validDate(A.dl.issued)) showErrId('e-dl-issued', 'Issued Date is Required (mm/dd/yyyy)');
+  if (!validDate(A.dl.expiration)) showErrId('e-dl-expiration', 'Expiration Date is Required (mm/dd/yyyy)');
+  if (!A.photo || !A.dl.number.trim() || !validDate(A.dl.issued) || !validDate(A.dl.expiration)) e.push(['photo', '']);
+  return e; },
+function(){ const e = [];
+  reqField(e, 'eligible', A.eligible, 'Eligibility');
+  reqField(e, 'interest', A.interest, 'Interest');
+  if (!A.availability.length) e.push(['availability', 'Availability is Required']);
+  reqField(e, 'smartphone', A.smartphone, 'Smartphone');
+  reqField(e, 'vehicle', A.vehicle, 'Transportation');
+  if (!validDate(A.startDate)) e.push(['startDate', 'Date available to start is Required (mm/dd/yyyy)']);
+  reqField(e, 'wage', A.wage, 'Expected earnings per hour');
+  return e; }
+];
+</script>
+
+<script>
+/* ---------- Clone: steps 5–9 ---------- */
+function refBlock(objName, title){
+  const r = A[objName];
+  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">' + title + '</h3>' +
+    txtIn(objName, 'first', 'First Name', r.first) +
+    txtIn(objName, 'last', 'Last Name', r.last) +
+    txtIn(objName, 'mobile', 'Mobile Number', r.mobile, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txtIn(objName, 'occupation', 'Occupation', r.occupation) +
+    txtIn(objName, 'years', 'Years Known', r.years) + '</div>';
+}
+function jobBlock(i){
+  const j = A.jobs[i]; const o = 'jobs[' + i + ']';
+  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">Employment ' + (i + 1) + '</h3>' +
+    txtIn(o, 'company', 'Employer Company Name', j.company) +
+    txtIn(o, 'from', 'From', j.from, {mask: 'date', ph: 'mm/dd/yyyy'}) +
+    txtIn(o, 'to', 'To', j.to, {mask: 'date', ph: 'mm/dd/yyyy'}) +
+    txtIn(o, 'mobile', 'Mobile Number', j.mobile, {mask: 'phone', ph: '___-___-____', type: 'tel'}) +
+    txtIn(o, 'supervisor', 'Supervisor Name', j.supervisor) +
+    txtIn(o, 'title', 'Job Title', j.title) +
+    txtIn(o, 'wage', 'Hourly Wage', j.wage, {ph: 'Ending Salary'}) +
+    txtIn(o, 'reason', 'Reason for leaving', j.reason) +
+    '<label class="flabel" for="f-' + o + '-resp">Responsibilities</label>' +
+    '<textarea id="f-' + o + '-resp" oninput="AsetIn(A.jobs[' + i + '], \'responsibilities\', this.value)">' + esc(j.responsibilities) + '</textarea>' +
+    (i > 0 ? '<button class="btn btn-red" onclick="A.jobs.splice(' + i + ',1); saveDraft(); renderApplyBody();">Remove Employment</button>' : '') +
+    '</div>';
+}
+function eduBlock(objName, title){
+  const e = A[objName];
+  return '<div class="card"><h3 style="color:var(--navy); font-size:16px;">' + title + '</h3>' +
+    txtIn(objName, 'name', 'School Name & Address', e.name) +
+    txtIn(objName, 'from', 'From', e.from, {mask: 'date', ph: 'mm/dd/yyyy'}) +
+    txtIn(objName, 'to', 'To', e.to, {mask: 'date', ph: 'mm/dd/yyyy'}) +
+    '<label class="flabel">Graduated</label><div class="radio-row">' +
+    ['Yes', 'No'].map(op => '<span class="radio-pill' + (e.graduated === op ? ' sel' : '') + '" onclick="AsetIn(A.' + objName + ', \'graduated\', \'' + op + '\'); renderApplyBody();">' + op + '</span>').join('') +
+    '</div></div>';
+}
+STEP_RENDER.push(
+function(){ /* Step 5 — References + Employment (all optional) */
+  let h = '<p class="small">This entire step is optional.</p>' +
+    refBlock('ref1', 'Personal Reference 1') + refBlock('ref2', 'Personal Reference 2') +
+    '<h2 class="sec-title">Employment History</h2>';
+  A.jobs.forEach((_, i) => { h += jobBlock(i); });
+  h += '<button class="btn btn-outline" onclick="A.jobs.push(blankJob()); saveDraft(); renderApplyBody();">Add Employment</button>';
+  return h;
+},
+function(){ /* Step 6 — Education (all optional) */
+  return '<p class="small">This entire step is optional.</p>' +
+    eduBlock('eduHs', 'High School') + eduBlock('eduCollege', 'College') + eduBlock('eduOther', 'Other');
+},
+function(){ /* Step 7 — Skills */
+  return '<label class="flabel" for="f-lang">Language</label>' +
+    '<div class="combo"><input type="text" id="f-lang" placeholder="Select a Language" autocomplete="off" onfocus="comboOpen(\'lang\')" oninput="comboFilter(\'lang\')">' +
+    '<div class="combo-list" id="cl-lang">' +
+    LANGUAGES.map(l => '<div data-v="' + esc(l) + '" onclick="langAdd(this.dataset.v)">' + esc(l) + '</div>').join('') +
+    '</div></div>' +
+    '<div class="lang-chips">' + A.languages.map((l, i) => '<span>' + esc(l) + '<b onclick="langRemove(' + i + ')">&times;</b></span>').join('') + '</div>' +
+    pills('computerLevel', ['None', 'Beginner', 'Intermediate', 'Advanced', 'Expert'], A.computerLevel, 'What is your computer skill level?', true) +
+    pills('sosApp', ['Yes', 'No'], A.sosApp, 'Have you ever use SOS mobile App?', true) +
+    pills('golfCar', ['Yes', 'No'], A.golfCar, 'Have you ever driven a golf-car to patrolled premises?', true) +
+    '<label class="flabel" for="f-otherSkills">Other Skills</label>' +
+    '<textarea id="f-otherSkills" oninput="Aset(\'otherSkills\', this.value)">' + esc(A.otherSkills) + '</textarea>';
+},
+function(){ /* Step 8 — Others */
+  return '<label class="flabel" for="f-family">Do you have a family member currently working at Capitol Security Services, Inc.? If yes, please list their name(s):</label>' +
+    '<textarea id="f-family" oninput="Aset(\'family\', this.value)">' + esc(A.family) + '</textarea>' +
+    pills('workedBefore', ['Yes', 'No'], A.workedBefore, 'Have you ever work for this company?', true) +
+    pills('felony', ['Yes', 'No'], A.felony, 'Have you ever been convicted of a felony?', true) +
+    '<div class="note-box">Capitol Security Services, Inc. will not deny employment to any applicant solely because the person has been convicted of a crime. The Company however, may consider the nature, date and circumstances of the offense as well as whether the offense is relevant to the duties of the position applied for.</div>' +
+    '<label class="flabel" for="f-remarks">Remarks: Please explain any additional information that you think would be helpful to us in considering you for employment.</label>' +
+    '<textarea id="f-remarks" oninput="Aset(\'remarks\', this.value)">' + esc(A.remarks) + '</textarea>' +
+    pills('essential', ['Yes', 'No'], A.essential, 'An essential function of this job requires that you continuously lift and lower packages that may weigh up to 40 pounds. To do this function, you must be able to frequently adjust body position to bend, stoop, stand, walk, turn and pivot. In addition, you must work in an environment with variable temperatures and must be able to read words and numbers. Can you perform these essential functions with or without reasonable accommodations?', true);
+},
+function(){ /* Step 9 — Acknowledgement & Authorization */
+  return '<div class="legal"><b>At-Will Employment.</b> If hired, your employment with Capitol Security Services, Inc. is “at will” and may be terminated by either party at any time. This application is not a contract of employment.</div>' +
+    '<div class="legal"><b>Investigation Authorization.</b> By signing below, you authorize the Company to investigate all statements in this application, and your references and employment history, and you release from liability all persons providing such information.</div>' +
+    '<div class="legal"><b>Background Check (FCRA).</b> You authorize the Company to obtain an investigative consumer report under the Fair Credit Reporting Act — which may include criminal history, driving record, credit, education, employment, character and reputation — and drug/alcohol testing. A separate FCRA authorization and disclosure will be provided, and your written permission obtained, before such reports are requested.</div>' +
+    '<div class="legal"><b>Truthfulness.</b> False or misleading information in this application is grounds for rejection of the application or for dismissal if you are employed.</div>' +
+    '<div class="legal"><b>About SOS.</b> SOS Online Solutions provides the application software only and is not the employer.</div>' +
+    '<div class="legal"><b>E-Sign Consent.</b> By signing below, you agree to the E-Sign Consent terms and to abide by the terms of the above-mentioned forms.</div>' +
+    '<label class="flabel">Signature <span class="req">*</span></label>' +
+    '<div class="sig-wrap"><canvas id="sigCanvas"></canvas></div>' +
+    '<div class="btn-row"><button class="btn btn-ghost" onclick="sigClear()">Clear Signature</button></div>' +
+    fErr('signature') +
+    '<p class="small">Draw your signature with your finger. Note: at the end, the official SOS form will also ask you to sign on its final screen before you tap “Save” there.</p>';
+});
+function langAdd(l){
+  if (!A.languages.includes(l)) A.languages.push(l);
+  saveDraft(); renderApplyBody();
+}
+function langRemove(i){ A.languages.splice(i, 1); saveDraft(); renderApplyBody(); }
+
+/* ---------- signature pad ---------- */
+let sigCtx = null, sigDrawing = false;
+function initSignature(){
+  const c = document.getElementById('sigCanvas'); if (!c) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = 180;
+  c.width = w * dpr; c.height = h * dpr;
+  sigCtx = c.getContext('2d');
+  sigCtx.scale(dpr, dpr);
+  sigCtx.lineWidth = 2.2; sigCtx.lineCap = 'round'; sigCtx.strokeStyle = '#120A38';
+  if (A.signature) {
+    const img = new Image();
+    img.onload = () => sigCtx.drawImage(img, 0, 0, w, h);
+    img.src = A.signature;
+  }
+  const pos = e => { const r = c.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
+  c.addEventListener('pointerdown', e => { sigDrawing = true; const p = pos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!sigDrawing) return; const p = pos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); });
+  c.addEventListener('pointerup', () => { sigDrawing = false; A.signature = c.toDataURL('image/png'); saveDraft(); });
+}
+function sigClear(){
+  const c = document.getElementById('sigCanvas'); if (!c || !sigCtx) return;
+  sigCtx.clearRect(0, 0, c.clientWidth, 180);
+  A.signature = ''; saveDraft();
+}
+STEP_VALIDATE.push(
+function(){ return []; },  /* Step 5 */
+function(){ return []; },  /* Step 6 */
+function(){ const e = [];
+  reqField(e, 'computerLevel', A.computerLevel, 'Computer skill level');
+  reqField(e, 'sosApp', A.sosApp, 'SOS mobile App');
+  reqField(e, 'golfCar', A.golfCar, 'Golf-car');
+  return e; },
+function(){ const e = [];
+  reqField(e, 'workedBefore', A.workedBefore, 'Worked for this company');
+  reqField(e, 'felony', A.felony, 'Felony conviction');
+  reqField(e, 'essential', A.essential, 'Essential functions');
+  return e; },
+function(){ const e = [];
+  if (!A.signature) e.push(['signature', 'Signature is Required']);
+  return e; }
+);
+
+/* ---------- pass screen & SOS handoff ---------- */
+function sosPayload(){
+  const p = JSON.parse(JSON.stringify(A));
+  p.hasPhoto = !!A.photo; p.hasSignature = !!A.signature;
+  delete p.photo; delete p.signature; delete p._done;
+  ['dl', 'stateId', 'workPermit', 'unarmed', 'armed'].forEach(k => { p[k].hasPhoto = !!A[k].photo; delete p[k].photo; });
+  p.extraCreds = A.extraCreds.map(c => ({type: c.type, number: c.number, issued: c.issued, expiration: c.expiration, hasPhoto: !!c.photo}));
+  return p;
+}
+function passScreenHTML(){
+  return '<div style="text-align:center; margin-top:26px;">' +
+    '<div style="font-size:52px; color:var(--green);">&#10004;</div>' +
+    '<h2 style="color:var(--navy);">Application Complete</h2>' +
+    '<p>Thank you, <b>' + esc(A.firstName) + ' ' + esc(A.lastName) + '</b>. Your application is fully filled out in the app.</p></div>' +
+    '<div class="card gold-top">' +
+    '<p class="kv">Email: <b>' + esc(A.primaryEmail || A.email) + '</b><br>Mobile: <b>' + esc(A.mobile) + '</b><br>' +
+    'Interest: <b>' + esc(A.interest) + '</b><br>Available to start: <b>' + esc(A.startDate) + '</b></p>' +
+    '<h3 style="color:var(--navy); margin:12px 0 6px;">Final step — send it to SOS</h3>' +
+    '<p>Tap the button below: the official SOS application opens <b>inside this app</b>, already filled in with your answers. Then:</p>' +
+    '<p>1. Review each screen.<br>2. Upload your photo on the Credentials screen (the same photo you used here).<br>3. Draw your signature on the final SOS screen.<br>4. Tap <b>“Save”</b> in SOS to submit.</p>' +
+    '<button class="btn btn-gold" onclick="sendToSOS()">Continue to SOS — Review &amp; Submit</button>' +
+    '<div id="pass-fallback"></div>' +
+    '<button class="btn btn-ghost" onclick="newApplication()">Start a New Application</button>' +
+    '</div>';
+}
+function sendToSOS(){
+  const ok = bridge('sos', {data: JSON.stringify(sosPayload())});
+  if (!ok) {
+    document.getElementById('pass-fallback').innerHTML =
+      '<div class="note-box">You are viewing this in a browser. In the Capitol Security iPhone app, this button opens the SOS form inside the app and fills it in automatically.</div>' +
+      '<button class="btn btn-navy" onclick="openExt(\'https://my.securityonlinesolutions.com#/employmentApplication/6ef6ec2d6b315206254897a74ab8374a77\')">Open the SOS Application Website</button>';
+  }
+}
+function newApplication(){
+  A = defaultApplication(); aStep = 0; saveDraft(); renderApply(); window.scrollTo(0, 0);
+}
+</script>
+
+<script>
+/* ============================================================
+   WORK ZONE — v1.0 LOCAL MODE
+   Accounts, posts, clock records and reports live on this
+   device only (localStorage). A shared server for syncing
+   between devices is the next phase — see INFORME-V1.md.
+   ============================================================ */
+function uid(){ return 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+function accounts(){ let a = read('cs_accounts', null); if (!a) { a = [{id: 'u-supervisor', name: 'Supervisor', user: 'admin', pass: 'Capitol2026', role: 'supervisor', postId: ''}]; store('cs_accounts', a); } return a; }
+function saveAccounts(a){ store('cs_accounts', a); }
+function posts(){ return read('cs_posts', []); }
+function savePosts(p){ store('cs_posts', p); }
+function reports(){ return read('cs_reports', []); }
+function clockRecs(){ return read('cs_clocks', []); }
+function postById(id){ return posts().find(p => p.id === id) || null; }
+function postName(id){ const p = postById(id); return p ? p.name : '—'; }
+function userById(id){ return accounts().find(a => a.id === id) || null; }
+function userName(id){ const u = userById(id); return u ? u.name : '—'; }
+function fmtDT(ts){ const d = new Date(ts); return d.toLocaleDateString('en-US') + ' · ' + d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}); }
+let session = read('cs_session', null);
+let wTab = 'reports';
+let wFilterPost = '';
+let reportPhotos = [];
+function currentUser(){ if (!session) return null; return userById(session.userId); }
+
+function renderWork(){
+  const root = $('#work-root');
+  const u = currentUser();
+  if (!u) { root.innerHTML = loginHTML(); return; }
+  if (u.role === 'supervisor') root.innerHTML = supervisorHTML(u);
+  else if (u.role === 'guard') root.innerHTML = guardHTML(u);
+  else root.innerHTML = clientHTML(u);
+  const prev = document.getElementById('gr-photos-preview');
+  if (prev) prev.innerHTML = reportPhotos.map(p => '<img src="' + p + '" alt="Report photo">').join('');
+}
+function loginHTML(){
+  return '<h2 class="sec-title">Work Zone — Sign In</h2>' +
+    '<div class="card gold-top">' +
+    '<p class="small">For Capitol Security staff and clients. Accounts are created by the supervisor.</p>' +
+    '<label class="flabel" for="li-user">Username</label><input type="text" id="li-user" autocomplete="username">' +
+    '<label class="flabel" for="li-pass">Password</label><input type="password" id="li-pass" autocomplete="current-password">' +
+    '<div class="err" id="li-err">Invalid username or password.</div>' +
+    '<button class="btn btn-gold" onclick="doLogin()">Sign In</button>' +
+    '<p class="small" style="margin-top:8px;">Version 1.0 works in local mode: accounts and data stay on this device.</p></div>';
+}
+function doLogin(){
+  const user = document.getElementById('li-user').value.trim();
+  const pass = document.getElementById('li-pass').value;
+  const acc = accounts().find(a => a.user.toLowerCase() === user.toLowerCase() && a.pass === pass);
+  if (!acc) { document.getElementById('li-err').classList.add('show'); return; }
+  session = {userId: acc.id}; store('cs_session', session);
+  reportPhotos = []; renderWork(); toast('Welcome, ' + acc.name + '.');
+}
+function doLogout(){ session = null; store('cs_session', null); reportPhotos = []; renderWork(); }
+function panelHead(u, subtitle){
+  return '<div class="card gold-top" style="display:flex; align-items:center; gap:12px;">' +
+    '<img src="logo.png" style="width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);" alt="Capitol Security seal">' +
+    '<div><div style="font-weight:800; color:var(--navy);">' + esc(u.name) + '</div>' +
+    '<span class="role-badge">' + esc(u.role) + '</span><div class="small" style="margin-top:4px;">' + esc(subtitle || '') + '</div></div>' +
+    '<button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="doLogout()">Sign Out</button></div>';
+}
+function reportCard(r, showGuard){
+  return '<div class="card"><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">' +
+    '<span class="rep-type ' + (r.type === 'Incident Report' ? 'rep-incident' : 'rep-patrol') + '">' + esc(r.type) + '</span>' +
+    '<b style="color:var(--navy);">' + esc(postName(r.postId)) + '</b></div>' +
+    '<p class="kv" style="margin-top:6px;">' + fmtDT(r.ts) + (showGuard ? ' · Officer: <b>' + esc(userName(r.userId)) + '</b>' : '') + '</p>' +
+    (r.notes ? '<p style="margin-top:4px;">' + esc(r.notes) + '</p>' : '') +
+    (r.photos && r.photos.length ? '<div class="thumb-row">' + r.photos.map(p => '<img src="' + p + '" alt="Report photo" onclick="openLBsrc(this.src)">').join('') + '</div>' : '') +
+    '</div>';
+}
+
+/* ---------- Guard ---------- */
+function guardHTML(u){
+  const post = postById(u.postId);
+  const myClocks = clockRecs().filter(c => c.userId === u.id).sort((a, b) => b.ts - a.ts);
+  const last = myClocks[0];
+  const clockedIn = last && last.kind === 'in';
+  let h = panelHead(u, post ? 'Post: ' + post.name : 'No post assigned');
+  if (!post) {
+    h += '<div class="note-box">You do not have a post assigned yet. Please contact your supervisor.</div>';
+  } else {
+    h += '<div class="card"><h3 style="color:var(--navy);">My Post</h3>' +
+      '<p style="margin:6px 0 0;"><b>' + esc(post.name) + '</b><br><span class="kv">' + esc(post.address || '') + '</span></p>' +
+      '<p class="kv" style="margin-top:8px;">Status: <b>' + (clockedIn ? 'Clocked IN since ' + fmtDT(last.ts) : 'Clocked OUT') + '</b></p>' +
+      (clockedIn
+        ? '<button class="btn btn-navy" onclick="doClock(\'out\')">Clock Out</button>'
+        : '<button class="btn btn-green" onclick="doClock(\'in\')">Clock In</button>') +
+      '<p class="small">Your time and, if available, your location are recorded with each clock action.</p></div>';
+    h += '<div class="card gold-top"><h3 style="color:var(--navy);">New Report</h3>' +
+      '<label class="flabel" for="gr-type">Report Type</label>' +
+      '<select id="gr-type"><option>Patrol Report</option><option>Incident Report</option></select>' +
+      '<label class="flabel" for="gr-notes">Notes</label>' +
+      '<textarea id="gr-notes" placeholder="Describe the patrol or incident..."></textarea>' +
+      '<label class="flabel">Photos</label>' +
+      '<input type="file" id="gr-photos" accept="image/*" multiple onchange="reportPhotosChosen(this)">' +
+      '<div class="thumb-row" id="gr-photos-preview"></div>' +
+      '<button class="btn btn-gold" onclick="saveReport()">Send Report</button></div>';
+  }
+  const mine = reports().filter(r => r.userId === u.id).sort((a, b) => b.ts - a.ts);
+  h += '<h2 class="sec-title">My Reports</h2>' + (mine.length ? mine.map(r => reportCard(r, false)).join('') : '<p class="small">No reports yet.</p>');
+  if (myClocks.length) {
+    h += '<h2 class="sec-title">My Clock History</h2><div class="card"><table class="clocks">' +
+      myClocks.slice(0, 10).map(c => '<tr><td><b>' + (c.kind === 'in' ? 'IN' : 'OUT') + '</b></td><td>' + fmtDT(c.ts) + '</td><td class="kv">' + (c.lat != null ? c.lat + ', ' + c.lng : 'No location') + '</td></tr>').join('') +
+      '</table></div>';
+  }
+  return h;
+}
+function doClock(kind){
+  const u = currentUser(); if (!u || !u.postId) { toast('No post assigned.'); return; }
+  const rec = {id: uid(), userId: u.id, postId: u.postId, kind: kind, ts: Date.now(), lat: null, lng: null};
+  const save = () => { const all = clockRecs(); all.push(rec); store('cs_clocks', all); renderWork(); toast(kind === 'in' ? 'Clocked IN.' : 'Clocked OUT.'); };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      p => { rec.lat = Math.round(p.coords.latitude * 1e5) / 1e5; rec.lng = Math.round(p.coords.longitude * 1e5) / 1e5; save(); },
+      () => save(), {timeout: 4000, maximumAge: 60000});
+  } else save();
+}
+function reportPhotosChosen(input){
+  const files = Array.from(input.files || []).slice(0, 4);
+  reportPhotos = [];
+  if (!files.length) return;
+  let pending = files.length;
+  files.forEach(f => fileToDataURL(f, 900, d => { reportPhotos.push(d); if (--pending === 0) renderWork(); }));
+}
+function saveReport(){
+  const u = currentUser(); if (!u) return;
+  const type = document.getElementById('gr-type').value;
+  const notes = document.getElementById('gr-notes').value.trim();
+  if (!notes && !reportPhotos.length) { toast('Write the report or attach at least one photo.'); return; }
+  const all = reports();
+  all.push({id: uid(), userId: u.id, postId: u.postId, type: type, notes: notes, photos: reportPhotos.slice(), ts: Date.now()});
+  store('cs_reports', all);
+  reportPhotos = []; renderWork(); toast('Report sent.');
+}
+
+/* ---------- Client ---------- */
+function clientHTML(u){
+  const post = postById(u.postId);
+  let h = panelHead(u, post ? 'Your property: ' + post.name : 'No property linked');
+  if (!post) {
+    h += '<div class="note-box">Your account is not linked to a property yet. Please contact Capitol Security.</div>';
+    return h;
+  }
+  h += '<div class="card"><h3 style="color:var(--navy);">' + esc(post.name) + '</h3><p class="kv">' + esc(post.address || '') + '</p></div>';
+  const list = reports().filter(r => r.postId === post.id).sort((a, b) => b.ts - a.ts);
+  h += '<h2 class="sec-title">Service Reports</h2>' +
+    (list.length ? list.map(r => reportCard(r, true)).join('') : '<p class="small">No reports for your property yet.</p>');
+  return h;
+}
+
+/* ---------- Supervisor ---------- */
+function supervisorHTML(u){
+  let h = panelHead(u, 'Full access — local mode');
+  h += '<div class="wtabs">' +
+    ['reports', 'clocks', 'posts', 'accounts'].map(t =>
+      '<button class="' + (wTab === t ? 'sel' : '') + '" onclick="setWTab(\'' + t + '\')">' +
+      {reports: 'Reports', clocks: 'Clock Records', posts: 'Posts', accounts: 'Accounts'}[t] + '</button>').join('') + '</div>' +
+    '<div id="wtab-body">' + wtabHTML() + '</div>';
+  return h;
+}
+function setWTab(t){ wTab = t; renderWork(); }
+function wtabHTML(){
+  if (wTab === 'reports') {
+    const list = reports().filter(r => !wFilterPost || r.postId === wFilterPost).sort((a, b) => b.ts - a.ts);
+    return '<label class="flabel" for="sup-filter">Filter by Post</label>' +
+      '<select id="sup-filter" onchange="wFilterPost=this.value; document.getElementById(\'wtab-body\').innerHTML = wtabHTML();">' +
+      '<option value="">All Posts</option>' + posts().map(p => '<option value="' + p.id + '"' + (wFilterPost === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>' +
+      (list.length ? list.map(r => reportCard(r, true)).join('') : '<p class="small" style="margin-top:10px;">No reports yet.</p>');
+  }
+  if (wTab === 'clocks') {
+    const list = clockRecs().slice().sort((a, b) => b.ts - a.ts);
+    if (!list.length) return '<p class="small">No clock records yet.</p>';
+    return '<div class="card"><table class="clocks"><tr><th>Officer</th><th>Post</th><th></th><th>When</th><th>Location</th></tr>' +
+      list.map(c => '<tr><td>' + esc(userName(c.userId)) + '</td><td>' + esc(postName(c.postId)) + '</td><td><b>' + (c.kind === 'in' ? 'IN' : 'OUT') + '</b></td><td>' + fmtDT(c.ts) + '</td><td class="kv">' + (c.lat != null ? c.lat + ', ' + c.lng : '—') + '</td></tr>').join('') +
+      '</table></div>';
+  }
+  if (wTab === 'posts') {
+    return '<div class="card gold-top"><h3 style="color:var(--navy);">New Post / Property</h3>' +
+      '<label class="flabel" for="np-name">Name</label><input type="text" id="np-name" placeholder="Ex. Doral Warehouse — Night Patrol">' +
+      '<label class="flabel" for="np-addr">Address</label><input type="text" id="np-addr">' +
+      '<button class="btn btn-gold" onclick="supCreatePost()">Create Post</button></div>' +
+      posts().map(p => '<div class="card"><b style="color:var(--navy);">' + esc(p.name) + '</b><br><span class="kv">' + esc(p.address || '') + '</span>' +
+        '<button class="btn btn-red" onclick="supDeletePost(\'' + p.id + '\')">Delete Post</button></div>').join('');
+  }
+  /* accounts */
+  const postOpts = '<option value="">— None —</option>' + posts().map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
+  return '<div class="card gold-top"><h3 style="color:var(--navy);">New Account</h3>' +
+    '<label class="flabel" for="na-name">Full Name</label><input type="text" id="na-name">' +
+    '<label class="flabel" for="na-user">Username</label><input type="text" id="na-user" autocomplete="off">' +
+    '<label class="flabel" for="na-pass">Password</label><input type="text" id="na-pass" autocomplete="off">' +
+    '<label class="flabel" for="na-role">Role</label><select id="na-role"><option value="guard">Guard</option><option value="client">Client</option><option value="supervisor">Supervisor</option></select>' +
+    '<label class="flabel" for="na-post">Assigned Post / Property (guard &amp; client)</label><select id="na-post">' + postOpts + '</select>' +
+    '<button class="btn btn-gold" onclick="supCreateAccount()">Create Account</button></div>' +
+    accounts().map(a => '<div class="card"><b style="color:var(--navy);">' + esc(a.name) + '</b> <span class="role-badge">' + esc(a.role) + '</span><br>' +
+      '<span class="kv">User: <b>' + esc(a.user) + '</b>' + (a.postId ? ' · Post: <b>' + esc(postName(a.postId)) + '</b>' : '') + '</span>' +
+      (a.id !== currentUser().id ? '<button class="btn btn-red" onclick="supDeleteAccount(\'' + a.id + '\')">Delete Account</button>' : '') + '</div>').join('') +
+    '<div class="card"><h3 style="color:var(--navy);">Change My Password</h3>' +
+    '<label class="flabel" for="pw-cur">Current Password</label><input type="password" id="pw-cur">' +
+    '<label class="flabel" for="pw-new">New Password</label><input type="password" id="pw-new">' +
+    '<button class="btn btn-navy" onclick="supChangePass()">Change Password</button></div>';
+}
+function supCreatePost(){
+  const name = document.getElementById('np-name').value.trim();
+  const addr = document.getElementById('np-addr').value.trim();
+  if (!name) { toast('Give the post a name.'); return; }
+  const all = posts(); all.push({id: uid(), name: name, address: addr}); savePosts(all);
+  renderWork(); toast('Post created.');
+}
+function supDeletePost(id){
+  if (!confirm('Delete this post? Reports already filed will keep the post name blank.')) return;
+  savePosts(posts().filter(p => p.id !== id)); renderWork();
+}
+function supCreateAccount(){
+  const name = document.getElementById('na-name').value.trim();
+  const user = document.getElementById('na-user').value.trim();
+  const pass = document.getElementById('na-pass').value;
+  const role = document.getElementById('na-role').value;
+  const postId = document.getElementById('na-post').value;
+  if (!name || !user || !pass) { toast('Name, username and password are required.'); return; }
+  const all = accounts();
+  if (all.some(a => a.user.toLowerCase() === user.toLowerCase())) { toast('That username already exists.'); return; }
+  all.push({id: uid(), name: name, user: user, pass: pass, role: role, postId: role === 'supervisor' ? '' : postId});
+  saveAccounts(all); renderWork(); toast('Account created for ' + name + '.');
+}
+function supDeleteAccount(id){
+  if (!confirm('Delete this account?')) return;
+  saveAccounts(accounts().filter(a => a.id !== id)); renderWork();
+}
+function supChangePass(){
+  const u = currentUser();
+  const cur = document.getElementById('pw-cur').value;
+  const nw = document.getElementById('pw-new').value;
+  if (cur !== u.pass) { toast('Current password is incorrect.'); return; }
+  if (!nw || nw.length < 6) { toast('New password must have at least 6 characters.'); return; }
+  const all = accounts(); const me = all.find(a => a.id === u.id); me.pass = nw; saveAccounts(all);
+  toast('Password changed.');
+}
+
+/* ================= Init ================= */
+showView('home');
+</script>
+</body>
+</html>
