@@ -162,3 +162,236 @@ class SOSBackgroundRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandle
         }
     }
 }
+
+/// «Diagnóstico SOS» v1.4.1-diag — SOLO EVIDENCIA, NUNCA ENVÍA.
+///
+/// La v1.4 falló en el iPhone real (SOS marcó los 11 Required del paso 1:
+/// el motor no registró NADA en la página real aunque pasaba el mock).
+/// Esta sonda deja de adivinar: corre el script `sosdiag.js` contra la
+/// página REAL de SOS en DOS pasadas —
+///   Pasada A: el WKWebView OCULTO de producción (misma geometría).
+///   Pasada B: un WKWebView VISIBLE a pantalla completa.
+/// La sonda trabaja solo en el paso 1, prueba cada técnica de escritura
+/// campo a campo y reporta con datos qué acepta/rechaza la página
+/// (valores leídos al instante y a los 2 s, y si el «is Required» de
+/// cada campo desaparece). NUNCA pulsa «Next» en el paso 1 ni «Save»:
+/// no se envía nada. El reporte completo (ambas pasadas) vuelve a la
+/// web principal por window.__capDiagResult(texto) para mostrarlo en
+/// pantalla con botón «Copy report».
+class SOSDiagnosticRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+
+    private static var current: SOSDiagnosticRunner?
+
+    private let dataJSON: String
+    private weak var mainWebView: WKWebView?
+    private weak var hostView: UIView?
+    private var webView: WKWebView?
+    private var visibleContainer: UIView?
+    private var watchdog: Timer?
+    private var pass = "A"
+    private var reportA: String?
+    private var reportB: String?
+    private var finished = false
+
+    static func start(data: Any, hostView: UIView, mainWebView: WKWebView) {
+        current?.cancel()
+        let runner = SOSDiagnosticRunner(data: data, mainWebView: mainWebView)
+        current = runner
+        runner.begin(hostView: hostView)
+    }
+
+    private init(data: Any, mainWebView: WKWebView) {
+        if let s = data as? String {
+            self.dataJSON = s
+        } else if let obj = data as? [String: Any],
+                  let bytes = try? JSONSerialization.data(withJSONObject: obj, options: []),
+                  let s = String(data: bytes, encoding: .utf8) {
+            self.dataJSON = s
+        } else {
+            self.dataJSON = "{}"
+        }
+        self.mainWebView = mainWebView
+        super.init()
+    }
+
+    private func begin(hostView: UIView) {
+        self.hostView = hostView
+        beginPass("A")
+    }
+
+    // MARK: - Pasadas
+
+    private func makeWebView() -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        let content = WKUserContentController()
+        content.add(self, name: "sosdiag")
+        config.userContentController = content
+        let wv = WKWebView(frame: .zero, configuration: config)
+        wv.navigationDelegate = self
+        wv.isUserInteractionEnabled = false
+        return wv
+    }
+
+    private func beginPass(_ p: String) {
+        guard let hostView = hostView, !finished else { return }
+        pass = p
+        teardownWebView()
+        let wv = makeWebView()
+        if p == "A" {
+            /* Idéntico a producción: dentro de la jerarquía pero fuera
+               de la pantalla visible, 390×844, sin interacción. */
+            wv.frame = CGRect(x: 0, y: hostView.bounds.height + 400, width: 390, height: 844)
+            hostView.addSubview(wv)
+        } else {
+            /* Visible a pantalla completa, con aviso de no tocar. */
+            let container = UIView(frame: hostView.bounds)
+            container.backgroundColor = ViewController.navy
+            container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            let label = UILabel()
+            label.text = "SOS Diagnostic — Pass B (visible WebView)\nPlease do not touch the screen"
+            label.numberOfLines = 2
+            label.textAlignment = .center
+            label.textColor = UIColor(red: 0.788, green: 0.635, blue: 0.153, alpha: 1)
+            label.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+            label.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(label)
+            wv.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(wv)
+            NSLayoutConstraint.activate([
+                label.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 10),
+                label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+                label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
+                wv.topAnchor.constraint(equalTo: label.bottomAnchor, constant: 10),
+                wv.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                wv.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                wv.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            ])
+            hostView.addSubview(container)
+            visibleContainer = container
+        }
+        webView = wv
+
+        watchdog?.invalidate()
+        watchdog = Timer.scheduledTimer(withTimeInterval: 360, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            self.storeReport("PASS \(self.pass) — NO REPORT: the probe did not report back within 6 minutes (watchdog). The page may not have loaded, or the probe could not run in this WebView configuration.")
+            self.advancePass()
+        }
+
+        forwardProgress(pass: p, note: p == "A"
+            ? "Pass A (hidden WebView): loading the real SOS form…"
+            : "Pass B (visible WebView): loading the real SOS form…")
+        wv.load(URLRequest(url: SOSBackgroundRunner.sosURL))
+    }
+
+    private func teardownWebView() {
+        watchdog?.invalidate()
+        watchdog = nil
+        webView?.stopLoading()
+        webView?.removeFromSuperview()
+        webView = nil
+        visibleContainer?.removeFromSuperview()
+        visibleContainer = nil
+    }
+
+    func cancel() {
+        finished = true
+        teardownWebView()
+        if SOSDiagnosticRunner.current === self { SOSDiagnosticRunner.current = nil }
+    }
+
+    // MARK: - Inyección de la sonda
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        injectProbe()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
+            guard let self = self, !self.finished else { return }
+            self.webView?.evaluateJavaScript("window.__capDiagRunning === true") { [weak self] result, _ in
+                if (result as? Bool) != true { self?.injectProbe() }
+            }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        storeReport("PASS \(pass) — NAVIGATION FAILED: the SOS form could not be loaded (\(error.localizedDescription)).")
+        advancePass()
+    }
+
+    private func injectProbe() {
+        guard let wv = webView, !finished else { return }
+        guard let path = Bundle.main.path(forResource: "sosdiag", ofType: "js"),
+              let script = try? String(contentsOfFile: path, encoding: .utf8) else {
+            storeReport("PASS \(pass) — INTERNAL ERROR: sosdiag.js is missing from the app bundle.")
+            advancePass()
+            return
+        }
+        let prelude = "window.__CAP_DATA = \(dataJSON); window.__CAP_DIAG_PASS = '\(pass)';"
+        wv.evaluateJavaScript(prelude) { [weak self] _, _ in
+            self?.webView?.evaluateJavaScript(script, completionHandler: nil)
+        }
+    }
+
+    // MARK: - Reportes de la sonda
+
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.name == "sosdiag",
+              let body = message.body as? [String: Any],
+              let type = body["type"] as? String else { return }
+        if type == "progress" {
+            forwardProgress(pass: (body["pass"] as? String) ?? pass,
+                            note: (body["note"] as? String) ?? "")
+        } else if type == "report" {
+            storeReport((body["text"] as? String) ?? "PASS \(pass) — EMPTY REPORT")
+            advancePass()
+        }
+    }
+
+    private func storeReport(_ text: String) {
+        if pass == "A" { if reportA == nil { reportA = text } }
+        else { if reportB == nil { reportB = text } }
+    }
+
+    private func advancePass() {
+        guard !finished else { return }
+        if pass == "A" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+                guard let self = self, !self.finished else { return }
+                self.beginPass("B")
+            }
+        } else {
+            finished = true
+            teardownWebView()
+            deliverCombinedReport()
+            if SOSDiagnosticRunner.current === self { SOSDiagnosticRunner.current = nil }
+        }
+    }
+
+    private func deliverCombinedReport() {
+        let fmt = ISO8601DateFormatter()
+        var full = "CAPITOL SECURITY — SOS DIAGNOSTIC (FULL REPORT, BOTH PASSES)\n"
+        full += "App version: 1.4.1-diag (build 6)\n"
+        full += "Generated: \(fmt.string(from: Date()))\n"
+        full += "================================================================\n\n"
+        full += (reportA ?? "PASS A — NO REPORT RECEIVED") + "\n\n"
+        full += "================================================================\n\n"
+        full += (reportB ?? "PASS B — NO REPORT RECEIVED") + "\n"
+        guard let bytes = try? JSONSerialization.data(withJSONObject: [full], options: []),
+              let arr = String(data: bytes, encoding: .utf8),
+              arr.count >= 2 else { return }
+        let jsonString = String(arr.dropFirst().dropLast()) /* the string, JSON-escaped */
+        DispatchQueue.main.async { [weak self] in
+            self?.mainWebView?.evaluateJavaScript("window.__capDiagResult && window.__capDiagResult(\(jsonString))", completionHandler: nil)
+        }
+    }
+
+    private func forwardProgress(pass: String, note: String) {
+        let payload: [String: Any] = ["pass": pass, "note": note]
+        guard let bytes = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let json = String(data: bytes, encoding: .utf8) else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.mainWebView?.evaluateJavaScript("window.__capDiagProgress && window.__capDiagProgress(\(json))", completionHandler: nil)
+        }
+    }
+}

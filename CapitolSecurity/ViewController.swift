@@ -11,6 +11,10 @@ import UserNotifications
 ///   bridge.postMessage({action:"sos",   data})       → pase a SOS 100% en segundo plano (v1.1):
 ///                                                       un WKWebView oculto rellena el formulario real
 ///                                                       de SOS y lo envía; el aplicante nunca ve SOS.
+///   bridge.postMessage({action:"sosdiag", data})    → v1.4.1-diag: sonda de evidencia contra el SOS
+///                                                       real en dos pasadas (WebView oculto y visible);
+///                                                       no envía nada. Progreso por __capDiagProgress y
+///                                                       reporte completo por __capDiagResult(texto).
 ///   bridge.postMessage({action:"bioStatus"})         → v1.3: ¿hay biometría (Face ID / Touch ID)?
 ///                                                       Responde por window.__capBioStatus({available, type}).
 ///   bridge.postMessage({action:"bioAuth", reason})   → v1.3: desbloqueo biométrico (LAContext, SOLO
@@ -116,6 +120,13 @@ class ViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHan
             // viendo el progreso; nunca se le presenta la página de SOS.
             if let data = body["data"] {
                 SOSBackgroundRunner.start(data: data, hostView: view, mainWebView: webView)
+            }
+        case "sosdiag":
+            // v1.4.1-diag: sonda de evidencia contra el SOS real (dos
+            // pasadas: WebView oculto y visible). Nunca envía nada; el
+            // reporte vuelve por window.__capDiagResult.
+            if let data = body["data"] {
+                SOSDiagnosticRunner.start(data: data, hostView: view, mainWebView: webView)
             }
         case "bioStatus":
             replyBioStatus()
