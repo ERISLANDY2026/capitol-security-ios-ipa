@@ -1188,6 +1188,10 @@ const I18N_ES = {
   'Computer skill level is Required': 'El nivel de computación es obligatorio',
   'SOS mobile App is Required': 'La app móvil de SOS es obligatoria',
   'Golf-car is Required': 'El carrito de golf es obligatorio',
+  'Family member at Capitol is Required': 'El familiar en Capitol Security es obligatorio',
+  'Family member name(s) is Required': 'Los nombres del familiar son obligatorios',
+  'Family member at Capitol': 'Familiar en Capitol Security',
+  'Family member name(s)': 'Nombre(s) del familiar',
   'Worked for this company is Required': 'Trabajó para esta compañía es obligatorio',
   'Felony conviction is Required': 'La condena por delito grave es obligatoria',
   'Essential functions is Required': 'Las funciones esenciales son obligatorias',
@@ -1283,6 +1287,8 @@ const I18N_ES = {
   'Have you ever use SOS mobile App?': '¿Has usado alguna vez la app móvil de SOS?',
   'Have you ever driven a golf-car to patrolled premises?': '¿Has conducido alguna vez un carrito de golf en instalaciones patrulladas?',
   'Do you have a family member currently working at Capitol Security Services, Inc.? If yes, please list their name(s):': '¿Tienes un familiar trabajando actualmente en Capitol Security Services, Inc.? Si es así, por favor escribe su(s) nombre(s):',
+  'Do you have a family member currently working at Capitol Security Services, Inc.?': '¿Tienes un familiar trabajando actualmente en Capitol Security Services, Inc.?',
+  'If yes, please list the name(s) of the employee(s):': 'Si es así, por favor escribe el/los nombre(s) del/de los empleado(s):',
   'Have you ever work for this company?': '¿Has trabajado alguna vez para esta compañía?',
   'Have you ever been convicted of a felony?': '¿Has sido condenado alguna vez por un delito grave?',
   'Remarks: Please explain any additional information that you think would be helpful to us in considering you for employment.': 'Observaciones: Por favor explica cualquier información adicional que creas que nos sería útil al considerarte para el empleo.',
@@ -1622,12 +1628,18 @@ function defaultApplication(){
     ref1: blankRef(), ref2: blankRef(), jobs: [blankJob()],
     eduHs: blankEdu(), eduCollege: blankEdu(), eduOther: blankEdu(),
     languages: [], computerLevel:"", sosApp:"", golfCar:"", otherSkills:"",
-    family:"", workedBefore:"", felony:"", remarks:"", essential:"",
+    family:"", familyMember:"", familyNames:"", workedBefore:"", felony:"", remarks:"", essential:"",
     signature:"", _done:false
   };
 }
 let A = read('cs_draft', null);
 if (!A || typeof A !== 'object' || !('firstName' in A)) A = defaultApplication();
+/* v1.13: SOS asks the family question as a Yes/No radio
+   (fuction_job) — the clone's old free-text box could not answer
+   it. Migrate a legacy draft: names written in the old box mean
+   "Yes", and the text itself becomes the names answer. */
+if (A.familyMember === undefined) A.familyMember = (A.family && String(A.family).trim()) ? 'Yes' : '';
+if (A.familyNames === undefined) A.familyNames = A.family || '';
 let aStep = 0;
 function saveDraft(){ store('cs_draft', A); }
 function Aset(key, val){ A[key] = val; saveDraft(); }
@@ -2196,7 +2208,7 @@ const REQ_LABELS = [
   { eligible: 'Eligibility to work in the US', interest: 'Interest (Full Time / Part Time / Both)', availability: 'Availability', smartphone: 'Smartphone question', vehicle: 'Reliable transportation', startDate: 'Date available to start', wage: 'Expected earnings per hour' },
   {}, {},
   { computerLevel: 'Computer skill level', sosApp: 'SOS mobile App question', golfCar: 'Golf-car question' },
-  { workedBefore: 'Worked for this company', felony: 'Felony conviction', essential: 'Essential functions' },
+  { familyMember: 'Family member at Capitol', familyNames: 'Family member name(s)', workedBefore: 'Worked for this company', felony: 'Felony conviction', essential: 'Essential functions' },
   { signature: 'Signature' }
 ];
 /* Live, FUNCTIONAL step status (v1.2 — “no maquillaje”): recomputed from
@@ -2352,8 +2364,11 @@ function(){ /* Step 7 — Skills */
     '<textarea id="f-otherSkills" oninput="Aset(\'otherSkills\', this.value)">' + esc(A.otherSkills) + '</textarea>';
 },
 function(){ /* Step 8 — Others */
-  return '<label class="flabel" for="f-family">Do you have a family member currently working at Capitol Security Services, Inc.? If yes, please list their name(s):</label>' +
-    '<textarea id="f-family" oninput="Aset(\'family\', this.value)">' + esc(A.family) + '</textarea>' +
+  return pills('familyMember', ['Yes', 'No'], A.familyMember, 'Do you have a family member currently working at Capitol Security Services, Inc.?', true) +
+    (A.familyMember === 'Yes'
+      ? '<label class="flabel" for="f-familyNames">If yes, please list the name(s) of the employee(s):</label>' +
+        '<textarea id="f-familyNames" oninput="Aset(\'familyNames\', this.value)">' + esc(A.familyNames) + '</textarea>' + fErr('familyNames')
+      : '') +
     pills('workedBefore', ['Yes', 'No'], A.workedBefore, 'Have you ever work for this company?', true) +
     pills('felony', ['Yes', 'No'], A.felony, 'Have you ever been convicted of a felony?', true) +
     '<div class="note-box"><span class="metal-text">Capitol Security Services, Inc. will not deny employment to any applicant solely because the person has been convicted of a crime. The Company however, may consider the nature, date and circumstances of the offense as well as whether the offense is relevant to the duties of the position applied for.</span></div>' +
@@ -2417,6 +2432,8 @@ function(){ const e = [];
   reqField(e, 'golfCar', A.golfCar, 'Golf-car');
   return e; },
 function(){ const e = [];
+  reqField(e, 'familyMember', A.familyMember, 'Family member at Capitol');
+  if (A.familyMember === 'Yes') reqField(e, 'familyNames', A.familyNames, 'Family member name(s)');
   reqField(e, 'workedBefore', A.workedBefore, 'Worked for this company');
   reqField(e, 'felony', A.felony, 'Felony conviction');
   reqField(e, 'essential', A.essential, 'Essential functions');

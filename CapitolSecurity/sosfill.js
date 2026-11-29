@@ -221,7 +221,7 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.12)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.13)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
@@ -2367,6 +2367,37 @@
     return anyOk;
   }
 
+  /* ================= v1.13 — THE LAST NAMED GAP, CLOSED ======
+     The v1.12 REAL pass (fill report pasted 2026-11-29T08:42Z)
+     is the general loop's proof on the real page: the 14 fields,
+     the DL block, the profile photo, the FULL eligibility
+     section (Next even reached disabled=false behind it), then
+     a skills section (computer_skill_level, sos_app, golf_car)
+     and a background section (work_company, convicted) — every
+     one filled by the general path from the clone. The pass
+     stopped on exactly ONE control: fuction_job [sic], "Have
+     you a family member currently working on Capitol Security
+     Services, Inc.?" — a question the clone answered only as
+     free text, which cannot answer a Yes/No radio. v1.13:
+       (1) the clone asks it as a required Yes/No (familyMember)
+           with the employee name(s) (familyNames) when Yes —
+           a legacy free-text answer migrates to Yes + names;
+       (2) the engine maps it twice over: the FCN alias
+           fuctionjob → familyMember and the question phrase
+           "family member currently working", and a names text
+           control under that question takes familyNames;
+       (3) inventory hygiene, from the same real report: a
+           checkbox group with a checked member is answered —
+           its unchecked siblings (the unchosen days) no longer
+           land in the missing list, and a day group counts
+           once; a [formcontrolname] host that merely wraps a
+           real control is no longer typed at ("mobile: FAILED"
+           after the number had already committed inside it),
+           and a control resolving to a phone datum is typed
+           digit by digit whatever its own type claims;
+       (4) the advance loop's safety cap rises 8 → 12 rounds —
+           the progress gate remains the real stop. */
+
   /* ================= v1.11 — GENERAL datum resolution =========
      The v1.10 REAL pass (fill report pasted 2026-11-29T05:36Z):
      the profile photo COMMITTED in the real WebView — and the
@@ -2407,7 +2438,10 @@
     workus: 'eligible', interested: 'interest',
     havesmartphone: 'smartphone', havevehicle: 'vehicle',
     availabilitystart: 'startDate',
-    expectedearning: 'wage', expectedearnings: 'wage'
+    expectedearning: 'wage', expectedearnings: 'wage',
+    /* v1.13: SOS's own spelling — "fuction_job" [sic] is the
+       family-member radio of the v1.12 real pass's final stop */
+    fuctionjob: 'familyMember'
   };
   /* The clone's own questionnaire (EN), key phrase → payload
      key. Order matters: the more specific phrase comes first. */
@@ -2422,6 +2456,7 @@
     ['date available to start', 'startDate'],
     ['available to start', 'startDate'],
     ['expected earnings', 'wage'],
+    ['family member currently working', 'familyMember'],
     ['worked for this company', 'workedBefore'],
     ['work for this company', 'workedBefore'],
     ['essential functions', 'essential'],
@@ -2439,7 +2474,8 @@
     wage: 'Expected earnings', workedBefore: 'Worked for this company',
     felony: 'Felony conviction', essential: 'Essential functions',
     computerLevel: 'Computer skill level', sosApp: 'SOS mobile App',
-    golfCar: 'Golf-car'
+    golfCar: 'Golf-car', familyMember: 'Family member at Capitol',
+    familyNames: 'Family member name(s)'
   };
   function datumByKey(key) {
     if (!key) return null;
@@ -2797,6 +2833,17 @@
       /* a date-picker's inner inputs are the host's business —
          the host is enumerated on its own and speaks for them */
       if (el.tagName !== 'APP-NEW-DATE-PICKER' && el.closest && el.closest('app-new-date-picker')) continue;
+      /* v1.13: a generic host that merely WRAPS a real control
+         (a [formcontrolname] element around a phone component's
+         inputs) is a container, not a control — the control
+         inside speaks for it. The real v1.12 pass's inventory
+         still typed at such a host ("mobile: FAILED") after the
+         dedicated filler had committed the number in the input
+         inside it. ng-select and the date-picker hosts are
+         controls in their own right and stay enumerated. */
+      if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT' &&
+          el.tagName !== 'NG-SELECT' && el.tagName !== 'APP-NEW-DATE-PICKER' &&
+          el.querySelector && el.querySelector('input, textarea, select')) continue;
       var type = (el.getAttribute && (el.getAttribute('type') || '')).toLowerCase();
       if (type === 'hidden' || type === 'file' || type === 'submit' || type === 'button') continue;
       if (locatedList.indexOf(el) >= 0) continue;
@@ -2819,12 +2866,29 @@
            question rendered with several internal inputs (the
            real pass's repeated "(unnamed)" entries) counts once. */
         if (controlRequiredHint(el)) {
-          var fcn = (el.getAttribute && (el.getAttribute('formcontrolname') || el.getAttribute('name') || el.id)) || '(unnamed)';
-          var qtext = questionTextFor(el, true) || labelText(el) || fcn;
-          var dk = rep.step + '|' + norm(qtext);
-          if (!MISSING_SEEN[dk]) {
-            MISSING_SEEN[dk] = true;
-            missing.push(qtext + ' [' + fcn + ']');
+          /* v1.13 hygiene — a checkbox GROUP with at least one
+             box already checked is an ANSWERED question: the
+             unchecked siblings are the options the applicant did
+             NOT choose, not data the app fails to collect. (The
+             real v1.12 pass listed Wednesday / Thursday /
+             Saturday — the unchosen days — as "does not collect
+             yet" after the chosen days had committed.) And a
+             day-pattern group counts ONCE in the list however
+             many of its boxes are enumerated. */
+          var isDayBox = type === 'checkbox' && /^\d+_\d+$/.test(el.getAttribute('formcontrolname') || '');
+          var groupAnswered = false;
+          if (type === 'checkbox') {
+            var grp = dayGroupOf(el);
+            if (grp.length > 1 && grp.some(function (b) { return b.checked; })) groupAnswered = true;
+          }
+          if (!groupAnswered) {
+            var fcn = (el.getAttribute && (el.getAttribute('formcontrolname') || el.getAttribute('name') || el.id)) || '(unnamed)';
+            var qtext = questionTextFor(el, true) || labelText(el) || fcn;
+            var dk = rep.step + '|' + (isDayBox ? 'days:availability' : norm(qtext));
+            if (!MISSING_SEEN[dk]) {
+              MISSING_SEEN[dk] = true;
+              missing.push(qtext + ' [' + fcn + ']');
+            }
           }
         }
         continue;
@@ -2947,6 +3011,23 @@
     if (/email/.test(ctx) && (D.primaryEmail || D.email)) return { kind: 'text', value: D.primaryEmail || D.email, name: 'Email' };
     if (/address/.test(ctx) && D.address) return { kind: 'text', value: D.address, name: 'Address' };
     if (/zip|postal/.test(ctx) && D.zip) return { kind: 'text', value: D.zip, name: 'Zip Code' };
+    /* v1.13 — the family question's NAMES field: when the
+       applicant answered Yes to fuction_job, SOS renders a text
+       control for the employee name(s) under the same question.
+       A text control whose question (its own, climbed) is the
+       family question and that asks for names takes the clone's
+       familyNames (the legacy free-text "family" is the fallback
+       for drafts saved before the Yes/No existed). The radio
+       itself never reaches here — it resolves by alias/question
+       in the general fallback below. */
+    if (tag === 'TEXTAREA' || type === 'text' || type === '') {
+      var fq = '';
+      try { fq = questionTextFor(el); } catch (e) { fq = ''; }
+      var famCtx = ctx + ' ' + fq;
+      if (/family/.test(famCtx) && /name/.test(famCtx) && (D.familyNames || D.family)) {
+        return { kind: 'text', value: D.familyNames || D.family, name: 'Family member name(s)' };
+      }
+    }
     /* v1.11 — GENERAL fallback: radios, checkboxes and any other
        control the specific branches above do not know, resolved
        by control name / alias / containment / its own question
@@ -2970,8 +3051,17 @@
            (the payload key "mobile" matching this control's
            name, as in the real pass's "mobile: FAILED" line),
            it is filled with the proven digit-by-digit phone
-           technique instead. */
-        if (type === 'tel' || isMaskPlaceholder(el.getAttribute('placeholder'))) {
+           technique instead.
+           v1.13: the shape test is the DATUM's identity too —
+           a control that resolved to one of the clone's phone
+           answers (mobile / homePhone / workPhone / otherPhone)
+           is a phone control whatever its own type claims, so
+           it is typed digit by digit; and once a sibling input
+           of its component shows the number, the inventory's
+           phone guard skips it in silence instead of reporting
+           a FAILED re-try. */
+        if (gen.key === 'mobile' || gen.key === 'homePhone' || gen.key === 'workPhone' || gen.key === 'otherPhone' ||
+            type === 'tel' || isMaskPlaceholder(el.getAttribute('placeholder'))) {
           return { kind: 'phone', value: gen.value, name: gen.name };
         }
         return { kind: 'text', value: gen.value, name: gen.name };
@@ -3092,7 +3182,11 @@
        The loop continues while a round commits at least one NEW
        control or the step's observable state changes (signature:
        step, Next enabled/disabled, the invalid-control set);
-       safety cap 8 rounds. It stops only when a full round
+       safety cap 12 rounds (v1.13: raised from 8 — the real
+       v1.12 pass spent its eight rounds revealing + filling
+       section after section of this one step: DL, photo,
+       eligibility, skills, background; the progress gate below
+       remains the real stop). It stops only when a full round
        commits nothing new AND the state did not change AND the
        advance still failed — and the stop names what remains,
        re-scanned at that moment. */
@@ -3103,7 +3197,7 @@
     if (PROFILE_PHOTO_MISSING) return { moved: false, profilePhotoMissing: true, diagnostics: collectStepDiagnostics() };
     var lastDiag = null;
     var prevSig = stepSignature();
-    for (var round = 1; round <= 8; round++) {
+    for (var round = 1; round <= 12; round++) {
       var descs = auditInvalidControls();
       var committed = await revealFillRound(step, rep, descs, round);
       if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
