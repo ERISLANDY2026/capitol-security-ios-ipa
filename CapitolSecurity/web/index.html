@@ -78,7 +78,7 @@ p{line-height:1.55;}
 /* ---------- Reduced motion: the system setting wins, always ---------- */
 @media (prefers-reduced-motion: reduce){
   .view, .btn, header .hcall, .metal-title, .sec-title, .svc-card h3, .step-head h2, .sec-title::after,
-  .metal-text, .view p, .svc-card li{
+  .metal-text, .view p, .svc-card li, header .hlogo .hshine, .pglow{
     animation:none !important;
   }
   .btn::after, header .hcall::after{display:none;}
@@ -101,7 +101,7 @@ h3.metal-title{font-size:var(--fs-h3); line-height:1.3;}
 .svc-card h3{font-size:var(--fs-h3); letter-spacing:.03em; line-height:1.3; margin-bottom:var(--sp-2);}
 .card{padding:var(--sp-4); margin:var(--sp-3) 0; border-radius:14px;}
 .card p{margin-bottom:var(--sp-2);}
-.hero .hero-cap .t1{font-size:23px; letter-spacing:.02em; line-height:1.2;}
+.hero .hero-cap .t1{font-size:14px; letter-spacing:.40em; line-height:1.4;}
 .small{font-size:var(--fs-small); line-height:1.5;}
 .note-box{line-height:1.5; padding:var(--sp-3) var(--sp-4); margin:var(--sp-3) 0;}
 label.flabel{font-size:var(--fs-label);}
@@ -113,12 +113,32 @@ a{color:var(--navy);}
 header{
   position:sticky; top:0; z-index:50;
   background:linear-gradient(135deg,var(--navy-deep),var(--navy) 60%,var(--navy-dark));
-  color:#fff; padding:calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
+  color:#fff; padding:calc(env(safe-area-inset-top, 0px) + 6px) 16px 6px;
   display:flex; align-items:center; gap:10px;
   border-bottom:3px solid var(--gold);
   box-shadow:0 2px 12px rgba(18,10,56,.35);
 }
-header img{width:40px; height:40px; border-radius:24%; background:var(--navy); border:2px solid var(--gold); object-fit:cover;}
+/* v1.16 (his order): the header seal carries NO gold box/frame —
+   the emblem stands clean on its own art ring — and it is BIGGER
+   (48px). The bar's total height does not change: the header's
+   vertical padding went 10px -> 6px to compensate exactly, and
+   neither the brand text nor anything else in the bar moved.
+   The seal (an emblem, not text) also carries the luxury shine:
+   a soft, narrow light band sweeps it diagonally about every
+   3 s and rests between passes — frequency without intensity. */
+header .hlogo{position:relative; flex:none; width:48px; height:48px; border-radius:50%; overflow:hidden;}
+header .hlogo img{width:100%; height:100%; display:block; object-fit:cover;}
+header .hlogo .hshine{
+  position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(115deg, transparent 42%, rgba(255,255,255,.30) 50%, transparent 58%);
+  background-size:280% 280%; background-position:110% 0;
+  animation:logoShine 3s ease-in-out infinite;
+}
+@keyframes logoShine{
+  0%{background-position:110% 0;}
+  32%{background-position:-10% 0;}
+  100%{background-position:-10% 0;}
+}
 /* v1.2: brand lines sized/nowrap so BOTH stay on one line each now that
    the ES/EN language button shares the header (in the first v1.2 cut
    "Services · Lic. B-1000295" broke mid-number: "B- / 1000295"). */
@@ -152,29 +172,71 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
 .cover{margin:14px -16px 0; position:relative; line-height:0;}
 .hero{margin:0; position:relative;}
 .hero img{width:100%; display:block; max-height:300px; object-fit:cover;}
-/* v1.2 (his correction, with his photo): the caption used to sit at the
-   BOTTOM of the photo, on top of the patrol-car row, its two lines
-   colliding with the vehicles. It now lives at the TOP, over the clean
-   dark night sky, with a soft top scrim, a metallic-gold company line
-   and an elegant, widely-tracked motto — a prettier, professional
-   treatment in the system font. */
+/* v1.16 (his critique, with his screenshot): the cover heading is
+   REBUILT — the v1.2 treatment (left-aligned, heavy 800-weight sans,
+   no depth) read coarse and unprofessional to him, and any animated
+   effect on this text costs it seriousness. Now: BOTH lines are
+   CENTERED; the company name is METALLIC GOLD 3D (a rich vertical
+   gold gradient clipped to the letters + layered drop shadows for
+   real relief/depth, in the line of the seal and the system's 3D
+   titles) in a refined weight with calm tracking; the motto is
+   elegant and sober — fine weight, wide tracking, ivory, with only
+   a whisper of depth shadow. And the cover TEXT IS NEVER ANIMATED:
+   animation:none is set on the caption and both lines, and the
+   design rule is recorded in NOTAS-DISENO.md. (The patrol lights
+   and the buttons keep their animations — the ban is only for
+   this heading's text.) */
 .hero .hero-cap{
-  position:absolute; left:0; right:0; top:0; padding:18px 18px 46px;
-  background:linear-gradient(rgba(18,10,56,.78), rgba(18,10,56,0)); color:#fff;
-}
-.hero .hero-cap .t1{
-  font-size:27px; font-weight:800; letter-spacing:.05em; line-height:1.15; text-transform:uppercase;
-  text-shadow:0 2px 12px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.6);
+  position:absolute; left:0; right:0; top:0; padding:20px 18px 48px;
+  background:linear-gradient(rgba(18,10,56,.80), rgba(18,10,56,0)); color:#fff;
+  text-align:center; animation:none !important;
 }
 .hero .hero-cap .t2{
   /* line-height is REQUIRED here: the caption lives inside .cover
      (line-height:0, the glue rule for photo+lightbar) — without it the
      box collapses to 0 height and the clipped gold gradient has no
      area to paint through the letters (the v1.2 invisible-name bug). */
-  font-size:13.5px; font-weight:800; letter-spacing:.30em; text-transform:uppercase; margin-bottom:7px; line-height:1.35;
-  background-image:linear-gradient(180deg,#F9E98C 0%, #E7C65B 45%, #C9A227 70%, #8F6E14 100%);
+  font-size:20px; font-weight:700; letter-spacing:.20em; text-indent:.20em; text-transform:uppercase; line-height:1.3; margin-bottom:9px;
+  background-image:linear-gradient(180deg,#FBF0B0 0%, #F3D96B 34%, #C9A227 62%, #96751A 82%, #C9A227 100%);
   -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent;
-  filter:drop-shadow(0 1px 2px rgba(0,0,0,.55));
+  filter:drop-shadow(0 1px 0 rgba(110,80,8,.85)) drop-shadow(0 2px 2px rgba(0,0,0,.50)) drop-shadow(0 4px 9px rgba(0,0,0,.35));
+  animation:none !important;
+}
+.hero .hero-cap .t1{
+  font-size:14px; font-weight:500; letter-spacing:.40em; text-indent:.40em; line-height:1.4; text-transform:uppercase;
+  color:#F4EFDD;
+  text-shadow:0 1px 0 rgba(0,0,0,.55), 0 2px 7px rgba(0,0,0,.55);
+  animation:none !important;
+}
+
+/* ---------- Patrol lights on the cover photo (v1.16 — his order) ----------
+   The nine patrol SUVs of the hero photo get transparent glow
+   layers over the fixed photo (same technique as the approved
+   lightbar below): the photo itself never moves or is redrawn.
+   SYNCHRONY IS BY CONSTRUCTION: every layer — 9 roof lightbars,
+   9 right headlights, 9 left headlights — runs the SAME animation
+   (patrolSync), the SAME duration (1.6 s) and delay 0: one master
+   clock for the whole fleet, zero offset between patrols. The
+   phases live inside the keyframes, read through per-class
+   custom properties: the lightbars strobe with every flash, the
+   RIGHT headlights flash first and the LEFT ones answer
+   (wig-wag), all in unison. Positions are set in JS
+   (layoutHeroGlows) from coordinates measured on the photo
+   itself, cover-fit corrected, so the glows sit ON the bars and
+   bulbs at any screen width. */
+.hero-glows{position:absolute; inset:0; pointer-events:none;}
+.pglow{position:absolute; mix-blend-mode:screen; border-radius:50%; opacity:.08;
+  animation:patrolSync 1.6s linear infinite; animation-delay:0s;}
+.pg-bar{background:radial-gradient(ellipse at center, rgba(0,255,120,.95) 0%, rgba(0,255,120,.45) 45%, rgba(0,255,120,0) 72%);
+  --v0:.10; --v1:1; --v2:.10; --v3:1; --v4:.10; --v5:1; --v6:.10; --v7:1;}
+.pg-r{background:radial-gradient(ellipse at center, rgba(255,244,214,.95) 0%, rgba(255,226,160,.40) 45%, rgba(255,226,160,0) 72%);
+  --v0:.06; --v1:1; --v2:.06; --v3:.06; --v4:.06; --v5:1; --v6:.06; --v7:.06;}
+.pg-l{background:radial-gradient(ellipse at center, rgba(255,244,214,.95) 0%, rgba(255,226,160,.40) 45%, rgba(255,226,160,0) 72%);
+  --v0:.06; --v1:.06; --v2:.06; --v3:1; --v4:.06; --v5:.06; --v6:.06; --v7:1;}
+@keyframes patrolSync{
+  0%{opacity:var(--v0);} 12.5%{opacity:var(--v1);} 25%{opacity:var(--v2);} 37.5%{opacity:var(--v3);}
+  50%{opacity:var(--v4);} 62.5%{opacity:var(--v5);} 75%{opacity:var(--v6);} 87.5%{opacity:var(--v7);}
+  100%{opacity:var(--v0);}
 }
 
 /* ---------- Lightbar (approved, v1.1 — see NOTAS-DISENO.md) ----------
@@ -583,19 +645,41 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
 }
 .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
 
-/* ---------- SOS background pass progress ---------- */
-.sos-step{padding:7px 2px; border-bottom:1px solid var(--line); font-size:14px; font-weight:600; color:var(--ink);}
-.sos-step:last-child{border-bottom:none;}
-.sos-mark{display:inline-block; width:22px; text-align:center; font-weight:800;}
-.sos-step.ok .sos-mark{color:var(--green);}
-.sos-step.warn .sos-mark{color:#B26A00;}
-.sos-step.bad .sos-mark{color:#B3261E;}
+/* ---------- SOS send experience (v1.16 — his design) ----------
+   The check-mark list is GONE. From the moment the applicant taps
+   Send, this is the whole experience: a "received" screen, a RED
+   warning not to close the app until the employment application
+   has been sent, and ONE green lightbar that fills left -> right
+   with REAL progress (engine milestones only — see
+   sosProgressPct) and its percentage in green. 100% exists only
+   with SOS's own confirmation, and then the screen says so. */
+.send-warn{
+  background:#FDECEA; border:1.5px solid #B3261E; border-radius:10px;
+  color:#8F1D16; font-weight:700; font-size:14.5px; line-height:1.45;
+  padding:11px 13px; margin:12px 0;
+}
+.send-bar{
+  height:16px; border-radius:99px; overflow:hidden; margin:14px 0 6px;
+  background:linear-gradient(180deg,#1B1B24,#0B0B11);
+  border:1px solid #2C2C38; box-shadow:inset 0 2px 5px rgba(0,0,0,.75);
+}
+.send-fill{
+  height:100%; width:0%;
+  background:
+    repeating-linear-gradient(90deg, rgba(0,0,0,.28) 0 2px, transparent 2px 15px),
+    linear-gradient(90deg,#0B7A3B 0%, #14A24B 55%, #22C55E 100%);
+  box-shadow:0 0 12px rgba(34,197,94,.55);
+  transition:width .45s ease;
+}
+.send-pct{font-size:27px; font-weight:800; color:var(--green); text-align:center; line-height:1.15;
+  text-shadow:0 0 14px rgba(34,197,94,.35);}
+.send-step{text-align:center; margin-top:2px;}
 </style>
 </head>
 <body>
 
 <header>
-  <img src="logo.png" alt="Capitol Security seal">
+  <span class="hlogo"><img src="logo.png" alt="Capitol Security seal"><span class="hshine" aria-hidden="true"></span></span>
   <div>
     <div class="hname">Capitol Security</div>
     <div class="hlic">Services · Lic. B-1000295</div>
@@ -616,6 +700,9 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
         <div class="t2">Capitol Security Services</div>
         <div class="t1">Protect. Serve. Excel.</div>
       </div>
+      <!-- v1.16: synchronized patrol-light glows over the photo
+           (built and positioned by JS — see buildHeroGlows). -->
+      <div class="hero-glows" id="hero-glows" aria-hidden="true"></div>
     </div>
     <!-- Lightbar (approved design, v1.1): the approved front photo of the bar,
          static in place; ONLY its lights flash — green/white strobes running
@@ -765,7 +852,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
       <p>When — and only when — you tap “Send My Application” and confirm on the consent screen, the app transmits your application (including your photo and your signature) to Security Online Solutions (SOS), the company that operates the official application system used by Capitol Security, so your application can be processed. SOS handles it under its own terms and privacy practices.</p>
       <p>If you never tap Send, nothing is transmitted: your draft remains only on this device, and you can erase it by starting a new application or by deleting the app.</p>
       <h3 class="metal-title">The Work Zone</h3>
-      <p>Work Zone accounts, posts, clock records, reports, credentials, reminders and quick incident reports are stored ONLY on this device (local mode). The app does not upload them to Capitol Security or to anyone else, and they are not shared with other devices. Deleting your account inside the app erases your account and your data from this device.</p>
+      <p>Work Zone posts, clock records, reports, credentials, reminders and quick incident reports are stored ONLY on this device. The app does not upload them to Capitol Security or to anyone else, and they are not shared with other devices.</p>
       <h3 class="metal-title">Camera, photos and location</h3>
       <p>The app uses the camera and your photo library only when you choose a photo (application, credentials, reports). Your location is recorded only when you clock in or out or send a report from the Work Zone, to verify service at your assigned post.</p>
       <h3 class="metal-title">No tracking, no ads</h3>
@@ -1329,19 +1416,9 @@ const I18N_ES = {
   'Try Again': 'Intentar de nuevo',
   'You are viewing this in a browser. Inside the Capitol Security iPhone app, this button submits your application to SOS automatically in the background.': 'Estás viendo esto en un navegador. Dentro de la app de iPhone de Capitol Security, este botón envía tu solicitud a SOS automáticamente en segundo plano.',
   'Open the SOS Application Website': 'Abrir el sitio web de solicitudes de SOS',
-  'Work Zone — Sign In': 'Zona de trabajo — Iniciar sesión',
-  'For Capitol Security staff and clients. Accounts are created by the supervisor.': 'Para el personal y los clientes de Capitol Security. Las cuentas las crea el supervisor.',
-  'Username': 'Usuario',
-  'Password': 'Contraseña',
-  'Sign In': 'Iniciar sesión',
-  'Sign Out': 'Cerrar sesión',
   'Sign Up': 'Registrarse',
-  'Invalid username or password.': 'Usuario o contraseña incorrectos.',
   'Opening your email app to complete sign-up.': 'Abriendo tu app de correo para completar el registro.',
   'Please enter a valid email.': 'Por favor ingresa un correo válido.',
-  'Local mode: accounts and data stay only on this device.': 'Modo local: las cuentas y los datos permanecen solo en este dispositivo.',
-  'Full access — local mode': 'Acceso completo — modo local',
-  'Accounts': 'Cuentas',
   'Posts': 'Puestos',
   'Reports': 'Reportes',
   'My Reports': 'Mis reportes',
@@ -1352,21 +1429,12 @@ const I18N_ES = {
   'No property linked': 'Sin propiedad vinculada',
   'No reports yet.': 'Aún no hay reportes.',
   'You do not have a post assigned yet. Please contact your supervisor.': 'Aún no tienes un puesto asignado. Por favor contacta a tu supervisor.',
-  'Your account is not linked to a property yet. Please contact Capitol Security.': 'Tu cuenta aún no está vinculada a una propiedad. Por favor contacta a Capitol Security.',
   'Give the post a name.': 'Dale un nombre al puesto.',
   'Post created.': 'Puesto creado.',
-  'Name, username and password are required.': 'El nombre, el usuario y la contraseña son obligatorios.',
-  'That username already exists.': 'Ese usuario ya existe.',
-  'Account created for ': 'Cuenta creada para ',
-  'Welcome, ': 'Bienvenido, ',
-  'Current password is incorrect.': 'La contraseña actual es incorrecta.',
-  'New password must have at least 6 characters.': 'La nueva contraseña debe tener al menos 6 caracteres.',
-  'Password changed.': 'Contraseña cambiada.',
   'Report sent.': 'Reporte enviado.',
   'Write the report or attach at least one photo.': 'Escribe el reporte o adjunta al menos una foto.',
   'No post assigned.': 'Sin puesto asignado.',
   'Delete this post? Reports already filed will keep the post name blank.': '¿Eliminar este puesto? Los reportes ya enviados conservarán el nombre del puesto en blanco.',
-  'Delete this account?': '¿Eliminar esta cuenta?',
   'Close': 'Cerrar',
   'Next ›': 'Siguiente ›',
   '‹ Prev': '‹ Anterior',
@@ -1442,7 +1510,7 @@ Object.assign(I18N_ES, {
   'When you fill out the employment application in this app, the information stays on your device as a draft until you decide to send it. The application asks for your name and contact details, date of birth, address, a photo of yourself, credential and license details (with photos), work and education history, references, and your drawn signature.': 'Cuando completas la solicitud de empleo en esta app, la información permanece en tu dispositivo como borrador hasta que decidas enviarla. La solicitud pide tu nombre y datos de contacto, fecha de nacimiento, dirección, una foto tuya, datos de credenciales y licencias (con fotos), historial laboral y educativo, referencias y tu firma dibujada.',
   'When — and only when — you tap “Send My Application” and confirm on the consent screen, the app transmits your application (including your photo and your signature) to Security Online Solutions (SOS), the company that operates the official application system used by Capitol Security, so your application can be processed. SOS handles it under its own terms and privacy practices.': 'Cuando — y solo cuando — tocas “Enviar mi solicitud” y confirmas en la pantalla de consentimiento, la app transmite tu solicitud (incluidas tu foto y tu firma) a Security Online Solutions (SOS), la empresa que opera el sistema oficial de solicitudes que utiliza Capitol Security, para que tu solicitud pueda procesarse. SOS la maneja bajo sus propios términos y prácticas de privacidad.',
   'If you never tap Send, nothing is transmitted: your draft remains only on this device, and you can erase it by starting a new application or by deleting the app.': 'Si nunca tocas Enviar, nada se transmite: tu borrador permanece solo en este dispositivo y puedes borrarlo iniciando una nueva solicitud o eliminando la app.',
-  'Work Zone accounts, posts, clock records, reports, credentials, reminders and quick incident reports are stored ONLY on this device (local mode). The app does not upload them to Capitol Security or to anyone else, and they are not shared with other devices. Deleting your account inside the app erases your account and your data from this device.': 'Las cuentas, puestos, registros de entrada y salida, reportes, credenciales, recordatorios y reportes rápidos de incidente de la zona de trabajo se guardan SOLO en este dispositivo (modo local). La app no los sube a Capitol Security ni a nadie más, y no se comparten con otros dispositivos. Eliminar tu cuenta dentro de la app borra tu cuenta y tus datos de este dispositivo.',
+  'Work Zone posts, clock records, reports, credentials, reminders and quick incident reports are stored ONLY on this device. The app does not upload them to Capitol Security or to anyone else, and they are not shared with other devices.': 'Los puestos, registros de entrada y salida, reportes, credenciales, recordatorios y reportes rápidos de incidente de la zona de trabajo se guardan SOLO en este dispositivo. La app no los sube a Capitol Security ni a nadie más, y no se comparten con otros dispositivos.',
   'Camera, photos and location': 'Cámara, fotos y ubicación',
   'The app uses the camera and your photo library only when you choose a photo (application, credentials, reports). Your location is recorded only when you clock in or out or send a report from the Work Zone, to verify service at your assigned post.': 'La app usa la cámara y tu biblioteca de fotos solo cuando eliges una foto (solicitud, credenciales, reportes). Tu ubicación se registra solo cuando marcas entrada o salida o envías un reporte desde la zona de trabajo, para verificar el servicio en tu puesto asignado.',
   'No tracking, no ads': 'Sin rastreo, sin anuncios',
@@ -1457,15 +1525,7 @@ Object.assign(I18N_ES, {
   'July': 'Julio', 'August': 'Agosto', 'September': 'Septiembre', 'October': 'Octubre', 'November': 'Noviembre', 'December': 'Diciembre',
   'Today': 'Hoy',
   'Work Zone — Locked': 'Zona de trabajo — Bloqueada',
-  'Work Zone Locked': 'Zona de trabajo bloqueada',
-  'Signed in as': 'Sesión iniciada como',
-  '. Unlock with': '. Desbloquea con',
   'to continue.': 'para continuar.',
-  'Unlock with Face ID': 'Desbloquear con Face ID',
-  'Unlock with Touch ID': 'Desbloquear con Touch ID',
-  'Or use your password': 'O usa tu contraseña',
-  'Incorrect password.': 'Contraseña incorrecta.',
-  'Unlock with Password': 'Desbloquear con contraseña',
   'Unlocked.': 'Desbloqueado.',
   'Biometric unlock did not complete. Use your password.': 'El desbloqueo biométrico no se completó. Usa tu contraseña.',
   'Biometrics are not available here. Use your password.': 'La biometría no está disponible aquí. Usa tu contraseña.',
@@ -1503,17 +1563,8 @@ Object.assign(I18N_ES, {
   'Quick report saved on this device.': 'Reporte rápido guardado en este dispositivo.',
   'Delete this quick report from this device?': '¿Eliminar este reporte rápido de este dispositivo?',
   'Officer:': 'Oficial:',
-  'My Account': 'Mi cuenta',
-  '· User:': '· Usuario:',
-  '· Role:': '· Rol:',
-  'Delete My Account': 'Eliminar mi cuenta',
-  'Deleting your account erases it and your data from this device. It cannot be undone.': 'Eliminar tu cuenta la borra junto con tus datos de este dispositivo. No se puede deshacer.',
-  'This is the only supervisor account on this device, so it cannot be deleted — the app would be left with no supervisor. Create another supervisor account first.': 'Esta es la única cuenta de supervisor en este dispositivo, así que no se puede eliminar — la app quedaría sin ningún supervisor. Crea primero otra cuenta de supervisor.',
   'Back': 'Atrás',
   'This is permanent.': 'Esto es permanente.',
-  'Your account, your quick incident reports, your credentials and your reminders will be erased from this device. Your filed reports and clock records on this device will be erased too.': 'Tu cuenta, tus reportes rápidos de incidente, tus credenciales y tus recordatorios se borrarán de este dispositivo. Tus reportes registrados y registros de entrada y salida en este dispositivo también se borrarán.',
-  'Yes — Delete Everything': 'Sí — Eliminar todo',
-  'Your account and data were deleted from this device.': 'Tu cuenta y tus datos se eliminaron de este dispositivo.'
 });
 let LANG = 'en';
 try { LANG = localStorage.getItem('cs_lang') || 'en'; } catch (e) {}
@@ -1577,6 +1628,65 @@ function toggleLang(){
   toast(LANG === 'es' ? 'Idioma: Español' : 'Language: English');
 }
 applyI18n();
+</script>
+
+<script>
+/* ============================================================
+   COVER PATROL LIGHTS (v1.16 — his order, INFORME §24)
+   Glow layers over the hero photo's nine patrol SUVs. The
+   coordinates below were MEASURED on img/hero.jpg itself
+   (1024x649: saturated-green clusters for the roof bars, bright
+   warm blobs for the headlight bulbs) — x/y are % of the photo.
+   layoutHeroGlows() maps photo coordinates onto the DISPLAYED
+   image with the same cover-fit math the <img> uses
+   (object-fit: cover), so every glow lands on its bar or bulb
+   at any screen width. All layers share one animation
+   (patrolSync, 1.6 s, delay 0 — see the CSS): one master clock,
+   the whole fleet in unison, right bulbs first, then left.
+   ============================================================ */
+const HERO_IMG_W = 1024, HERO_IMG_H = 649;
+const HERO_BARS_X = [9.08, 21.24, 30.86, 40.53, 50.30, 59.96, 69.63, 79.00, 88.96];
+const HERO_BAR_Y = 79.05;
+const HERO_HL_Y = 84.40;
+const HERO_HL_RIGHT_X = [9.40, 22.75, 32.81, 43.54, 53.22, 63.87, 74.41, 84.96, 95.02];
+const HERO_HL_LEFT_X = [5.90, 16.70, 26.86, 37.50, 47.36, 58.59, 69.04, 79.39, 89.36];
+function buildHeroGlows(){
+  const box = document.getElementById('hero-glows');
+  if (!box || box.childElementCount) return;
+  function add(cls, x, y, w, h){
+    const d = document.createElement('div');
+    d.className = 'pglow ' + cls;
+    d.dataset.x = x; d.dataset.y = y; d.dataset.w = w; d.dataset.h = h;
+    box.appendChild(d);
+  }
+  HERO_BARS_X.forEach(x => add('pg-bar', x, HERO_BAR_Y, 5.6, 3.4));
+  HERO_HL_RIGHT_X.forEach(x => add('pg-r', x, HERO_HL_Y, 2.8, 3.6));
+  HERO_HL_LEFT_X.forEach(x => add('pg-l', x, HERO_HL_Y, 2.8, 3.6));
+  layoutHeroGlows();
+}
+function layoutHeroGlows(){
+  const box = document.getElementById('hero-glows');
+  if (!box) return;
+  const hero = box.parentElement;
+  const cw = hero.clientWidth, ch = hero.clientHeight;
+  if (!cw || !ch) return;
+  const scale = Math.max(cw / HERO_IMG_W, ch / HERO_IMG_H);
+  const rw = HERO_IMG_W * scale, rh = HERO_IMG_H * scale;
+  const ox = (cw - rw) / 2, oy = (ch - rh) / 2;
+  box.querySelectorAll('.pglow').forEach(d => {
+    const x = +d.dataset.x, y = +d.dataset.y, w = +d.dataset.w, h = +d.dataset.h;
+    d.style.left = (ox + (x - w / 2) / 100 * rw) + 'px';
+    d.style.top = (oy + (y - h / 2) / 100 * rh) + 'px';
+    d.style.width = (w / 100 * rw) + 'px';
+    d.style.height = (h / 100 * rh) + 'px';
+  });
+}
+buildHeroGlows();
+window.addEventListener('resize', layoutHeroGlows);
+(function(){
+  const img = document.querySelector('.hero img');
+  if (img) { if (img.complete) layoutHeroGlows(); else img.addEventListener('load', layoutHeroGlows); }
+})();
 </script>
 
 <script>
@@ -2451,6 +2561,14 @@ function(){ const e = [];
    replayed, final “Save” pressed by the process). Progress and the final
    result are reported back here through __capSOSProgress/__capSOSResult. */
 let sosState = {phase: 'idle', steps: {}, notes: [], confirmation: '', error: '', warnings: []};
+/* v1.16 — PENDING SUBMISSION: doSendToSOS stamps A.sendPending
+   on the record BEFORE the pass starts, and __capSOSResult is
+   the only place that clears it. If the app was closed (or
+   killed) mid-pass, the flag survives on the record: on load
+   the application is detected as "pending submission" and the
+   send screen offers to complete it — no data is ever lost,
+   and a pass that never confirmed is never mistaken for sent. */
+if (A.sendPending && !A.sentAt) sosState.phase = 'pending';
 const SOS_STEP_NAMES = ['Start', 'Applicant Information', 'Emergency Contact', 'Credentials', 'Information', 'References & Employment', 'Education', 'Skills', 'Others', 'Signature & Submit'];
 function sosPayload(){
   const p = JSON.parse(JSON.stringify(A));
@@ -2465,6 +2583,8 @@ function sosPayload(){
   /* v1.14: the sent-state record is the app's own bookkeeping —
      it is not an answer SOS asks for, so it never rides along. */
   delete p.sentAt; delete p.sentConfirmation;
+  /* v1.16: the pending-submission flag is bookkeeping too. */
+  delete p.sendPending; delete p.sendPendingAt;
   ['dl', 'stateId', 'workPermit', 'unarmed', 'armed'].forEach(k => { p[k].hasPhoto = !!A[k].photo; p[k].photoData = A[k].photo || ''; delete p[k].photo; });
   p.extraCreds = A.extraCreds.map(c => ({type: c.type, number: c.number, issued: c.issued, expiration: c.expiration, hasPhoto: !!c.photo, photoData: c.photo || ''}));
   return p;
@@ -2474,24 +2594,65 @@ function sosPayload(){
    composes its internal per-field log on the bridge channel, but
    the app no longer stores it, renders it, or offers any way to
    copy it — no technical log reaches any screen of the app. */
-function sosProgressHTML(){
-  let rows = '';
+/* v1.16 — THE SEND EXPERIENCE (his design, INFORME §24): the
+   check-mark list is gone. The percentage is REAL progress,
+   computed ONLY from the engine's own milestones on the existing
+   bridge channel: each of the 10 SOS steps contributes the
+   fraction the engine itself reported (a finished step = 1;
+   a step being filled = its own filled/total fields), and the
+   11th milestone is SOS's confirmation (the final Save). No
+   timers, no simulated advance: inside a long step the bar
+   waits, and 100% exists ONLY when the pass ends with SOS's
+   confirmation — never before. */
+function sosProgressPct(){
+  if (sosState.phase === 'sent' || applicationSent()) return 100;
+  let sum = 0;
   for (let i = 0; i < 10; i++) {
     const st = sosState.steps[i];
-    let mark = '·', cls = '';
-    if (st) {
-      if (st.state === 'done') { mark = '&#10004;'; cls = 'ok'; }
-      else if (st.state === 'partial') { mark = '!'; cls = 'warn'; }
-      else if (st.state === 'failed') { mark = '&#10007;'; cls = 'bad'; }
-      else { mark = '&#8987;'; }
-    }
-    const detail = st && st.total ? ' <span class="small">(' + st.filled + ' of ' + st.total + ' fields' + (st.needs && st.needs.length ? '; needs attention: ' + esc(st.needs.join(', ')) : '') + ')</span>' : '';
-    rows += '<div class="sos-step ' + cls + '"><span class="sos-mark">' + mark + '</span> Step ' + (i + 1) + ' — ' + SOS_STEP_NAMES[i] + detail + '</div>';
+    if (!st) continue;
+    if (st.state === 'done') sum += 1;
+    else if (st.total) sum += Math.min(1, (st.filled || 0) / st.total);
   }
-  return '<div class="card gold-top"><h3 class="metal-title" style="margin-top:0;">Sending your application…</h3>' +
-    '<p class="small">Your application is being submitted to Capitol Security through the official SOS system, in the background. Keep the app open — this usually takes under a minute.</p>' + rows + '</div>';
+  return Math.min(99, Math.floor(sum / 11 * 100));
+}
+function sosCurrentStepLabel(){
+  for (let i = 9; i >= 0; i--) {
+    const st = sosState.steps[i];
+    if (st && st.state !== 'done') return 'Step ' + (i + 1) + ' of 10 — ' + SOS_STEP_NAMES[i];
+  }
+  for (let i = 0; i < 10; i++) if (!sosState.steps[i]) return 'Step ' + (i + 1) + ' of 10 — ' + SOS_STEP_NAMES[i];
+  return 'Final step — saving and confirming with SOS';
+}
+function sosProgressHTML(){
+  const pct = sosProgressPct();
+  return '<div style="text-align:center; margin-top:26px;">' +
+    '<h2 class="metal-title">Application received</h2>' +
+    '<p>Thank you, <b>' + esc(A.firstName) + ' ' + esc(A.lastName) + '</b>. Your application is being submitted to Capitol Security through the official SOS system right now.</p></div>' +
+    '<div class="card gold-top">' +
+    '<div class="send-warn"><span aria-hidden="true">&#9888;</span> Warning: do not close the app until your employment application has been sent.</div>' +
+    '<div class="send-bar"><div class="send-fill" style="width:' + pct + '%;"></div></div>' +
+    '<div class="send-pct">' + pct + '%</div>' +
+    '<p class="small send-step">' + esc(sosCurrentStepLabel()) + '</p>' +
+    '<p class="small" style="text-align:center;">The bar moves only as SOS completes each step — when it reaches 100%, your application has been sent.</p>' +
+    '</div>';
+}
+function sosPendingHTML(){
+  return '<div style="text-align:center; margin-top:26px;">' +
+    '<div style="font-size:52px; color:#B26A00;">&#8987;</div>' +
+    '<h2 class="metal-title">Submission not finished</h2>' +
+    '<p>The app closed while your application was being submitted, so it has NOT been sent yet. Your answers are all saved — tap below to complete the submission.</p></div>' +
+    '<div class="card gold-top">' +
+    '<button class="btn btn-gold" onclick="sendToSOS()">Complete the Submission</button>' +
+    '<button class="btn btn-outline" onclick="editApplication()">Edit Application</button>' +
+    '</div>';
 }
 function passScreenHTML(){
+  /* v1.16: while a pass runs, the WHOLE screen is the received
+     screen (red warning + real-progress lightbar) — no summary
+     card, no check marks. A pass interrupted by the app closing
+     gets its own pending screen (see A.sendPending). */
+  if (sosState.phase === 'sending') return sosProgressHTML();
+  if (sosState.phase === 'pending') return sosPendingHTML();
   let h = '<div style="text-align:center; margin-top:26px;">' +
     '<div style="font-size:52px; color:var(--green);">&#10004;</div>' +
     '<h2 class="metal-title">Application Complete</h2>' +
@@ -2507,8 +2668,6 @@ function passScreenHTML(){
       '<p class="small">' + esc(T('This application was sent to SOS and can no longer be edited or sent again.')) + '</p>' +
       (sosState.warnings && sosState.warnings.length ? '<p class="small">Note: these optional items could not be transferred and the office may ask you for them: ' + esc(sosState.warnings.join(', ')) + '.</p>' : '');
     h += '</div><div>';
-  } else if (sosState.phase === 'sending') {
-    h += '</div>' + sosProgressHTML() + '<div>';
   } else if (sosState.phase === 'error') {
     h += '<h3 style="color:#B3261E; margin:12px 0 6px;">The application could not be sent</h3>' +
       '<p>' + esc(sosState.error || 'Something went wrong while submitting.') + '</p>' +
@@ -2555,6 +2714,17 @@ Object.assign(I18N_ES, {
   'SOS asks for a new answer — complete the highlighted question to send your application.': 'SOS pide una respuesta nueva — completa la pregunta marcada para enviar tu solicitud.',
   'This application was sent to SOS and can no longer be edited or sent again.': 'Esta solicitud ya fue enviada a SOS y ya no puede editarse ni enviarse de nuevo.',
   'Sent on': 'Enviada el'
+});
+/* v1.16 — the send experience strings (EN/ES). */
+Object.assign(I18N_ES, {
+  'Application received': 'Solicitud recibida',
+  '. Your application is being submitted to Capitol Security through the official SOS system right now.': '. Tu solicitud se está enviando ahora mismo a Capitol Security a través del sistema oficial de SOS.',
+  'Warning: do not close the app until your employment application has been sent.': 'Advertencia: no cierres la aplicación hasta que se envíe tu solicitud de empleo.',
+  'The bar moves only as SOS completes each step — when it reaches 100%, your application has been sent.': 'La barra se mueve solo cuando SOS completa cada paso — cuando llega al 100%, tu solicitud ya se envió.',
+  'Submission not finished': 'Envío sin terminar',
+  'The app closed while your application was being submitted, so it has NOT been sent yet. Your answers are all saved — tap below to complete the submission.': 'La aplicación se cerró mientras tu solicitud se estaba enviando, así que aún NO se ha enviado. Tus respuestas están guardadas — toca abajo para completar el envío.',
+  'Complete the Submission': 'Completar el envío',
+  'Your employment application was sent to Capitol Security through SOS.': 'Tu solicitud de empleo fue enviada a Capitol Security a través de SOS.'
 });
 function applicationSent(){ return !!A.sentAt; }
 function firstIncompleteStep(){
@@ -2629,9 +2799,16 @@ function consentConfirm(){
 function doSendToSOS(){
   if (applicationSent()) return; /* v1.14: belt and suspenders — a sent application never starts a pass */
   sosState = {phase: 'sending', steps: {}, notes: [], confirmation: '', error: '', warnings: []};
+  /* v1.16: stamp the pending flag BEFORE the pass starts, so an
+     app closed mid-pass reopens with the submission detected as
+     pending (cleared only by __capSOSResult). */
+  A.sendPending = true; A.sendPendingAt = new Date().toISOString(); saveDraft();
   renderApply();
   const ok = bridge('sos', {data: JSON.stringify(sosPayload())});
   if (!ok) {
+    /* no native shell (browser preview): no pass ever started,
+       so no pending flag may survive either. */
+    A.sendPending = false; delete A.sendPendingAt; saveDraft();
     sosState.phase = 'idle'; renderApply();
     document.getElementById('pass-fallback').innerHTML =
       '<div class="note-box">You are viewing this in a browser. Inside the Capitol Security iPhone app, this button submits your application to SOS automatically in the background.</div>' +
@@ -2649,6 +2826,9 @@ window.__capSOSProgress = function(m){
 };
 window.__capSOSResult = function(m){
   if (!m) return;
+  /* v1.16: whatever the outcome, the pass is over — the pending
+     flag clears here and only here. */
+  if (A.sendPending) { A.sendPending = false; delete A.sendPendingAt; saveDraft(); }
   if (m.ok) {
     sosState.phase = 'sent';
     sosState.confirmation = m.confirmation || '';
@@ -2662,6 +2842,21 @@ window.__capSOSResult = function(m){
     A.sentAt = new Date().toISOString();
     A.sentConfirmation = m.confirmation || '';
     saveDraft();
+    /* v1.16: if the confirmation lands while the app sits in the
+       background, the applicant still hears it — a local
+       notification (the app's own notification channel, in
+       context, no server). Foreground results are already on
+       screen and need none. */
+    if (window.__capInBg || document.hidden) {
+      try {
+        notifyCall('notifySchedule', {
+          id: 'sos-sent-' + Date.now(), title: T('Application sent'),
+          body: T('Your employment application was sent to Capitol Security through SOS.') +
+            (m.confirmation ? ' ' + m.confirmation : ''),
+          ts: Date.now() + 1500
+        }, function(){});
+      } catch (e) {}
+    }
   } else {
     sosState.phase = 'error';
     sosState.error = m.error || 'The submission did not complete.';
@@ -2784,183 +2979,58 @@ function newApplication(){
 
 <script>
 /* ============================================================
-   WORK ZONE — v1.0 LOCAL MODE
-   Accounts, posts, clock records and reports live on this
-   device only (localStorage). A shared server for syncing
-   between devices is the next phase — see INFORME-V1.md.
+   WORK ZONE — v1.16 OPEN MODE (his order, INFORME §24)
+   The user section is GONE ("Delete user section in WORK —
+   we don't need that for now"): no sign-in screen, no
+   staff/client accounts, no account management,
+   no local-mode account texts. The Work Zone opens DIRECTLY
+   on its content, and every operational function it had —
+   posts, clock records, reports, credentials with expiry
+   reminders, shift reminders and quick incident reports —
+   stays intact and accessible, stored on this device only,
+   exactly as before. Records created from now on carry the
+   neutral device identity LOCAL_UID; older records (filed
+   under the removed accounts) still list and read normally.
+   The removed account code (login, roles, supervisor account
+   management, the biometric account lock, self-service
+   account deletion) is recoverable from the repo's git
+   history (v1.15 and earlier).
    ============================================================ */
 function uid(){ return 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
-function accounts(){ let a = read('cs_accounts', null); if (!a) { a = [{id: 'u-supervisor', name: 'Supervisor', user: 'admin', pass: 'Capitol2026', role: 'supervisor', postId: ''}]; store('cs_accounts', a); } return a; }
-function saveAccounts(a){ store('cs_accounts', a); }
 function posts(){ return read('cs_posts', []); }
 function savePosts(p){ store('cs_posts', p); }
 function reports(){ return read('cs_reports', []); }
 function clockRecs(){ return read('cs_clocks', []); }
 function postById(id){ return posts().find(p => p.id === id) || null; }
 function postName(id){ const p = postById(id); return p ? p.name : '—'; }
-function userById(id){ return accounts().find(a => a.id === id) || null; }
-function userName(id){ const u = userById(id); return u ? u.name : '—'; }
 function fmtDT(ts){ const d = new Date(ts); return d.toLocaleDateString('en-US') + ' · ' + d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}); }
-let session = read('cs_session', null);
+const LOCAL_UID = 'local';
 let wTab = 'reports';
 let wFilterPost = '';
+let wClockPost = '';
 let reportPhotos = [];
-function currentUser(){ if (!session) return null; return userById(session.userId); }
 
 function renderWork(){
   const root = $('#work-root');
-  const u = currentUser();
-  if (!u) { root.innerHTML = loginHTML() + sosPartnerHTML(); return; }
-  if (typeof bioLockApplies === 'function' && bioLockApplies() && !bioUnlocked) { root.innerHTML = lockHTML(u) + sosPartnerHTML(); return; }
-  if (u.role === 'supervisor') root.innerHTML = supervisorHTML(u) + sosPartnerHTML();
-  else if (u.role === 'guard') root.innerHTML = guardHTML(u) + sosPartnerHTML();
-  else root.innerHTML = clientHTML(u) + sosPartnerHTML();
+  root.innerHTML = workHomeHTML() + sosPartnerHTML();
   const prev = document.getElementById('gr-photos-preview');
   if (prev) prev.innerHTML = reportPhotos.map(p => '<img src="' + p + '" alt="Report photo">').join('');
   const qp = document.getElementById('qr-photo-preview');
-  if (qp && typeof quickPhoto !== 'undefined' && quickPhoto) qp.innerHTML = '<img src="' + quickPhoto + '" alt="Quick report photo">';
+  if (qp && quickPhoto) qp.innerHTML = '<img src="' + quickPhoto + '" alt="Quick report photo">';
 }
-function loginHTML(){
-  return '<h2 class="sec-title">Work Zone — Sign In</h2>' +
-    '<div class="card gold-top">' +
-    '<p class="small">For Capitol Security staff and clients. Accounts are created by the supervisor.</p>' +
-    '<label class="flabel" for="li-user">Username</label><input type="text" id="li-user" autocomplete="username">' +
-    '<label class="flabel" for="li-pass">Password</label><input type="password" id="li-pass" autocomplete="current-password">' +
-    '<div class="err" id="li-err">Invalid username or password.</div>' +
-    '<button class="btn btn-gold" onclick="doLogin()">Sign In</button>' +
-    '<p class="small" style="margin-top:8px;">Local mode: accounts and data stay only on this device.</p></div>';
-}
-function doLogin(){
-  const user = document.getElementById('li-user').value.trim();
-  const pass = document.getElementById('li-pass').value;
-  const acc = accounts().find(a => a.user.toLowerCase() === user.toLowerCase() && a.pass === pass);
-  if (!acc) { document.getElementById('li-err').classList.add('show'); return; }
-  session = {userId: acc.id}; store('cs_session', session);
-  bioUnlocked = true; /* a fresh password sign-in counts as unlocked for this foreground session */
-  reportPhotos = []; quickPhoto = ''; renderWork(); toast(T('Welcome, ') + acc.name + '.');
-}
-function doLogout(){ session = null; store('cs_session', null); bioUnlocked = false; reportPhotos = []; quickPhoto = ''; renderWork(); }
-/* ---------- Our Partner: SOS Online Solutions (v1.2 — content approved
-   by Erislandy word for word, see NOTAS-DISENO.md) ---------- */
-function sosPartnerHTML(){
-  return '<h2 class="sec-title">Our Partner</h2>' +
-    '<div class="card gold-top">' +
-    '<h3 class="metal-title" style="margin-bottom:8px;">Our Partner — Security Online Solutions</h3>' +
-    '<p>Security Online Solutions (SOS) is a proud partner of Capitol Security Services. Through its all-in-one platform and mobile application, SOS supports our team in carrying out essential operational functions — from employment applications and guard scheduling to live GPS patrol tracking, QR/NFC checkpoint verification, and incident reporting with photos — helping us deliver professional, accountable security services to every client.</p>' +
-    '<p class="small" style="margin-bottom:8px;">Get the SOS Guard app for iPhone:</p>' +
-    '<div style="display:flex; align-items:center; gap:12px;">' +
-      '<img src="img/sos-logo.jpg" alt="SOS Online Solutions logo" style="width:56px; height:56px; border-radius:14px; object-fit:cover; flex:none;">' +
-      '<button class="btn btn-navy" style="margin:0; flex:1;" onclick="openExt(\'https://apps.apple.com/us/app/app-sos-guard/id1494643829\')">Download on the App Store</button>' +
-    '</div></div>';
-}
-function panelHead(u, subtitle){
-  return '<div class="card gold-top" style="display:flex; align-items:center; gap:12px;">' +
+function workHomeHTML(){
+  let h = '<h2 class="sec-title">Work Zone</h2>' +
+    '<div class="card gold-top" style="display:flex; align-items:center; gap:12px;">' +
     '<img src="logo.png" style="width:46px;height:46px;border-radius:24%;border:2px solid var(--gold);object-fit:cover;" alt="Capitol Security seal">' +
-    '<div><div style="font-weight:800; color:var(--navy);">' + esc(u.name) + '</div>' +
-    '<span class="role-badge">' + esc(u.role) + '</span><div class="small" style="margin-top:4px;">' + esc(subtitle || '') + '</div></div>' +
-    '<button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="doLogout()">Sign Out</button></div>';
-}
-function reportCard(r, showGuard){
-  return '<div class="card"><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">' +
-    '<span class="rep-type ' + (r.type === 'Incident Report' ? 'rep-incident' : 'rep-patrol') + '">' + esc(r.type) + '</span>' +
-    '<b style="color:var(--navy);">' + esc(postName(r.postId)) + '</b></div>' +
-    '<p class="kv" style="margin-top:6px;">' + fmtDT(r.ts) + (showGuard ? ' · Officer: <b>' + esc(userName(r.userId)) + '</b>' : '') + '</p>' +
-    (r.notes ? '<p style="margin-top:4px;">' + esc(r.notes) + '</p>' : '') +
-    (r.photos && r.photos.length ? '<div class="thumb-row">' + r.photos.map(p => '<img src="' + p + '" alt="Report photo" onclick="openLBsrc(this.src)">').join('') + '</div>' : '') +
-    '</div>';
-}
-
-/* ---------- Guard ---------- */
-function guardHTML(u){
-  const post = postById(u.postId);
-  const myClocks = clockRecs().filter(c => c.userId === u.id).sort((a, b) => b.ts - a.ts);
-  const last = myClocks[0];
-  const clockedIn = last && last.kind === 'in';
-  let h = panelHead(u, post ? 'Post: ' + post.name : 'No post assigned');
-  if (!post) {
-    h += '<div class="note-box">You do not have a post assigned yet. Please contact your supervisor.</div>';
-  } else {
-    h += '<div class="card"><h3 class="metal-title">My Post</h3>' +
-      '<p style="margin:6px 0 0;"><b>' + esc(post.name) + '</b><br><span class="kv">' + esc(post.address || '') + '</span></p>' +
-      '<p class="kv" style="margin-top:8px;">Status: <b>' + (clockedIn ? 'Clocked IN since ' + fmtDT(last.ts) : 'Clocked OUT') + '</b></p>' +
-      (clockedIn
-        ? '<button class="btn btn-navy" onclick="doClock(\'out\')">Clock Out</button>'
-        : '<button class="btn btn-green" onclick="doClock(\'in\')">Clock In</button>') +
-      '<p class="small">Your time and, if available, your location are recorded with each clock action.</p></div>';
-    h += '<div class="card gold-top"><h3 class="metal-title">New Report</h3>' +
-      '<label class="flabel" for="gr-type">Report Type</label>' +
-      '<select id="gr-type"><option value="Patrol Report">Patrol Report</option><option value="Incident Report">Incident Report</option></select>' +
-      '<label class="flabel" for="gr-notes">Notes</label>' +
-      '<textarea id="gr-notes" placeholder="Describe the patrol or incident..."></textarea>' +
-      '<label class="flabel">Photos</label>' +
-      '<input type="file" id="gr-photos" accept="image/*" multiple onchange="reportPhotosChosen(this)">' +
-      '<div class="thumb-row" id="gr-photos-preview"></div>' +
-      '<button class="btn btn-gold" onclick="saveReport()">Send Report</button></div>';
-  }
-  const mine = reports().filter(r => r.userId === u.id).sort((a, b) => b.ts - a.ts);
-  h += '<h2 class="sec-title">My Reports</h2>' + (mine.length ? mine.map(r => reportCard(r, false)).join('') : '<p class="small">No reports yet.</p>');
-  if (myClocks.length) {
-    h += '<h2 class="sec-title">My Clock History</h2><div class="card"><table class="clocks">' +
-      myClocks.slice(0, 10).map(c => '<tr><td><b>' + (c.kind === 'in' ? 'IN' : 'OUT') + '</b></td><td>' + fmtDT(c.ts) + '</td><td class="kv">' + (c.lat != null ? c.lat + ', ' + c.lng : 'No location') + '</td></tr>').join('') +
-      '</table></div>';
-  }
-  h += quickCardHTML(u) + credCardHTML(u) + shiftCardHTML(u) + remindersCardHTML(u) + myAccountHTML(u);
-  return h;
-}
-function doClock(kind){
-  const u = currentUser(); if (!u || !u.postId) { toast('No post assigned.'); return; }
-  const rec = {id: uid(), userId: u.id, postId: u.postId, kind: kind, ts: Date.now(), lat: null, lng: null};
-  const save = () => { const all = clockRecs(); all.push(rec); store('cs_clocks', all); renderWork(); toast(kind === 'in' ? 'Clocked IN.' : 'Clocked OUT.'); };
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      p => { rec.lat = Math.round(p.coords.latitude * 1e5) / 1e5; rec.lng = Math.round(p.coords.longitude * 1e5) / 1e5; save(); },
-      () => save(), {timeout: 4000, maximumAge: 60000});
-  } else save();
-}
-function reportPhotosChosen(input){
-  const files = Array.from(input.files || []).slice(0, 4);
-  reportPhotos = [];
-  if (!files.length) return;
-  let pending = files.length;
-  files.forEach(f => fileToDataURL(f, 900, d => { reportPhotos.push(d); if (--pending === 0) renderWork(); }));
-}
-function saveReport(){
-  const u = currentUser(); if (!u) return;
-  const type = document.getElementById('gr-type').value;
-  const notes = document.getElementById('gr-notes').value.trim();
-  if (!notes && !reportPhotos.length) { toast('Write the report or attach at least one photo.'); return; }
-  const all = reports();
-  all.push({id: uid(), userId: u.id, postId: u.postId, type: type, notes: notes, photos: reportPhotos.slice(), ts: Date.now()});
-  store('cs_reports', all);
-  reportPhotos = []; renderWork(); toast('Report sent.');
-}
-
-/* ---------- Client ---------- */
-function clientHTML(u){
-  const post = postById(u.postId);
-  let h = panelHead(u, post ? 'Your property: ' + post.name : 'No property linked');
-  if (!post) {
-    h += '<div class="note-box">Your account is not linked to a property yet. Please contact Capitol Security.</div>';
-    h += myAccountHTML(u);
-    return h;
-  }
-  h += '<div class="card"><h3 class="metal-title">' + esc(post.name) + '</h3><p class="kv">' + esc(post.address || '') + '</p></div>';
-  const list = reports().filter(r => r.postId === post.id).sort((a, b) => b.ts - a.ts);
-  h += '<h2 class="sec-title">Service Reports</h2>' +
-    (list.length ? list.map(r => reportCard(r, true)).join('') : '<p class="small">No reports for your property yet.</p>');
-  h += myAccountHTML(u);
-  return h;
-}
-
-/* ---------- Supervisor ---------- */
-function supervisorHTML(u){
-  let h = panelHead(u, 'Full access — local mode');
+    '<div><div style="font-weight:800; color:var(--navy);">Capitol Security — Work Zone</div>' +
+    '<div class="small" style="margin-top:4px;">Posts, reports and records — stored only on this device.</div></div></div>';
   h += '<div class="wtabs">' +
-    ['reports', 'clocks', 'posts', 'accounts'].map(t =>
+    ['reports', 'clocks', 'posts'].map(t =>
       '<button class="' + (wTab === t ? 'sel' : '') + '" onclick="setWTab(\'' + t + '\')">' +
-      {reports: 'Reports', clocks: 'Clock Records', posts: 'Posts', accounts: 'Accounts'}[t] + '</button>').join('') + '</div>' +
+      {reports: 'Reports', clocks: 'Clock Records', posts: 'Posts'}[t] + '</button>').join('') + '</div>' +
     '<div id="wtab-body">' + wtabHTML() + '</div>';
-  h += quickCardHTML(u) + credCardHTML(u) + shiftCardHTML(u) + remindersCardHTML(u) + myAccountHTML(u);
+  h += clockCardHTML() + reportFormHTML() +
+    quickCardHTML() + credCardHTML() + shiftCardHTML() + remindersCardHTML();
   return h;
 }
 function setWTab(t){ wTab = t; renderWork(); }
@@ -2975,149 +3045,156 @@ function wtabHTML(){
   if (wTab === 'clocks') {
     const list = clockRecs().slice().sort((a, b) => b.ts - a.ts);
     if (!list.length) return '<p class="small">No clock records yet.</p>';
-    return '<div class="card"><table class="clocks"><tr><th>Officer</th><th>Post</th><th></th><th>When</th><th>Location</th></tr>' +
-      list.map(c => '<tr><td>' + esc(userName(c.userId)) + '</td><td>' + esc(postName(c.postId)) + '</td><td><b>' + (c.kind === 'in' ? 'IN' : 'OUT') + '</b></td><td>' + fmtDT(c.ts) + '</td><td class="kv">' + (c.lat != null ? c.lat + ', ' + c.lng : '—') + '</td></tr>').join('') +
+    return '<div class="card"><table class="clocks"><tr><th>Post</th><th></th><th>When</th><th>Location</th></tr>' +
+      list.map(c => '<tr><td>' + esc(postName(c.postId)) + '</td><td><b>' + (c.kind === 'in' ? 'IN' : 'OUT') + '</b></td><td>' + fmtDT(c.ts) + '</td><td class="kv">' + (c.lat != null ? c.lat + ', ' + c.lng : '—') + '</td></tr>').join('') +
       '</table></div>';
   }
-  if (wTab === 'posts') {
-    return '<div class="card gold-top"><h3 class="metal-title">New Post / Property</h3>' +
-      '<label class="flabel" for="np-name">Name</label><input type="text" id="np-name" placeholder="Ex. Doral Warehouse — Night Patrol">' +
-      '<label class="flabel" for="np-addr">Address</label><input type="text" id="np-addr">' +
-      '<button class="btn btn-gold" onclick="supCreatePost()">Create Post</button></div>' +
-      posts().map(p => '<div class="card"><b style="color:var(--navy);">' + esc(p.name) + '</b><br><span class="kv">' + esc(p.address || '') + '</span>' +
-        '<button class="btn btn-red" onclick="supDeletePost(\'' + p.id + '\')">Delete Post</button></div>').join('');
-  }
-  /* accounts */
-  const postOpts = '<option value="">— None —</option>' + posts().map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
-  return '<div class="card gold-top"><h3 class="metal-title">New Account</h3>' +
-    '<label class="flabel" for="na-name">Full Name</label><input type="text" id="na-name">' +
-    '<label class="flabel" for="na-user">Username</label><input type="text" id="na-user" autocomplete="off">' +
-    '<label class="flabel" for="na-pass">Password</label><input type="text" id="na-pass" autocomplete="off">' +
-    '<label class="flabel" for="na-role">Role</label><select id="na-role"><option value="guard">Guard</option><option value="client">Client</option><option value="supervisor">Supervisor</option></select>' +
-    '<label class="flabel" for="na-post">Assigned Post / Property (guard &amp; client)</label><select id="na-post">' + postOpts + '</select>' +
-    '<button class="btn btn-gold" onclick="supCreateAccount()">Create Account</button></div>' +
-    accounts().map(a => '<div class="card"><b style="color:var(--navy);">' + esc(a.name) + '</b> <span class="role-badge">' + esc(a.role) + '</span><br>' +
-      '<span class="kv">User: <b>' + esc(a.user) + '</b>' + (a.postId ? ' · Post: <b>' + esc(postName(a.postId)) + '</b>' : '') + '</span>' +
-      (a.id !== currentUser().id ? '<button class="btn btn-red" onclick="supDeleteAccount(\'' + a.id + '\')">Delete Account</button>' : '') + '</div>').join('') +
-    '<div class="card"><h3 class="metal-title">Change My Password</h3>' +
-    '<label class="flabel" for="pw-cur">Current Password</label><input type="password" id="pw-cur">' +
-    '<label class="flabel" for="pw-new">New Password</label><input type="password" id="pw-new">' +
-    '<button class="btn btn-navy" onclick="supChangePass()">Change Password</button></div>';
+  /* posts */
+  return '<div class="card gold-top"><h3 class="metal-title">New Post / Property</h3>' +
+    '<label class="flabel" for="np-name">Name</label><input type="text" id="np-name" placeholder="Ex. Doral Warehouse — Night Patrol">' +
+    '<label class="flabel" for="np-addr">Address</label><input type="text" id="np-addr">' +
+    '<button class="btn btn-gold" onclick="createPost()">Create Post</button></div>' +
+    posts().map(p => '<div class="card"><b style="color:var(--navy);">' + esc(p.name) + '</b><br><span class="kv">' + esc(p.address || '') + '</span>' +
+      '<button class="btn btn-red" onclick="deletePost(\'' + p.id + '\')">Delete Post</button></div>').join('');
 }
-function supCreatePost(){
+function createPost(){
   const name = document.getElementById('np-name').value.trim();
   const addr = document.getElementById('np-addr').value.trim();
   if (!name) { toast('Give the post a name.'); return; }
   const all = posts(); all.push({id: uid(), name: name, address: addr}); savePosts(all);
   renderWork(); toast('Post created.');
 }
-function supDeletePost(id){
+function deletePost(id){
   if (!confirm(T('Delete this post? Reports already filed will keep the post name blank.'))) return;
   savePosts(posts().filter(p => p.id !== id)); renderWork();
 }
-function supCreateAccount(){
-  const name = document.getElementById('na-name').value.trim();
-  const user = document.getElementById('na-user').value.trim();
-  const pass = document.getElementById('na-pass').value;
-  const role = document.getElementById('na-role').value;
-  const postId = document.getElementById('na-post').value;
-  if (!name || !user || !pass) { toast('Name, username and password are required.'); return; }
-  const all = accounts();
-  if (all.some(a => a.user.toLowerCase() === user.toLowerCase())) { toast('That username already exists.'); return; }
-  all.push({id: uid(), name: name, user: user, pass: pass, role: role, postId: role === 'supervisor' ? '' : postId});
-  saveAccounts(all); renderWork(); toast(T('Account created for ') + name + '.');
+function reportCard(r, showGuard){
+  return '<div class="card"><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">' +
+    '<span class="rep-type ' + (r.type === 'Incident Report' ? 'rep-incident' : 'rep-patrol') + '">' + esc(r.type) + '</span>' +
+    '<b style="color:var(--navy);">' + esc(postName(r.postId)) + '</b></div>' +
+    '<p class="kv" style="margin-top:6px;">' + fmtDT(r.ts) + (showGuard && r.byName ? ' · Officer: <b>' + esc(r.byName) + '</b>' : '') + '</p>' +
+    (r.notes ? '<p style="margin-top:4px;">' + esc(r.notes) + '</p>' : '') +
+    (r.photos && r.photos.length ? '<div class="thumb-row">' + r.photos.map(p => '<img src="' + p + '" alt="Report photo" onclick="openLBsrc(this.src)">').join('') + '</div>' : '') +
+    '</div>';
 }
-function supDeleteAccount(id){
-  if (!confirm(T('Delete this account?'))) return;
-  if (typeof deleteUserData === 'function') deleteUserData(id);
-  saveAccounts(accounts().filter(a => a.id !== id)); renderWork();
+
+/* ---------- Clock in / out ---------- */
+function clockCardHTML(){
+  const list = posts();
+  if (!list.length) {
+    return '<div class="card"><h3 class="metal-title">Clock In / Out</h3>' +
+      '<div class="note-box">There are no posts yet. Create a post first (Posts tab above) to clock in or out.</div></div>';
+  }
+  if (!wClockPost || !postById(wClockPost)) wClockPost = list[0].id;
+  const post = postById(wClockPost);
+  const myClocks = clockRecs().filter(c => c.postId === post.id).sort((a, b) => b.ts - a.ts);
+  const last = myClocks[0];
+  const clockedIn = last && last.kind === 'in';
+  return '<div class="card"><h3 class="metal-title">Clock In / Out</h3>' +
+    '<label class="flabel" for="clock-post">Post</label>' +
+    '<select id="clock-post" onchange="wClockPost=this.value; renderWork();">' +
+    list.map(p => '<option value="' + p.id + '"' + (p.id === post.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>' +
+    '<p class="kv" style="margin-top:8px;">Status: <b>' + (clockedIn ? 'Clocked IN since ' + fmtDT(last.ts) : 'Clocked OUT') + '</b></p>' +
+    (clockedIn
+      ? '<button class="btn btn-navy" onclick="doClock(\'out\')">Clock Out</button>'
+      : '<button class="btn btn-green" onclick="doClock(\'in\')">Clock In</button>') +
+    '<p class="small">Your time and, if available, your location are recorded with each clock action.</p></div>';
 }
-function supChangePass(){
-  const u = currentUser();
-  const cur = document.getElementById('pw-cur').value;
-  const nw = document.getElementById('pw-new').value;
-  if (cur !== u.pass) { toast('Current password is incorrect.'); return; }
-  if (!nw || nw.length < 6) { toast('New password must have at least 6 characters.'); return; }
-  const all = accounts(); const me = all.find(a => a.id === u.id); me.pass = nw; saveAccounts(all);
-  toast('Password changed.');
+function doClock(kind){
+  if (!wClockPost || !postById(wClockPost)) { toast('Create a post first.'); return; }
+  const rec = {id: uid(), userId: LOCAL_UID, postId: wClockPost, kind: kind, ts: Date.now(), lat: null, lng: null};
+  const save = () => { const all = clockRecs(); all.push(rec); store('cs_clocks', all); renderWork(); toast(kind === 'in' ? 'Clocked IN.' : 'Clocked OUT.'); };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      p => { rec.lat = Math.round(p.coords.latitude * 1e5) / 1e5; rec.lng = Math.round(p.coords.longitude * 1e5) / 1e5; save(); },
+      () => save(), {timeout: 4000, maximumAge: 60000});
+  } else save();
+}
+
+/* ---------- New report ---------- */
+function reportFormHTML(){
+  const list = posts();
+  let h = '<div class="card gold-top"><h3 class="metal-title">New Report</h3>';
+  if (!list.length) {
+    return h + '<div class="note-box">There are no posts yet. Create a post first (Posts tab above) to file a report.</div></div>';
+  }
+  return h +
+    '<label class="flabel" for="gr-post">Post</label>' +
+    '<select id="gr-post">' + list.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select>' +
+    '<label class="flabel" for="gr-type">Report Type</label>' +
+    '<select id="gr-type"><option value="Patrol Report">Patrol Report</option><option value="Incident Report">Incident Report</option></select>' +
+    '<label class="flabel" for="gr-notes">Notes</label>' +
+    '<textarea id="gr-notes" placeholder="Describe the patrol or incident..."></textarea>' +
+    '<label class="flabel">Photos</label>' +
+    '<input type="file" id="gr-photos" accept="image/*" multiple onchange="reportPhotosChosen(this)">' +
+    '<div class="thumb-row" id="gr-photos-preview"></div>' +
+    '<button class="btn btn-gold" onclick="saveReport()">Send Report</button></div>';
+}
+function reportPhotosChosen(input){
+  const files = Array.from(input.files || []).slice(0, 4);
+  reportPhotos = [];
+  if (!files.length) return;
+  let pending = files.length;
+  files.forEach(f => fileToDataURL(f, 900, d => { reportPhotos.push(d); if (--pending === 0) renderWork(); }));
+}
+function saveReport(){
+  const postId = (document.getElementById('gr-post') || {}).value || '';
+  if (!postId) { toast('Create a post first.'); return; }
+  const type = document.getElementById('gr-type').value;
+  const notes = document.getElementById('gr-notes').value.trim();
+  if (!notes && !reportPhotos.length) { toast('Write the report or attach at least one photo.'); return; }
+  const all = reports();
+  all.push({id: uid(), userId: LOCAL_UID, postId: postId, type: type, notes: notes, photos: reportPhotos.slice(), ts: Date.now()});
+  store('cs_reports', all);
+  reportPhotos = []; renderWork(); toast('Report sent.');
+}
+
+/* ---------- Our Partner: SOS Online Solutions (v1.2 — content approved
+   by Erislandy word for word, see NOTAS-DISENO.md) ---------- */
+function sosPartnerHTML(){
+  return '<h2 class="sec-title">Our Partner</h2>' +
+    '<div class="card gold-top">' +
+    '<h3 class="metal-title" style="margin-bottom:8px;">Our Partner — Security Online Solutions</h3>' +
+    '<p>Security Online Solutions (SOS) is a proud partner of Capitol Security Services. Through its all-in-one platform and mobile application, SOS supports our team in carrying out essential operational functions — from employment applications and guard scheduling to live GPS patrol tracking, QR/NFC checkpoint verification, and incident reporting with photos — helping us deliver professional, accountable security services to every client.</p>' +
+    '<p class="small" style="margin-bottom:8px;">Get the SOS Guard app for iPhone:</p>' +
+    '<div style="display:flex; align-items:center; gap:12px;">' +
+      '<img src="img/sos-logo.jpg" alt="SOS Online Solutions logo" style="width:56px; height:56px; border-radius:14px; object-fit:cover; flex:none;">' +
+      '<button class="btn btn-navy" style="margin:0; flex:1;" onclick="openExt(\'https://apps.apple.com/us/app/app-sos-guard/id1494643829\')">Download on the App Store</button>' +
+    '</div></div>';
 }
 
 /* ============================================================
-   v1.3 — WORK ZONE NATIVE FEATURES (App Store reinforcement)
-   1) Biometric lock (Face ID / Touch ID) via the native shell
-      (LAContext). The password remains the fallback — and the
-      only route when the device has no biometrics.
-   2) LOCAL notifications via the native shell
+   WORK ZONE DEVICE FEATURES (kept from v1.3, account-free)
+   1) LOCAL notifications via the native shell
       (UNUserNotificationCenter): credential-expiry reminders
       (30 / 7 / 1 / 0 days before, 9:00 AM) and one-time shift
       reminders. No server, no APNs. The app keeps a registry of
-      what it scheduled (cs_reminders) so each user sees and can
-      cancel their own; scheduling only registers after the
-      native side confirms (permission asked in context there).
-   3) Quick incident reports: photo + note + automatic stamp,
+      what it scheduled (cs_reminders) so they can be listed and
+      cancelled; scheduling only registers after the native
+      side confirms (permission asked in context there).
+   2) Quick incident reports: photo + note + automatic stamp,
       stored ONLY on this device (cs_quick), never sent.
-   4) Full self-service account deletion (cs_accounts + the
-      user's quick reports, credentials, reminders — with their
-      native notifications cancelled — filed reports and clock
-      records), double-confirmed; the ONLY supervisor account on
-      the device cannot be deleted (the app would be left with
-      no supervisor).
+   The v1.3 biometric account lock and self-service account
+   deletion left with the account system in v1.16 (see the
+   header note above); the native shell's biometric replies
+   are answered by inert stubs below so nothing dangles.
    ============================================================ */
 
-/* ---------- 1) Biometric lock ---------- */
-let bioState = { checked: false, available: false, type: 'none' };
-let bioUnlocked = false;
-let bioPending = null;
-function bioLockApplies(){
-  return bioState.checked && bioState.available && read('cs_bio_lock', true) !== false;
-}
-window.__capBioStatus = function(m){
-  bioState = { checked: true, available: !!(m && m.available), type: (m && m.type) || 'none' };
-  const wv = document.getElementById('view-work');
-  if (wv && wv.classList.contains('active')) renderWork();
-};
-window.__capBioResult = function(m){
-  if (bioPending) { const p = bioPending; bioPending = null; p(!!(m && m.ok)); }
-};
+/* ---------- Native-shell stubs (the account lock is gone) ---------- */
+window.__capBioStatus = function(){};
+window.__capBioResult = function(){};
 window.__capAppState = function(state){
-  if (state === 'background') bioUnlocked = false;
+  /* also the send experience's background flag (v1.16): a pass
+     that confirms while the app is in the background raises a
+     local "Application sent" notification — see __capSOSResult. */
+  window.__capInBg = (state === 'background');
   if (state === 'foreground') {
     const wv = document.getElementById('view-work');
     if (wv && wv.classList.contains('active')) renderWork();
   }
 };
-function lockHTML(u){
-  const kind = bioState.type === 'face' ? 'Face ID' : 'Touch ID';
-  return '<h2 class="sec-title">Work Zone — Locked</h2>' +
-    '<div class="card gold-top" style="text-align:center;">' +
-    '<div class="lock-ico">&#128272;</div>' +
-    '<h3 class="metal-title">Work Zone Locked</h3>' +
-    '<p>Signed in as <b>' + esc(u.name) + '</b>. Unlock with ' + kind + ' to continue.</p>' +
-    '<button class="btn btn-gold" onclick="bioUnlock()">Unlock with ' + kind + '</button>' +
-    '<label class="flabel" for="lk-pass" style="text-align:left;">Or use your password</label>' +
-    '<input type="password" id="lk-pass" autocomplete="current-password">' +
-    '<div class="err" id="lk-err">Incorrect password.</div>' +
-    '<button class="btn btn-navy" onclick="bioPassUnlock()">Unlock with Password</button>' +
-    '<button class="btn btn-ghost" onclick="doLogout()">Sign Out</button></div>';
-}
-function bioUnlock(){
-  bioPending = function(ok){
-    if (ok) { bioUnlocked = true; renderWork(); toast('Unlocked.'); }
-    else toast('Biometric unlock did not complete. Use your password.');
-  };
-  if (!bridge('bioAuth', { reason: 'Unlock the Capitol Security Work Zone' })) {
-    bioPending = null;
-    toast('Biometrics are not available here. Use your password.');
-  }
-}
-function bioPassUnlock(){
-  const u = currentUser(); if (!u) return;
-  const v = document.getElementById('lk-pass').value;
-  if (v === u.pass) { bioUnlocked = true; renderWork(); toast('Unlocked.'); }
-  else document.getElementById('lk-err').classList.add('show');
-}
 
-/* ---------- 2) Local notifications ---------- */
+/* ---------- Local notifications ---------- */
 function notifSupported(){
   return !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bridge);
 }
@@ -3153,8 +3230,8 @@ function cancelReminder(id, silent){
   notifyCall('notifyCancel', { id: id }, function(){});
   if (!silent) { renderWork(); toast('Reminder cancelled.'); }
 }
-function remindersCardHTML(u){
-  const mine = reminders().filter(r => r.userId === u.id).sort((a, b) => a.ts - b.ts);
+function remindersCardHTML(){
+  const mine = reminders().slice().sort((a, b) => a.ts - b.ts);
   return '<div class="card"><h3 class="metal-title">My Reminders</h3>' +
     (mine.length ? mine.map(r => '<div class="rem-row"><div style="flex:1;"><b>' + esc(r.label) + '</b><br><span class="kv">' + fmtDT(r.ts) + '</span></div>' +
       '<button class="btn btn-red rem-x" onclick="cancelReminder(\'' + r.id + '\')">Cancel</button></div>').join('')
@@ -3165,8 +3242,8 @@ function remindersCardHTML(u){
 /* ---------- Credentials with expiry reminders ---------- */
 function credentials(){ return read('cs_credentials', []); }
 function saveCredentials(c){ store('cs_credentials', c); }
-function credCardHTML(u){
-  const mine = credentials().filter(c => c.userId === u.id);
+function credCardHTML(){
+  const mine = credentials();
   return '<div class="card gold-top"><h3 class="metal-title">My Credentials</h3>' +
     '<p class="small">Register a license or certification and the app will remind you on this device before it expires (30, 7 and 1 day before, and on the day).</p>' +
     mine.map(c => '<div class="rem-row"><div style="flex:1;"><b>' + esc(c.name) + '</b><br><span class="kv">Expires: ' + esc(c.expiration) + '</span></div>' +
@@ -3178,12 +3255,11 @@ function credCardHTML(u){
     '<button class="btn btn-gold" onclick="saveCredential()">Save Credential &amp; Reminders</button></div>';
 }
 function saveCredential(){
-  const u = currentUser(); if (!u) return;
   const name = document.getElementById('wc-name').value.trim();
   const exp = normalizeDateStr(document.getElementById('wc-exp').value.trim());
   if (!name) { toast('Give the credential a name.'); return; }
   if (!parseDateStr(exp)) { toast('Enter a valid expiration date (mm/dd/yyyy).'); return; }
-  const cred = { id: uid(), userId: u.id, name: name, expiration: exp };
+  const cred = { id: uid(), userId: LOCAL_UID, name: name, expiration: exp };
   const all = credentials(); all.push(cred); saveCredentials(all);
   renderWork();
   scheduleCredentialReminders(cred);
@@ -3210,7 +3286,7 @@ function deleteCredential(id){
 }
 
 /* ---------- Shift reminders ---------- */
-function shiftCardHTML(u){
+function shiftCardHTML(){
   return '<div class="card"><h3 class="metal-title">Shift Reminder</h3>' +
     '<p class="small">Set a one-time reminder on this device for an upcoming shift.</p>' +
     '<label class="flabel" for="sr-date">Date</label>' +
@@ -3221,7 +3297,6 @@ function shiftCardHTML(u){
     '<button class="btn btn-navy" onclick="saveShiftReminder()">Set Reminder</button></div>';
 }
 function saveShiftReminder(){
-  const u = currentUser(); if (!u) return;
   const d = parseDateStr(normalizeDateStr(document.getElementById('sr-date').value.trim()));
   const time = document.getElementById('sr-time').value;
   const note = document.getElementById('sr-note').value.trim();
@@ -3232,7 +3307,7 @@ function saveShiftReminder(){
   const id = 'shift-' + uid();
   notifyCall('notifySchedule', { id: id, title: 'Shift reminder', body: note || 'Your shift is coming up.', ts: when }, function(res){
     if (res && res.ok) {
-      addReminder({ id: id, userId: u.id, label: (note || 'Shift') + ' — ' + fmtDT(when), ts: when });
+      addReminder({ id: id, userId: LOCAL_UID, label: (note || 'Shift') + ' — ' + fmtDT(when), ts: when });
       renderWork(); toast('Reminder set.');
     } else if (res && res.error === 'denied') {
       toast('Notifications are off for this app. Enable them in iPhone Settings to use reminders.');
@@ -3242,13 +3317,11 @@ function saveShiftReminder(){
   });
 }
 
-/* ---------- 3) Quick incident reports (device-only) ---------- */
+/* ---------- Quick incident reports (device-only) ---------- */
 let quickPhoto = '';
 function quickReports(){ return read('cs_quick', []); }
-function quickCardHTML(u){
-  const mine = quickReports()
-    .filter(r => u.role === 'supervisor' ? true : r.userId === u.id)
-    .sort((a, b) => b.ts - a.ts);
+function quickCardHTML(){
+  const mine = quickReports().slice().sort((a, b) => b.ts - a.ts);
   return '<div class="card gold-top"><h3 class="metal-title">Quick Incident Report</h3>' +
     '<p class="small">A fast on-device log: photo, note and automatic date &amp; time. Saved ONLY on this device — it is not sent to the office or to any server from here.</p>' +
     '<label class="flabel">Photo</label>' +
@@ -3275,11 +3348,10 @@ function quickPhotoChosen(input){
   });
 }
 function saveQuickReport(){
-  const u = currentUser(); if (!u) return;
   const note = document.getElementById('qr-note').value.trim();
   if (!note && !quickPhoto) { toast('Write a note or attach a photo.'); return; }
   const all = quickReports();
-  all.push({ id: uid(), userId: u.id, byName: u.name, postId: u.postId || '', notes: note, photo: quickPhoto, ts: Date.now() });
+  all.push({ id: uid(), userId: LOCAL_UID, byName: '', postId: '', notes: note, photo: quickPhoto, ts: Date.now() });
   store('cs_quick', all);
   quickPhoto = ''; renderWork(); toast('Quick report saved on this device.');
 }
@@ -3288,49 +3360,9 @@ function deleteQuickReport(id){
   store('cs_quick', quickReports().filter(r => r.id !== id)); renderWork();
 }
 
-/* ---------- 4) Account deletion (self-service, complete) ---------- */
-function myAccountHTML(u){
-  return '<div class="card"><h3 class="metal-title">My Account</h3>' +
-    '<p class="kv">Signed in as <b>' + esc(u.name) + '</b> · User: <b>' + esc(u.user) + '</b> · Role: <b>' + esc(u.role) + '</b></p>' +
-    '<div id="del-zone">' +
-    '<button class="btn btn-red" onclick="deleteAccountAsk()">Delete My Account</button>' +
-    '<p class="small">Deleting your account erases it and your data from this device. It cannot be undone.</p>' +
-    '</div></div>';
-}
-function deleteAccountAsk(){
-  const u = currentUser(); if (!u) return;
-  if (u.role === 'supervisor' && accounts().filter(a => a.role === 'supervisor').length <= 1) {
-    document.getElementById('del-zone').innerHTML =
-      '<div class="note-box">This is the only supervisor account on this device, so it cannot be deleted — the app would be left with no supervisor. Create another supervisor account first.</div>' +
-      '<button class="btn btn-ghost" onclick="renderWork()">Back</button>';
-    return;
-  }
-  document.getElementById('del-zone').innerHTML =
-    '<div class="note-box"><b>This is permanent.</b> Your account, your quick incident reports, your credentials and your reminders will be erased from this device. Your filed reports and clock records on this device will be erased too.</div>' +
-    '<button class="btn btn-red" onclick="deleteAccountConfirm()">Yes — Delete Everything</button>' +
-    '<button class="btn btn-ghost" onclick="renderWork()">Cancel</button>';
-}
-function deleteUserData(userId){
-  reminders().filter(r => r.userId === userId).forEach(r => notifyCall('notifyCancel', { id: r.id }, function(){}));
-  store('cs_reminders', reminders().filter(r => r.userId !== userId));
-  store('cs_quick', quickReports().filter(r => r.userId !== userId));
-  saveCredentials(credentials().filter(c => c.userId !== userId));
-  store('cs_reports', reports().filter(r => r.userId !== userId));
-  store('cs_clocks', clockRecs().filter(c => c.userId !== userId));
-}
-function deleteAccountConfirm(){
-  const u = currentUser(); if (!u) return;
-  deleteUserData(u.id);
-  saveAccounts(accounts().filter(a => a.id !== u.id));
-  session = null; store('cs_session', null);
-  bioUnlocked = false; reportPhotos = []; quickPhoto = '';
-  renderWork();
-  toast('Your account and data were deleted from this device.');
-}
-
 /* ================= Init ================= */
 showView('home');
-try { bridge('bioStatus'); } catch (e) {}
+try { localStorage.removeItem('cs_session'); } catch (e) {} /* v1.16: no sessions exist anymore */
 try { document.getElementById('cal-pop').addEventListener('click', function(e){ if (e.target === this) calClose(); }); } catch (e) {}
 </script>
 </body>

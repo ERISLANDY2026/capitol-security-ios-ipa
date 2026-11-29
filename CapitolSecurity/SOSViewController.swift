@@ -19,9 +19,44 @@ import WebKit
 /// Si SOS cambia, rechaza o no confirma, el motor lo reporta como error
 /// concreto (paso/campo) y el borrador del clon queda intacto para
 /// reintentar sin rellenar.
-class SOSBackgroundRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+class SOSBackgroundRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler, WKUIDelegate {
 
     static let sosURL = URL(string: "https://my.securityonlinesolutions.com#/employmentApplication/6ef6ec2d6b315206254897a74ab8374a77")!
+
+    // MARK: - Captura de medios de la página (cámara / micrófono)
+
+    /// v1.16 — POLÍTICA DE CAPTURA DE MEDIOS (PUNTO ÚNICO DE DECISIÓN,
+    /// INFORME §24). El panel «Take Photo» de SOS pide la cámara en vivo
+    /// (getUserMedia) al abrirse, y WKWebView trasladaba esa pregunta al
+    /// aplicante — «Allow "my.securityonlinesolutions.com" to use your
+    /// camera?» — a mitad del pase que debe ser invisible. El aplicante
+    /// NUNCA usa la cámara de SOS: su foto ya viene de la app de Capitol
+    /// y el motor la inyecta por la opción de subida del panel. Por eso
+    /// la app responde la petición ELLA MISMA con esta política, sin
+    /// mostrar aviso alguno: DENEGAR. Sin cámara en vivo, el panel cae
+    /// a su opción de subida — exactamente la que el motor usa desde la
+    /// v1.10. Si la página real algún día exigiera la cámara en vivo,
+    /// el arreglo es UNA línea: cambiar esta constante a `.grant`
+    /// (concedería en silencio; tampoco aparecería aviso).
+    static let sosMediaCaptureDecision: WKPermissionDecision = .deny
+
+    /// Delegado de captura de medios de WKWebView (iOS 15+): se invoca
+    /// ANTES de que WebKit pregunte al usuario, y responder aquí hace
+    /// que el aviso del sistema nunca exista.
+    func webView(_ webView: WKWebView,
+                 requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        // Este WebView oculto solo carga SOS: para su origen manda la
+        // política de arriba; cualquier otro origen también se deniega
+        // (nada en este corredor necesita cámara ni micrófono).
+        if origin.host == SOSBackgroundRunner.sosURL.host {
+            decisionHandler(SOSBackgroundRunner.sosMediaCaptureDecision)
+        } else {
+            decisionHandler(.deny)
+        }
+    }
 
     private static var current: SOSBackgroundRunner?
 
@@ -64,6 +99,7 @@ class SOSBackgroundRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandle
         let wv = WKWebView(frame: CGRect(x: 0, y: hostView.bounds.height + 400, width: 390, height: 844),
                            configuration: config)
         wv.navigationDelegate = self
+        wv.uiDelegate = self
         wv.isUserInteractionEnabled = false
         hostView.addSubview(wv)
         webView = wv
