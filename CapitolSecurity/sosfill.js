@@ -1,4 +1,4 @@
-/* Capitol Security — SOS BACKGROUND fill engine (v1.10).
+/* Capitol Security — SOS BACKGROUND fill engine (v1.11).
    Injected by the native shell into a HIDDEN WKWebView that loads the REAL
    SOS employment application (my.securityonlinesolutions.com). The applicant
    never sees this page: they filled the app's clone form and tapped "Send".
@@ -221,7 +221,7 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.10)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.11)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
@@ -1819,6 +1819,7 @@
   var DL_PHOTO_MISSING = false;
   var DL_PHOTO_DUMPED = false;
   var DL_PHOTO_TRIES = 0;
+  var DL_NOCARD_LOGGED = false;
 
   function photoFlagPresent() {
     return flagTexts().some(function (t) { return /photo is required/i.test(t); });
@@ -1872,26 +1873,59 @@
     });
   }
 
+  function dlCardPhotoControlPresent() {
+    /* v1.11 — does this step present a CARD photo control at
+       all? A file input with license/card context (and NOT the
+       profile block's panel input), an upload component or
+       dropzone inside the DL block's scope, or a "Take Photo"
+       control inside the DL block that is NOT the Credentials
+       Information (profile) button. The v1.10 gate let the hunt
+       run on the profile step because the credentials component
+       that dlBlockEl() locates CONTAINS the profile block, whose
+       "Take Photo" text and button are the SELFIE's — the hunt
+       chased them, dumped the whole DL block's HTML and told the
+       report nothing the profile flow did not settle better. */
+    var prof = null;
+    try { prof = profileBlockEl(); } catch (e) { prof = null; }
+    var block = dlBlockEl();
+    var inputs = all('input[type=file]');
+    for (var i = 0; i < inputs.length; i++) {
+      if (prof && prof.contains(inputs[i])) continue;
+      if (photoCtxScore(inputs[i], block) >= 2) return true;
+    }
+    if (block && block !== prof) {
+      var scoped = all('app-photo-upload, [class*="drop"], input[type=file]', block)
+        .filter(function (e) { return !(prof && prof.contains(e)); });
+      if (scoped.length) return true;
+      var tp = all('button, a, span, div, label, p', block).filter(function (e) {
+        if (prof && prof.contains(e)) return false;
+        var t = norm(e.textContent);
+        return (t === 'take photo' || t.indexOf('take photo') === 0) && e.children.length <= 2;
+      });
+      if (tp.length) return true;
+    }
+    return false;
+  }
+
   async function attemptDLPhoto(rep) {
     /* One explicit photo attempt. Returns 'filled' | 'missing' |
        'failed' | 'absent'. Every outcome leaves a line in the
        report. */
-    /* v1.10 gate: hunt only when this step actually presents a
-       CARD photo control — a file input anywhere in the step, or
-       a photo control inside the DL block's own scope. A bare
-       "Photo is Required" text is NOT enough anymore: on the
-       real page that text can be the PROFILE photo's
-       (Credentials Information) — a different datum with its
-       own flow (attemptProfilePhoto). Without the gate, the
-       card hunt would chase the selfie flag on steps that never
-       ask for the card photo. */
-    var gateBlock = dlBlockEl();
-    var gateHasCtl = all('input[type=file]').length > 0;
-    if (!gateHasCtl && gateBlock) {
-      gateHasCtl = !!gateBlock.querySelector('input[type=file], app-photo-upload, .take-photo, [class*="drop"]') ||
-        /take photo|card photo/i.test(gateBlock.textContent || '');
+    /* v1.10 gate, tightened in v1.11: hunt only when this step
+       actually presents a CARD photo control (see
+       dlCardPhotoControlPresent). A bare "Photo is Required"
+       text is NOT enough: on the real page that text can be the
+       PROFILE photo's (Credentials Information) — a different
+       datum with its own flow (attemptProfilePhoto). When there
+       is no card-photo control, the hunt does not run and does
+       not dump anything: ONE line in the report says so. */
+    if (!dlCardPhotoControlPresent()) {
+      if (!DL_NOCARD_LOGGED) {
+        DL_NOCARD_LOGGED = true;
+        FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Driver License card photo: no card-photo control on this step.');
+      }
+      return 'absent';
     }
-    if (!gateHasCtl) return 'absent';
     DL_PHOTO_TRIES++;
     dlPhotoStateLine(rep, true);
     var cred = D.dl || {};
@@ -2218,7 +2252,11 @@
     var pickers = all('app-new-date-picker', block);
     var usable = (numEl && visible(numEl)) || pickers.some(function (h) { return visible(h); });
     if (!usable) {
-      dlPhotoStateLine(rep, false);
+      /* v1.11: the photo datum's state line belongs to the card
+         hunt — it is only owed when this step presents a card
+         photo control at all (on the profile step it printed
+         "the hunt follows" for a hunt that has nothing to hunt). */
+      if (dlCardPhotoControlPresent()) dlPhotoStateLine(rep, false);
       FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Driver License block: present on this step, but its controls are not rendered yet — SOS reveals them when it validates; the reveal loop will fill them then.');
       return false;
     }
@@ -2283,6 +2321,318 @@
     return anyOk;
   }
 
+  /* ================= v1.11 — GENERAL datum resolution =========
+     The v1.10 REAL pass (fill report pasted 2026-11-29T05:36Z):
+     the profile photo COMMITTED in the real WebView — and the
+     step STILL would not advance, because advancing revealed yet
+     another hidden section of the SAME step (eligibility &
+     availability: work_us, interested, the seven day checkboxes,
+     have_smartphone, have_vehicle, availability_start,
+     expected_earning). The engine only filled those questions on
+     a later step it never reaches, and its reveal loop answered
+     every one of them "no clone datum for this control" — the
+     clone HAS all seven answers; the loop simply had no mapping
+     for radios, checkboxes, that date-picker or that input.
+     The user's question — "doesn't the same solution serve for
+     ALL the missing fields, so we stop going one by one?" — is
+     this section. ONE resolution mechanism, used by the main-pass
+     step inventory AND by the reveal loop: a control finds its
+     clone datum by
+       (1) its own formcontrolname/name, matched exactly against
+           the payload's keys (the payload IS the clone's data
+           model, key for key);
+       (2) a small alias table for the names SOS uses that differ
+           from the clone's (work_us → eligible, have_vehicle →
+           vehicle, expected_earning → wage…);
+       (3) a containment match between the control name and a
+           payload key (have_smartphone ∋ smartphone);
+       (4) THE TEXT OF ITS OWN QUESTION, matched against the
+           clone's questionnaire — the clone stores every answer
+           under its question, so a control whose question the
+           clone also asks resolves with NO field-specific code
+           at all (that is how an uncommissioned control is meant
+           to be filled: by the general path, not by a new case).
+     A control no path resolves is NOT invented for: it lands in
+     the step's single "the app does not collect yet" list. */
+
+  var KEY_BY_NORM = {};
+  Object.keys(D).forEach(function (k) { KEY_BY_NORM[normKey(k)] = k; });
+  var FCN_ALIASES = {
+    workus: 'eligible', interested: 'interest',
+    havesmartphone: 'smartphone', havevehicle: 'vehicle',
+    availabilitystart: 'startDate',
+    expectedearning: 'wage', expectedearnings: 'wage'
+  };
+  /* The clone's own questionnaire (EN), key phrase → payload
+     key. Order matters: the more specific phrase comes first. */
+  var QUESTION_KEYS = [
+    ['eligible to work', 'eligible'],
+    ['documentation to prove', 'eligible'],
+    ['are you interested in', 'interest'],
+    ['interested in', 'interest'],
+    ['comfortable using a smartphone', 'smartphone'],
+    ['reliable transportation', 'vehicle'],
+    ['transportation to and from work', 'vehicle'],
+    ['date available to start', 'startDate'],
+    ['available to start', 'startDate'],
+    ['expected earnings', 'wage'],
+    ['worked for this company', 'workedBefore'],
+    ['work for this company', 'workedBefore'],
+    ['essential functions', 'essential'],
+    ['felony', 'felony'],
+    ['computer skill', 'computerLevel'],
+    ['sos mobile app', 'sosApp'],
+    ['smartphone', 'smartphone'],
+    ['golf', 'golfCar'],
+    ['availability', 'availability']
+  ];
+  var DATUM_NAMES = {
+    eligible: 'Eligible to work in US', interest: 'Interest',
+    availability: 'Availability', smartphone: 'Smartphone reports',
+    vehicle: 'Reliable transportation', startDate: 'Date available to start',
+    wage: 'Expected earnings', workedBefore: 'Worked for this company',
+    felony: 'Felony conviction', essential: 'Essential functions',
+    computerLevel: 'Computer skill level', sosApp: 'SOS mobile App',
+    golfCar: 'Golf-car'
+  };
+  function datumByKey(key) {
+    if (!key) return null;
+    var v = D[key];
+    if (v === undefined || v === null || v === '') return null;
+    if (Array.isArray(v) && !v.length) return null;
+    if (typeof v === 'object' && !Array.isArray(v)) return null; /* dl.*, ref*, jobs… are block data, not a control's datum */
+    return { key: key, value: v, name: DATUM_NAMES[key] || key };
+  }
+  function displayText(s) { return (s || '').replace(/\s+/g, ' ').trim().replace(/\s*\*+$/, '').replace(/:$/, '').trim(); }
+  function questionTextFor(el, raw) {
+    /* The question a control belongs to: the nearest ancestor
+       that holds a label/legend which is not itself an option
+       label (option labels wrap their input) and reads like a
+       question (not a two-letter option caption). Normalized by
+       default (for matching); raw=true returns the label as SOS
+       prints it (for the report's "does not collect yet" list). */
+    var clean = raw ? displayText : norm;
+    var node = el;
+    for (var up = 0; up < 7 && node; up++) {
+      node = node.parentElement;
+      if (!node) break;
+      var labs = all('label, legend', node).filter(function (l) {
+        if (l.contains(el)) return false;
+        if (l.querySelector('input, select, textarea, ng-select, app-new-date-picker')) return false;
+        var t = clean(l.textContent);
+        return t.length >= 8 && t.length <= 320;
+      });
+      if (labs.length) return clean(labs[0].textContent);
+    }
+    return '';
+  }
+  function resolveGeneralDatum(el) {
+    var cands = [];
+    [el.getAttribute('formcontrolname'), el.getAttribute('name'), el.getAttribute('id')].forEach(function (a) {
+      var k = normKey(a); if (k && cands.indexOf(k) < 0) cands.push(k);
+    });
+    var i, dk;
+    for (i = 0; i < cands.length; i++) {
+      dk = datumByKey(KEY_BY_NORM[cands[i]]);
+      if (dk) return dk;
+    }
+    for (i = 0; i < cands.length; i++) {
+      dk = datumByKey(FCN_ALIASES[cands[i]]);
+      if (dk) return dk;
+    }
+    var keyNorms = Object.keys(KEY_BY_NORM).filter(function (nk) { return nk.length >= 5; })
+      .sort(function (a, b) { return b.length - a.length; });
+    for (i = 0; i < cands.length; i++) {
+      for (var m = 0; m < keyNorms.length; m++) {
+        if (cands[i].indexOf(keyNorms[m]) >= 0 || keyNorms[m].indexOf(cands[i]) >= 0) {
+          dk = datumByKey(KEY_BY_NORM[keyNorms[m]]);
+          if (dk) return dk;
+        }
+      }
+    }
+    var q = (questionTextFor(el) + ' ' + labelText(el)).trim();
+    if (q) {
+      for (i = 0; i < QUESTION_KEYS.length; i++) {
+        if (q.indexOf(QUESTION_KEYS[i][0]) >= 0) {
+          dk = datumByKey(QUESTION_KEYS[i][1]);
+          if (dk) return dk;
+        }
+      }
+    }
+    return null;
+  }
+  function radioGroupOf(el) {
+    var fcn = el.getAttribute('formcontrolname');
+    if (fcn) return all('input[type=radio]').filter(function (r) { return r.getAttribute('formcontrolname') === fcn; });
+    if (el.name) return all('input[name="' + el.name + '"]');
+    return [el];
+  }
+  function dayGroupOf(el) {
+    if (/^\d+_\d+$/.test(el.getAttribute('formcontrolname') || '')) {
+      return all('input[type=checkbox]').filter(function (b) { return /^\d+_\d+$/.test(b.getAttribute('formcontrolname') || ''); });
+    }
+    var box = el.closest('div, fieldset, section');
+    if (box) {
+      var inBox = all('input[type=checkbox]', box);
+      if (inBox.length > 1) return inBox;
+    }
+    return [el];
+  }
+  function dayGroupComplete(el, days) {
+    var boxes = dayGroupOf(el);
+    return (days || []).every(function (d) {
+      var b = boxes.filter(function (x) { return optionLabelText(x) === norm(d); })[0];
+      return !!(b && b.checked);
+    });
+  }
+  function checkboxDesired(el, data) {
+    var nv = norm(data.value);
+    if (nv === 'yes' || nv === 'true') return true;
+    if (nv === 'no' || nv === 'false') return false;
+    return nv === optionLabelText(el);
+  }
+  function datumReflected(el, data) {
+    /* Is the control already showing exactly the clone datum?
+       (The dedicated fillers ran before the inventory: what they
+       committed is left alone — no duplicate lines, no rewrites.) */
+    var v = data.value;
+    if (data.kind === 'radio') {
+      var t = radioGroupOf(el).filter(function (r) { return optionLabelText(r) === norm(v); })[0];
+      return !!(t && t.checked);
+    }
+    if (data.kind === 'days') return dayGroupComplete(el, v);
+    if (data.kind === 'checkbox') return el.checked === checkboxDesired(el, data);
+    if (data.kind === 'datepicker') {
+      var inp = all('input', el)[0];
+      return !!inp && inp.value === String(v);
+    }
+    if (data.kind === 'select') {
+      /* the display may carry more than the datum (the phone
+         block's country shows "United States (+1)" for the datum
+         "United States") — a prefix containment either way is
+         the same answer, already committed */
+      var da = normKey(ngSelectDisplay(el)), db = normKey(v);
+      return !!da && (da === db || da.indexOf(db) === 0 || db.indexOf(da) === 0);
+    }
+    if (data.kind === 'phone') return digits(el.value) === digits(v);
+    if (data.kind === 'file') return !!(el.files && el.files.length);
+    return String(el.value || '') === String(v);
+  }
+  async function applyDatum(el, data) {
+    /* Fill ONE control from its resolved datum with the proven
+       technique for its kind. Shared by the reveal loop and the
+       step inventory. Returns true only when the technique
+       committed. */
+    if (data.kind === 'file') {
+      if (typeof DataTransfer === 'undefined') return false;
+      return await injectPhotoAndCrop(el, data.value, data.filename || 'photo.jpg');
+    }
+    if (data.kind === 'datepicker') return await fillDatePickerHost(el, data.value);
+    if (data.kind === 'select') {
+      var ns = wrapNgSelect(el);
+      return ngSelectHasValue(el) ? await remedyNgSelect({ el: el }) : await solveNgSelect(ns, data.value, null);
+    }
+    if (data.kind === 'phone') return await setPhone(el, data.value, null);
+    if (data.kind === 'date') return await setDate(el, data.value, null);
+    if (data.kind === 'radio') {
+      var target = radioGroupOf(el).filter(function (r) { return optionLabelText(r) === norm(data.value); })[0];
+      if (!target) return false;
+      return await clickRadio(target, null);
+    }
+    if (data.kind === 'days') {
+      var boxes = dayGroupOf(el);
+      for (var i = 0; i < data.value.length; i++) {
+        var b = boxes.filter(function (x) { return optionLabelText(x) === norm(data.value[i]); })[0];
+        if (b && !b.checked) { setLast('', ''); clickOption(b); }
+      }
+      await sleep(300);
+      return dayGroupComplete(el, data.value);
+    }
+    if (data.kind === 'checkbox') {
+      var want = checkboxDesired(el, data);
+      if (el.checked !== want) clickOption(el);
+      await sleep(300);
+      return el.checked === want;
+    }
+    return await setText(el, data.value, {});
+  }
+  function controlRequiredHint(el) {
+    /* Is this control one SOS requires? Signal available in the
+       main pass: the control is already marked invalid, or its
+       question carries the required asterisk/marker. (The audit
+       and the advance remain the arbiters; this only decides
+       whether an inventory failure joins the step's needs.) */
+    if (controlMarkedInvalid(el)) return true;
+    var node = el;
+    for (var up = 0; up < 6 && node; up++) {
+      node = node.parentElement;
+      if (!node || !node.querySelectorAll) break;
+      if (node.querySelector && node.querySelector('.req, .required')) return true;
+      var labs = node.querySelectorAll('label, legend');
+      for (var i = 0; i < labs.length; i++) {
+        if (!labs[i].querySelector('input, select, textarea') && /\*/.test(labs[i].textContent || '')) return true;
+      }
+    }
+    return false;
+  }
+
+  async function fillStepInventory(rep) {
+    /* v1.11 — THE STEP INVENTORY (main pass). Enumerate EVERY
+       control this step presents — marked invalid or not, known
+       to the engine or not — resolve each one's clone datum by
+       the general mechanism, and fill what is not already
+       showing its datum. This is what stops the one-by-one
+       discovery of hidden sections at the advance: whatever SOS
+       put on this step is answered HERE, from the clone, in the
+       main pass. Controls the dedicated fillers already located
+       are theirs (skipped); file inputs belong to the photo
+       flows (skipped). Every control with NO clone datum is
+       named in ONE closing list — so any question the clone
+       does not collect yet surfaces ENTIRELY in a single run
+       and is added to the clone once, never one per version. */
+    var locatedList = Object.keys(LOCATED).map(function (k) { return LOCATED[k]; }).filter(Boolean);
+    var els = all('input, textarea, select, ng-select, app-new-date-picker, [formcontrolname]');
+    var seenGroups = {};
+    var missing = [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.disabled) continue;
+      if (!visible(el)) continue;
+      if (el.closest && el.closest('#cap-banner')) continue;
+      if (el.tagName !== 'NG-SELECT' && el.closest && el.closest('ng-select')) continue;
+      /* a date-picker's inner inputs are the host's business —
+         the host is enumerated on its own and speaks for them */
+      if (el.tagName !== 'APP-NEW-DATE-PICKER' && el.closest && el.closest('app-new-date-picker')) continue;
+      var type = (el.getAttribute && (el.getAttribute('type') || '')).toLowerCase();
+      if (type === 'hidden' || type === 'file' || type === 'submit' || type === 'button') continue;
+      if (locatedList.indexOf(el) >= 0) continue;
+      var gk = null;
+      if (type === 'radio') gk = 'radio:' + (el.getAttribute('formcontrolname') || el.name || ('idx' + i));
+      else if (type === 'checkbox' && /^\d+_\d+$/.test(el.getAttribute('formcontrolname') || '')) gk = 'days:availability';
+      else if (type === 'checkbox') gk = 'checkbox:' + (el.getAttribute('formcontrolname') || el.name || ('idx' + i));
+      if (gk) { if (seenGroups[gk]) continue; seenGroups[gk] = true; }
+      var data = null;
+      try { data = cloneDataForControl(el); } catch (e) { data = null; }
+      if (!data || !data.value) {
+        var fcn = (el.getAttribute && (el.getAttribute('formcontrolname') || el.getAttribute('name') || el.id)) || '(unnamed)';
+        missing.push((questionTextFor(el, true) || labelText(el) || fcn) + ' [' + fcn + ']');
+        continue;
+      }
+      var reflected = false;
+      try { reflected = datumReflected(el, data); } catch (e) { reflected = false; }
+      if (reflected) continue;
+      setLast('', '');
+      var ok = false;
+      try { ok = await applyDatum(el, data); } catch (e) { ok = false; }
+      await sleep(300);
+      if (!ok) { try { ok = datumReflected(el, data); } catch (e) { ok = false; } }
+      rep.add(data.name, ok, controlRequiredHint(el), lastDetail(null, el));
+    }
+    if (missing.length) {
+      FILL_REPORT.push('Step ' + (rep.step + 1) + ' · SOS asks — the app does not collect yet: ' + missing.join('; '));
+    }
+  }
+
   function cloneDataForControl(el) {
     /* Map a revealed-invalid control to the clone datum that belongs
        in it — by its own identity: formcontrolname/name/id tokens,
@@ -2311,6 +2661,11 @@
       if (pk === 'issue' && D.dl && D.dl.issued) return { kind: 'datepicker', value: D.dl.issued, name: 'Driver License issued date' };
       if (pk === 'expire' && D.dl && D.dl.expiration) return { kind: 'datepicker', value: D.dl.expiration, name: 'Driver License expiration date' };
       if (/birth|dob/.test(ctx) && D.dob) return { kind: 'datepicker', value: D.dob, name: 'D.O.B' };
+      /* v1.11: any other date-picker host (availability_start is
+         the proven case) resolves through the general mechanism */
+      var gdp = null;
+      try { gdp = resolveGeneralDatum(el); } catch (e) { gdp = null; }
+      if (gdp) return { kind: 'datepicker', value: gdp.value, name: gdp.name };
       return null;
     }
     if (tag === 'NG-SELECT') {
@@ -2351,6 +2706,25 @@
     if (/email/.test(ctx) && (D.primaryEmail || D.email)) return { kind: 'text', value: D.primaryEmail || D.email, name: 'Email' };
     if (/address/.test(ctx) && D.address) return { kind: 'text', value: D.address, name: 'Address' };
     if (/zip|postal/.test(ctx) && D.zip) return { kind: 'text', value: D.zip, name: 'Zip Code' };
+    /* v1.11 — GENERAL fallback: radios, checkboxes and any other
+       control the specific branches above do not know, resolved
+       by control name / alias / containment / its own question
+       text against the clone's questionnaire (see
+       resolveGeneralDatum). This is the branch that ends the
+       "no clone datum for this control" era: work_us, interested,
+       have_smartphone, have_vehicle and expected_earning all
+       resolve here. */
+    var gen = null;
+    try { gen = resolveGeneralDatum(el); } catch (e) { gen = null; }
+    if (gen) {
+      if (type === 'radio') return { kind: 'radio', value: gen.value, name: gen.name };
+      if (type === 'checkbox') {
+        if (Array.isArray(gen.value)) return { kind: 'days', value: gen.value, name: gen.name };
+        return { kind: 'checkbox', value: gen.value, name: gen.name };
+      }
+      if (tag === 'NG-SELECT' && typeof gen.value === 'string') return { kind: 'select', value: gen.value, name: gen.name };
+      if (typeof gen.value === 'string') return { kind: 'text', value: gen.value, name: gen.name };
+    }
     return null;
   }
 
@@ -2368,21 +2742,12 @@
     }
     var ok = false;
     try {
-      if (data.kind === 'file') {
-        if (typeof DataTransfer === 'undefined') return { filled: false, via: 'DataTransfer is NOT available in this WebView' };
-        ok = await injectPhotoAndCrop(el, data.value, data.filename || 'photo.jpg');
-      } else if (data.kind === 'datepicker') {
-        ok = await fillDatePickerHost(el, data.value);
-      } else if (data.kind === 'select') {
-        var ns = wrapNgSelect(el);
-        ok = ngSelectHasValue(el) ? await remedyNgSelect(desc) : await solveNgSelect(ns, data.value, null);
-      } else if (data.kind === 'phone') {
-        ok = await setPhone(el, data.value, null);
-      } else if (data.kind === 'date') {
-        ok = await setDate(el, data.value, null);
-      } else {
-        ok = await setText(el, data.value, {});
+      if (data.kind === 'file' && typeof DataTransfer === 'undefined') {
+        return { filled: false, via: 'DataTransfer is NOT available in this WebView' };
       }
+      /* v1.11: the application itself lives in applyDatum now —
+         the reveal loop and the main-pass inventory share it. */
+      ok = await applyDatum(el, data);
     } catch (e) { ok = false; }
     await sleep(300);
     var validNow = !controlMarkedInvalid(el);
@@ -2834,6 +3199,15 @@
        flow here. Inert ('absent') on steps that do not present
        the block. */
     await attemptProfilePhoto(rep);
+    /* v1.11 — THE STEP INVENTORY: enumerate every control this
+       step presents and fill each from its clone datum through
+       the general resolution (control name / alias / its own
+       question text), HERE in the main pass — the eligibility &
+       availability section the v1.10 real pass only discovered
+       at the advance is answered before Next is ever pressed,
+       and any control the clone holds no datum for is named in
+       the step's single "does not collect yet" list. */
+    await fillStepInventory(rep);
     rep.sosFlags = collectStepDiagnostics().flags;
   }
   async function step2(rep) {
