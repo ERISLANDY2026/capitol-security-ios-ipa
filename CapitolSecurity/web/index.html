@@ -583,7 +583,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
 }
 .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
 
-/* ---------- SOS background pass progress ---------- */
+/* ---------- SOS pass progress ---------- */
 .sos-step{padding:7px 2px; border-bottom:1px solid var(--line); font-size:14px; font-weight:600; color:var(--ink);}
 .sos-step:last-child{border-bottom:none;}
 .sos-mark{display:inline-block; width:22px; text-align:center; font-weight:800;}
@@ -818,6 +818,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
     <h3 class="metal-title" id="consent-title" style="margin-top:0;">Before you send</h3>
     <p>Your application — including your personal details, your photo and your signature — will be transmitted to <b>Security Online Solutions (SOS)</b>, the company that operates the official application system used by Capitol Security Services, so it can be processed.</p>
     <p class="small">Nothing is sent until you agree below and tap Send. Your draft stays on this device either way.</p>
+    <p class="small">When you tap Send, the official SOS form opens on your screen and fills in automatically. If SOS stops on any step, you may be asked to review that step and tap “Next Step” yourself — the app then continues on its own.</p>
     <label class="consent-check"><input type="checkbox" id="consent-agree" onchange="consentToggle(this)"><span>I agree to send my application to Security Online Solutions (SOS) for processing.</span></label>
     <div class="cal-foot">
       <button type="button" class="btn btn-ghost" onclick="consentCancel()">Cancel</button>
@@ -1299,7 +1300,7 @@ const I18N_ES = {
   'SOS Online Solutions provides the application software only and is not the employer.': 'SOS Online Solutions proporciona únicamente el software de solicitud y no es el empleador.',
   'E-Sign Consent.': 'Consentimiento de firma electrónica.',
   'By signing below, you agree to the E-Sign Consent terms and to abide by the terms of the above-mentioned forms.': 'Al firmar a continuación, aceptas los términos del Consentimiento de firma electrónica y cumplir con los términos de los formularios mencionados.',
-  'Draw your signature with your finger. When you tap “Send My Application” on the last screen, your signature is drawn into the official SOS form automatically in the background — you will not be asked to sign again.': 'Dibuja tu firma con el dedo. Cuando toques “Enviar mi solicitud” en la última pantalla, tu firma se dibuja automáticamente en el formulario oficial de SOS en segundo plano — no se te pedirá que firmes de nuevo.',
+  'Draw your signature with your finger. When you tap “Send My Application” on the last screen, your signature is drawn into the official SOS form automatically on screen — you will not be asked to sign again.': 'Dibuja tu firma con el dedo. Cuando toques “Enviar mi solicitud” en la última pantalla, tu firma se dibuja automáticamente en el formulario oficial de SOS en pantalla — no se te pedirá que firmes de nuevo.',
   'Clear Signature': 'Borrar firma',
   'Please sign the application.': 'Por favor firma la solicitud.',
   /* ===== pass screen, work zone, SOS partner, toasts, misc ===== */
@@ -1307,20 +1308,21 @@ const I18N_ES = {
   'Thank you,': 'Gracias,',
   '. Your application is fully filled out in the app.': '. Tu solicitud se completó por completo en la app.',
   'Final step — send your application': 'Paso final — envía tu solicitud',
-  'Tap the button below and the app submits your application to Capitol Security through the official SOS system': 'Toca el botón de abajo y la app envía tu solicitud a Capitol Security a través del sistema oficial de SOS',
-  'in the background': 'en segundo plano',
-  '— including your photo and your signature. You will see the result right here.': '— incluyendo tu foto y tu firma. Verás el resultado aquí mismo.',
+  'Tap the button below and the app opens the official SOS form and fills it in for you': 'Toca el botón de abajo y la app abre el formulario oficial de SOS y lo llena por ti',
+  'right on screen': 'en pantalla',
+  '— including your photo and your signature. You will watch it fill in step by step; if SOS ever stops on a step, the form will ask you to review that step and tap “Next Step” yourself — then the app continues on its own.': '— incluyendo tu foto y tu firma. Lo verás llenarse paso a paso; si SOS se detiene en algún paso, el formulario te pedirá que revises ese paso y toques «Next Step» tú mismo — y la app seguirá sola.',
+  'When you tap Send, the official SOS form opens on your screen and fills in automatically. If SOS stops on any step, you may be asked to review that step and tap “Next Step” yourself — the app then continues on its own.': 'Cuando toques Enviar, el formulario oficial de SOS se abre en tu pantalla y se llena automáticamente. Si SOS se detiene en algún paso, puede que se te pida revisar ese paso y tocar «Next Step» tú mismo — la app seguirá sola después.',
   'Send My Application': 'Enviar mi solicitud',
   'Start a New Application': 'Iniciar una nueva solicitud',
   'Sending your application…': 'Enviando tu solicitud…',
-  'Your application is being submitted to Capitol Security through the official SOS system, in the background. Keep the app open — this usually takes under a minute.': 'Tu solicitud se está enviando a Capitol Security a través del sistema oficial de SOS, en segundo plano. Mantén la app abierta — esto suele tardar menos de un minuto.',
+  'Your application is being submitted to Capitol Security through the official SOS system. The SOS form opens on screen and fills in by itself — keep the app open and watch. If a step needs your touch, the form itself will tell you.': 'Tu solicitud se está enviando a Capitol Security a través del sistema oficial de SOS. El formulario de SOS se abre en pantalla y se llena solo — mantén la app abierta y observa. Si un paso necesita tu toque, el propio formulario te lo pedirá.',
   '✔ Application sent': '✔ Solicitud enviada',
   'Application sent': 'Solicitud enviada',
   'Your application was submitted to Capitol Security through SOS.': 'Tu solicitud fue enviada a Capitol Security a través de SOS.',
   'The application could not be sent': 'La solicitud no pudo enviarse',
   'Your answers are saved in the app — fix anything that needs it and try again. Nothing was submitted.': 'Tus respuestas están guardadas en la app — corrige lo que haga falta e inténtalo de nuevo. No se envió nada.',
   'Try Again': 'Intentar de nuevo',
-  'You are viewing this in a browser. Inside the Capitol Security iPhone app, this button submits your application to SOS automatically in the background.': 'Estás viendo esto en un navegador. Dentro de la app de iPhone de Capitol Security, este botón envía tu solicitud a SOS automáticamente en segundo plano.',
+  'You are viewing this in a browser. Inside the Capitol Security iPhone app, this button opens the official SOS form on screen and submits your application automatically.': 'Estás viendo esto en un navegador. Dentro de la app de iPhone de Capitol Security, este botón abre el formulario oficial de SOS en pantalla y envía tu solicitud automáticamente.',
   'Open the SOS Application Website': 'Abrir el sitio web de solicitudes de SOS',
   'Work Zone — Sign In': 'Zona de trabajo — Iniciar sesión',
   'For Capitol Security staff and clients. Accounts are created by the supervisor.': 'Para el personal y los clientes de Capitol Security. Las cuentas las crea el supervisor.',
@@ -2364,7 +2366,7 @@ function(){ /* Step 9 — Acknowledgement & Authorization */
     '<div class="sig-wrap"><canvas id="sigCanvas"></canvas></div>' +
     '<div class="btn-row"><button class="btn btn-ghost" onclick="sigClear()">Clear Signature</button></div>' +
     fErr('signature') +
-    '<p class="small">Draw your signature with your finger. When you tap “Send My Application” on the last screen, your signature is drawn into the official SOS form automatically in the background — you will not be asked to sign again.</p>';
+    '<p class="small">Draw your signature with your finger. When you tap “Send My Application” on the last screen, your signature is drawn into the official SOS form automatically on screen — you will not be asked to sign again.</p>';
 });
 function langAdd(l){
   if (!A.languages.includes(l)) A.languages.push(l);
@@ -2419,20 +2421,28 @@ function(){ const e = [];
 );
 
 /* ---------- pass screen & SOS handoff ---------- */
-/* ---------- pass screen & SOS background handoff (v1.1) ----------
-   The applicant NEVER sees SOS. Tapping “Send My Application” hands the
-   data to the native shell, which runs the official SOS form in a hidden
-   web view and submits it in the background (photo injected, signature
-   replayed, final “Save” pressed by the process). Progress and the final
-   result are reported back here through __capSOSProgress/__capSOSResult. */
+/* ---------- pass screen & SOS VISIBLE ASSISTED handoff (v1.6) ----------
+   Tapping “Send My Application” hands the data to the native shell,
+   which presents the official SOS form FULL SCREEN and fills it in
+   live (photo injected, signature replayed, final “Save” pressed by
+   the process). The applicant watches it fill; if SOS stalls on a
+   step, the form itself asks them to review that step and tap
+   “Next Step”, and the process resumes on its own. (v1.1–v1.5.1 ran
+   this pass in a HIDDEN web view; the v1.5.1 real pass proved the
+   filling but SOS's advance could stall silently — hence v1.6.)
+   Progress and the final result are reported back here through
+   __capSOSProgress/__capSOSResult. */
 let sosState = {phase: 'idle', steps: {}, notes: [], confirmation: '', error: '', warnings: [], fillReport: ''};
 const SOS_STEP_NAMES = ['Start', 'Applicant Information', 'Emergency Contact', 'Credentials', 'Information', 'References & Employment', 'Education', 'Skills', 'Others', 'Signature & Submit'];
 function sosPayload(){
   const p = JSON.parse(JSON.stringify(A));
   p.hasPhoto = !!A.photo; p.hasSignature = !!A.signature;
-  /* v1.1 background pass: include the REAL photo and signature so the hidden
-     SOS session can inject the photo (DataTransfer) and replay the signature
-     strokes into the official form's signature pad. */
+  /* v1.6: the ACTIVE language travels with the payload — the assisted
+     pass's on-screen strip speaks it. */
+  p.lang = LANG;
+  /* v1.1 background pass: include the REAL photo and signature so the
+     SOS session can inject the photo (DataTransfer) and replay the
+     signature strokes into the official form's signature pad. */
   p.photoData = A.photo || '';
   p.signatureData = A.signature || '';
   p.signatureStrokes = A.signatureStrokes || null;
@@ -2490,7 +2500,7 @@ function sosProgressHTML(){
     rows += '<div class="sos-step ' + cls + '"><span class="sos-mark">' + mark + '</span> Step ' + (i + 1) + ' — ' + SOS_STEP_NAMES[i] + detail + '</div>';
   }
   return '<div class="card gold-top"><h3 class="metal-title" style="margin-top:0;">Sending your application…</h3>' +
-    '<p class="small">Your application is being submitted to Capitol Security through the official SOS system, in the background. Keep the app open — this usually takes under a minute.</p>' + rows + '</div>' + fillReportHTML();
+    '<p class="small">Your application is being submitted to Capitol Security through the official SOS system. The SOS form opens on screen and fills in by itself — keep the app open and watch. If a step needs your touch, the form itself will tell you.</p>' + rows + '</div>' + fillReportHTML();
 }
 function passScreenHTML(){
   let h = '<div style="text-align:center; margin-top:26px;">' +
@@ -2516,7 +2526,7 @@ function passScreenHTML(){
       '</div>' + fillReportHTML() + diagSectionHTML() + '<div>';
   } else {
     h += '<h3 class="metal-title" style="margin:12px 0 6px;">Final step — send your application</h3>' +
-      '<p>Tap the button below and the app submits your application to Capitol Security through the official SOS system <b>in the background</b> — including your photo and your signature. You will see the result right here.</p>' +
+      '<p>Tap the button below and the app opens the official SOS form and fills it in for you <b>right on screen</b> — including your photo and your signature. You will watch it fill in step by step; if SOS ever stops on a step, the form will ask you to review that step and tap “Next Step” yourself — then the app continues on its own.</p>' +
       '<button class="btn btn-gold" onclick="sendToSOS()">Send My Application</button>' +
       '<div id="pass-fallback"></div>' +
       '</div>' + diagSectionHTML() + '<div>';
@@ -2549,11 +2559,11 @@ function doSendToSOS(){
   if (!ok) {
     sosState.phase = 'idle'; renderApply();
     document.getElementById('pass-fallback').innerHTML =
-      '<div class="note-box">You are viewing this in a browser. Inside the Capitol Security iPhone app, this button submits your application to SOS automatically in the background.</div>' +
+      '<div class="note-box">You are viewing this in a browser. Inside the Capitol Security iPhone app, this button opens the official SOS form on screen and submits your application automatically.</div>' +
       '<button class="btn btn-navy" onclick="openExt(\'https://my.securityonlinesolutions.com#/employmentApplication/6ef6ec2d6b315206254897a74ab8374a77\')">Open the SOS Application Website</button>';
   }
 }
-/* Called by the native shell with background-pass progress and the result. */
+/* Called by the native shell with pass progress and the result. */
 window.__capSOSProgress = function(m){
   if (!m) return;
   if (typeof m.step === 'number') {

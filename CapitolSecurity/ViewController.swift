@@ -8,9 +8,12 @@ import UserNotifications
 ///
 ///   bridge.postMessage({action:"open",  url})        → abre fuera (tel:, mailto:, WhatsApp, mapas, redes)
 ///   bridge.postMessage({action:"modal", url, title}) → abre la página dentro de la app (chat Re:amaze)
-///   bridge.postMessage({action:"sos",   data})       → pase a SOS 100% en segundo plano (v1.1):
-///                                                       un WKWebView oculto rellena el formulario real
-///                                                       de SOS y lo envía; el aplicante nunca ve SOS.
+///   bridge.postMessage({action:"sos",   data})       → pase a SOS VISIBLE ASISTIDO (v1.6):
+///                                                       un WKWebView a pantalla completa muestra el
+///                                                       formulario real de SOS llenándose en vivo y
+///                                                       lo envía; si SOS se atasca en un paso, el
+///                                                       aplicante lo completa y toca Next él mismo
+///                                                       y el pase sigue solo (SOSVisibleRunner).
 ///   bridge.postMessage({action:"sosdiag", data})    → v1.4.1-diag: sonda de evidencia contra el SOS
 ///                                                       real en dos pasadas (WebView oculto y visible);
 ///                                                       no envía nada. Progreso por __capDiagProgress y
@@ -116,10 +119,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKScriptMessageHan
                 present(WebModalViewController(url: url, title: title), animated: true)
             }
         case "sos":
-            // v1.1: envío en segundo plano — el aplicante se queda en la app
-            // viendo el progreso; nunca se le presenta la página de SOS.
+            // v1.6: pase VISIBLE asistido — el formulario real de SOS se
+            // presenta a pantalla completa y se llena en vivo; el
+            // resultado vuelve a la web principal al terminar.
             if let data = body["data"] {
-                SOSBackgroundRunner.start(data: data, hostView: view, mainWebView: webView)
+                SOSVisibleRunner.start(data: data, hostView: view, mainWebView: webView)
             }
         case "sosdiag":
             // v1.4.1-diag: sonda de evidencia contra el SOS real (dos

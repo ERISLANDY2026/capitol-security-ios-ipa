@@ -1,13 +1,15 @@
-/* Capitol Security — SOS BACKGROUND fill engine (v1.5.1).
-   Injected by the native shell into a HIDDEN WKWebView that loads the REAL
-   SOS employment application (my.securityonlinesolutions.com). The applicant
-   never sees this page: they filled the app's clone form and tapped "Send".
-   This engine fills every step with the clone data (window.__CAP_DATA),
-   injects the applicant photo and credential-card photos (DataTransfer),
-   replays the signature strokes into the SOS signature pad, presses the
-   final "Save" itself, captures SOS's confirmation, and reports progress
-   and the final result to the native shell through
-   window.webkit.messageHandlers.sosbg (types: "progress" and "result").
+/* Capitol Security — SOS fill engine (v1.6).
+   Injected by the native shell into a VISIBLE, full-screen WKWebView that
+   loads the REAL SOS employment application
+   (my.securityonlinesolutions.com). Since v1.6 the applicant WATCHES the
+   official form fill itself in (see the v1.6 note below): they filled the
+   app's clone form, consented, and tapped "Send". This engine fills every
+   step with the clone data (window.__CAP_DATA), injects the applicant
+   photo and credential-card photos (DataTransfer), replays the signature
+   strokes into the SOS signature pad, presses the final "Save" itself,
+   captures SOS's confirmation, and reports progress and the final result
+   to the native shell through window.webkit.messageHandlers.sosbg
+   (types: "progress" and "result").
 
    Design rules (learned from the v1.0 failure on a real iPhone):
    - NO infinite waits. Every field has its own attempt + time limit; a
@@ -137,12 +139,58 @@
      the inputs actually present on the step (type, placeholder,
      name, formcontrolname, ngb/app attributes) — never again a
      bare "no matched" without the evidence in hand.
-   The FILLING techniques are untouched: they are probe-proved. */
+   The FILLING techniques are untouched: they are probe-proved.
+
+   v1.6 — THE FINAL FIX, BY ARCHITECTURE: THE VISIBLE ASSISTED PASS
+   (the v1.5.1 REAL pass on the user's iPhone committed ALL 17 step-1
+   fields — every "is Required" flag gone — and then stopped at the
+   ADVANCE: "SOS would not advance past step 2. SOS shows no field
+   error, but its Next Step stayed unresponsive." Prime suspect, from
+   the probe reports: the EMPTY country ng-select inside the Mobile
+   block — a control nobody filled, which can leave the Angular form
+   invalid and Next dead WITHOUT any visible error text. But v1.6 is
+   NOT built on that suspicion; it is built so that NO hidden SOS
+   requirement can block the submission or demand another
+   test-and-report cycle):
+   - The pass now runs in a VISIBLE full-screen WebView (the native
+     shell sets window.__CAP_ASSISTED = true and presents the form;
+     the diagnostic's pass-B configuration, proved identical in
+     behavior). The applicant watches the real form fill itself in.
+   - The phone block's country ng-select is now filled EXPLICITLY
+     when Mobile is filled: the clone's country if it carries one,
+     else the option whose normalized text contains "unitedstates",
+     else one containing "+1", else one starting with "us". The
+     report records the option that was chosen. (The legacy native
+     <select> / custom-combo country paths remain as fallbacks.)
+   - ADVANCE WITH A HUMAN SAFETY NET: after filling a step the
+     engine presses Next (JS click + full pointer sequence) and waits
+     ~6 s for the content to change. If the step changes, it goes on
+     alone. If NOT, a fixed, discreet strip appears over the form —
+     in the ACTIVE language — asking the applicant to review the
+     screen, complete whatever is missing and tap "Next Step"
+     themselves; the engine keeps polling the content and, the moment
+     the user advances by hand, the strip disappears and the engine
+     resumes filling the new step with no further intervention. The
+     same net guards the final Save: the engine presses it, waits
+     ~8 s for confirmation content, and if none comes the strip asks
+     the user to review and press Save; the engine detects the
+     confirmation whenever it appears.
+   - The strip carries a "Cancel" button that stops the pass cleanly
+     (nothing more is sent) and returns to the app; the native header
+     Cancel reaches the same path via window.__capRequestCancel().
+   - The fill report now records, per step, the advance mode
+     ("automatic" / "manual (user)"), the country option chosen for
+     Mobile, and the final submit mode.
+   - Non-assisted mode (no __CAP_ASSISTED) keeps the exact v1.5.1
+     behavior — it is what the regression harnesses exercise. */
 (function () {
   if (window.__capFillRunning) return;
   window.__capFillRunning = true;
   var D = window.__CAP_DATA || {};
-  var ENGINE_DEADLINE = Date.now() + 420000; /* 7 min hard cap */
+  var ASSISTED = !!window.__CAP_ASSISTED;
+  var LANG = D.lang === 'es' ? 'es' : 'en';
+  var ENGINE_DEADLINE = Date.now() + (ASSISTED ? 900000 : 420000); /* assisted: 15 min (a human may need time); else 7 min hard cap */
+  var CANCELLED = false;
 
   /* ================= fill report (v1.5) =================
      One line per field: technique used + whether SOS's own flag
@@ -154,8 +202,9 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.5.1)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.6)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
+      'Pass mode: ' + (ASSISTED ? 'VISIBLE ASSISTED (the applicant watched the form; a stuck step falls back to their own tap)' : 'background (non-assisted)') + '\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
     return t;
@@ -178,8 +227,61 @@
   banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#28176F;color:#fff;' +
     'font:600 13px/1.35 -apple-system,Helvetica,Arial,sans-serif;padding:10px 14px;border-bottom:3px solid #C9A227;' +
     'text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.35);';
-  function say(msg) { banner.textContent = msg; }
+  var bannerMsg = document.createElement('span');
+  bannerMsg.id = 'cap-banner-msg';
+  banner.appendChild(bannerMsg);
+  function say(msg) { bannerMsg.textContent = msg; }
   function attach() { if (!document.getElementById('cap-banner') && document.body) document.body.appendChild(banner); }
+
+  /* ================= the assisted strip (v1.6) =================
+     When SOS will not advance a step (or will not confirm the Save),
+     the strip turns the engine's top banner into a fixed, discreet
+     request IN THE ACTIVE LANGUAGE: review the screen, complete
+     whatever is missing, tap the step's own button — the engine is
+     polling the content and resumes by itself the moment the step
+     changes. The Cancel button stops the pass cleanly: it sets
+     CANCELLED (every wait loop and the runner observe it) and posts
+     a "cancel" message so the native shell can react at once; the
+     runner then posts the final cancelled result with the report. */
+  var STRIP_TEXT = {
+    advance: {
+      en: 'SOS did not advance on this step. Please review the screen, complete anything that is missing, and tap “Next Step” yourself — I will continue automatically from the next step.',
+      es: 'SOS no avanzó en este paso. Revisa la pantalla, completa lo que falte y toca «Next Step» tú mismo — yo sigo automáticamente desde el paso siguiente.'
+    },
+    save: {
+      en: 'SOS has not confirmed yet. Please review the screen, complete anything that is missing, and tap “Save” yourself — I will detect the confirmation.',
+      es: 'SOS aún no ha confirmado. Revisa la pantalla, completa lo que falte y toca «Save» tú mismo — yo detecto la confirmación.'
+    },
+    cancel: { en: 'Cancel', es: 'Cancelar' }
+  };
+  var stripKind = null;
+  var cancelBtn = document.createElement('button');
+  cancelBtn.id = 'cap-cancel';
+  cancelBtn.type = 'button';
+  cancelBtn.textContent = STRIP_TEXT.cancel[LANG];
+  cancelBtn.style.cssText = 'display:none;margin-left:12px;background:#B3261E;color:#fff;border:none;border-radius:999px;' +
+    'padding:7px 16px;font:700 13px -apple-system,Helvetica,Arial,sans-serif;cursor:pointer;vertical-align:middle;';
+  cancelBtn.addEventListener('click', function () { requestCancel(); });
+  banner.appendChild(cancelBtn);
+  function showAssistStrip(kind) {
+    stripKind = kind;
+    bannerMsg.textContent = STRIP_TEXT[kind][LANG];
+    cancelBtn.style.display = 'inline-block';
+    banner.style.background = '#7A1F1A';
+    attach();
+  }
+  function hideAssistStrip() {
+    if (!stripKind) return;
+    stripKind = null;
+    cancelBtn.style.display = 'none';
+    banner.style.background = '#28176F';
+  }
+  function requestCancel() {
+    if (CANCELLED) return;
+    CANCELLED = true;
+    try { post({ type: 'cancel' }); } catch (e) {}
+  }
+  window.__capRequestCancel = requestCancel;
 
   /* ================= small utils ================= */
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -194,6 +296,7 @@
          (currentStep() returns 0 for the first step; a truthiness check here
          made the engine wait forever on step 0 and report "did not load"). */
       if (v !== null && v !== undefined && v !== false) return v;
+      if (CANCELLED) return null; /* v1.6: the strip's Cancel aborts every wait promptly */
       if (Date.now() - start > timeout || pastDeadline()) return null;
       await sleep(interval);
     }
@@ -1474,6 +1577,67 @@
     return { moved: false, diagnostics: collectStepDiagnostics() };
   }
 
+  /* ================= advance with the human safety net (v1.6) ======
+     tryAdvance: the engine's own attempt — find Next (it may sit
+     disabled; the click is still issued when it is not), press it
+     with a JS click AND the full pointer sequence, then watch the
+     CONTENT for ~6 s. advanceWithAssist wraps it: automatic move →
+     on alone; no move → the strip goes up and the engine polls the
+     content until the APPLICANT advances by hand (strip hides, the
+     pass resumes by itself), the applicant cancels, or the deadline
+     ends the pass. Every outcome is written into the fill report. */
+  function reportAdvanceLine(stepNum, mode) {
+    FILL_REPORT.push('Step ' + stepNum + ' · Advance: ' + mode);
+  }
+  async function tryAdvance(fromStep) {
+    var btn = await waitFor(function () { return nextButton(); }, 6000);
+    if (btn) {
+      try { btn.scrollIntoView({ block: 'center' }); } catch (e) {}
+      await sleep(200);
+      btn.click();
+      pointerTap(btn);
+    }
+    var moved = await waitFor(function () {
+      var s = currentStep();
+      return (s >= 0 && s !== fromStep) ? s : null;
+    }, 6000, 250);
+    return moved !== null;
+  }
+  async function advanceWithAssist(fromStep) {
+    var stepNum = fromStep + 1;
+    if (!ASSISTED) {
+      var legacy = await advance(fromStep);
+      if (legacy.moved) reportAdvanceLine(stepNum, 'automatic');
+      return legacy;
+    }
+    if (await tryAdvance(fromStep)) { reportAdvanceLine(stepNum, 'automatic'); return { moved: true, manual: false }; }
+    if (CANCELLED) return { cancelled: true };
+    post({ type: 'progress', step: fromStep, state: 'needs-user' });
+    FILL_REPORT.push('Step ' + stepNum + ' · Advance: SOS did not advance on the engine\u2019s own press — the strip asked the applicant to review the step and tap Next Step; waiting for them.');
+    showAssistStrip('advance');
+    say(STRIP_TEXT.advance[LANG]);
+    while (!pastDeadline()) {
+      if (CANCELLED) { hideAssistStrip(); return { cancelled: true }; }
+      var s = currentStep();
+      if (s >= 0 && s !== fromStep) {
+        hideAssistStrip();
+        reportAdvanceLine(stepNum, 'manual (user)');
+        return { moved: true, manual: true };
+      }
+      await sleep(400);
+    }
+    hideAssistStrip();
+    return { moved: false, diagnostics: collectStepDiagnostics() };
+  }
+  function postCancelledResult(step) {
+    post({
+      type: 'result', ok: false, cancelled: true, step: step,
+      error: LANG === 'es'
+        ? 'Cancelaste el envío. No se envió nada más — tus respuestas están guardadas en la app.'
+        : 'You cancelled the submission. Nothing more was sent — your answers are saved in the app.'
+    });
+  }
+
   /* ================= step fillers ================= */
   function flagStateOf(words, el) {
     if (!words) return '';
@@ -1522,30 +1686,110 @@
     rep.add(name, ok2, true, lastDetail(words, el));
     return ok2;
   }
+  /* v1.6 — the phone block's country NG-SELECT, filled EXPLICITLY.
+     The probe saw it on the real page ("country selector in the phone
+     block: <ng-select> display=(empty)") and nobody filled it: an
+     unchosen country control can leave the whole Angular form invalid
+     — Next dead, NO error text anywhere (the v1.5.1 real-pass stop).
+     Target: the clone's own country when it carries one; otherwise
+     the option whose NORMALIZED text contains "unitedstates", else
+     one containing "+1", else one starting with "us". Returns a note
+     for the fill report ('' when the block has no ng-select at all —
+     the legacy paths below then apply). The commit sequence uses the
+     probe's own techniques: full pointer sequence on the option
+     first (the closest thing to a real tap), JS click as reserve,
+     and solveNgSelect (filter + Enter included) as the last reserve;
+     after each attempt the widget's displayed value arbitrates. */
+  async function fillCountryNgSelect(phoneEl) {
+    if (!phoneEl) return '';
+    var node = phoneEl, selEl = null;
+    for (var up = 0; up < 5 && node; up++) {
+      node = node.parentElement;
+      if (!node || !node.querySelector) break;
+      selEl = node.querySelector('ng-select');
+      if (selEl) break;
+    }
+    if (!selEl) return '';
+    var ns = wrapNgSelect(selEl);
+    if (ns.disabled) return 'country selector present but disabled (a dependency is unmet)';
+    if (ngSelectHasValue(selEl)) {
+      return 'country selector already set to "' + String(ngSelectDisplay(selEl)).replace(/\s+/g, ' ').trim() + '" — left as it was';
+    }
+    /* read the REAL options first: the choice is made from what SOS
+       actually offers, never from a guessed label */
+    await closePanels();
+    var opened = await openNgSelect(ns, []);
+    var labels = opened ? panelLabels() : [];
+    var target = null, li;
+    if (D.country) {
+      var wantC = normKey(D.country);
+      for (li = 0; li < labels.length; li++) if (normKey(labels[li]) === wantC) { target = labels[li]; break; }
+      if (!target) for (li = 0; li < labels.length; li++) if (normKey(labels[li]).indexOf(wantC) >= 0) { target = labels[li]; break; }
+    }
+    if (!target) for (li = 0; li < labels.length; li++) if (normKey(labels[li]).indexOf('unitedstates') >= 0) { target = labels[li]; break; }
+    if (!target) for (li = 0; li < labels.length; li++) if (labels[li].indexOf('+1') >= 0) { target = labels[li]; break; }
+    if (!target) for (li = 0; li < labels.length; li++) if (normKey(labels[li]).indexOf('us') === 0) { target = labels[li]; break; }
+    await closePanels();
+    if (!target) {
+      return 'country selector: NO U.S. option among what SOS offers (' + (labels.slice(0, 12).join(' | ') || 'no options rendered') + ') — left for the applicant';
+    }
+    function countryCommitted() {
+      return normKey(ngSelectDisplay(selEl)) === normKey(target) || ngSelectHasValue(selEl);
+    }
+    /* (c) full pointer sequence on the option */
+    await openNgSelect(ns, []);
+    var optP = findPanelOptionNorm(target);
+    if (optP) {
+      try { optP.scrollIntoView({ block: 'center' }); } catch (e) {}
+      await sleep(150);
+      pointerTap(optP);
+      await sleep(700);
+      if (countryCommitted()) { await closePanels(); return 'country selector set to "' + target + '" (full pointer sequence on the option)'; }
+    }
+    /* (a) JS click on the option */
+    if (!openPanel()) await openNgSelect(ns, []);
+    var optJ = findPanelOptionNorm(target);
+    if (optJ) {
+      optJ.click();
+      await sleep(700);
+      if (countryCommitted()) { await closePanels(); return 'country selector set to "' + target + '" (JS click on the option)'; }
+    }
+    await closePanels();
+    /* last reserve: the full solveNgSelect machinery (filter + Enter) */
+    var okS = await solveNgSelect(ns, target, null);
+    if (okS && countryCommitted()) return 'country selector set to "' + target + '" (filter + Enter reserve)';
+    return 'country selector: could not commit "' + target + '" — left for the applicant';
+  }
   /* SOS phone fields can carry a country selector (US by default).
      If one sits next to the phone and is still unset, choose United
      States/+1 first — a perfectly typed number can sit outside SOS's
      model when the country was never chosen. No control (or already
      US) = no-op. v1.4: also handles a CUSTOM country combo in the
-     phone's block, not only a native <select>. */
+     phone's block, not only a native <select>. v1.6: the ng-select
+     path (fillCountryNgSelect) runs FIRST — it is the widget the real
+     page actually carries — and the chosen option is RETURNED as a
+     note so the fill report records it on the phone's own line. */
   async function ensurePhoneCountry(phoneEl) {
-    if (!phoneEl) return;
+    if (!phoneEl) return '';
+    var ngNote = '';
+    try { ngNote = await fillCountryNgSelect(phoneEl); } catch (e) {}
+    if (ngNote) return ngNote;
     var block = phoneEl.closest('div,td,li,section,fieldset');
-    if (!block) return;
+    if (!block) return '';
     var sels = all('select', block);
     for (var i = 0; i < sels.length; i++) {
       var opts = all('option', sels[i]);
       var hasUS = opts.some(function (o) { return /united states|\+1|usa/i.test((o.textContent || '') + ' ' + (o.value || '')); });
       if (!hasUS) continue;
       var cur = sels[i].options[sels[i].selectedIndex];
-      if (cur && /united states|\+1|usa/i.test((cur.textContent || '') + ' ' + (cur.value || ''))) return; /* already US */
+      if (cur && /united states|\+1|usa/i.test((cur.textContent || '') + ' ' + (cur.value || ''))) return ''; /* already US */
       for (var j = 0; j < opts.length; j++) {
         if (/united states/i.test(opts[j].textContent || '') || opts[j].value === '+1' || opts[j].value === '1') {
           try { sels[i].focus(); } catch (e) {}
           nativeSet(sels[i], opts[j].value);
           fire(sels[i], 'input'); fire(sels[i], 'change');
           await sleep(200);
-          return;
+          return 'country selector (native) set to "' + String(opts[j].textContent || '').replace(/\s+/g, ' ').trim() + '"';
         }
       }
     }
@@ -1556,6 +1800,7 @@
     if (bt.indexOf('country') >= 0 && bt.indexOf('select') >= 0) {
       try { await solveCombo(['country'], 'United States', { root: block, flagWords: null }); } catch (e) {}
     }
+    return '';
   }
   async function fillPhone(rep, name, words, val, required, root) {
     if (!val) { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
@@ -1563,17 +1808,22 @@
     if (!el) { rep.add(name, false, required, { note: notFoundNote('phone', root) }); return false; }
     LOCATED[name] = el;
     if (PHONE_CLAIMED.indexOf(el) < 0) PHONE_CLAIMED.push(el);
-    if (el) await ensurePhoneCountry(el);
+    /* v1.6: the block's country selector is filled FIRST and its
+       outcome (the option chosen) rides on this field's report line */
+    var countryNote = el ? await ensurePhoneCountry(el) : '';
     setLast('', '');
     var ok = await setPhone(el, val, root ? null : words);
     if (ok && el && !root && sosFlagFor(words, el)) {
       /* typed fine but SOS still flags it: one more pass with the
          country selector re-checked */
-      await ensurePhoneCountry(el);
+      var retryNote = await ensurePhoneCountry(el);
+      if (retryNote) countryNote = retryNote;
       ok = await setPhone(el, val, words);
       if (sosFlagFor(words, el)) ok = false;
     }
-    rep.add(name, ok, required, lastDetail(root ? null : words, el));
+    var detail = lastDetail(root ? null : words, el);
+    if (countryNote) detail.note = detail.note ? detail.note + ' · ' + countryNote : countryNote;
+    rep.add(name, ok, required, detail);
     return ok;
   }
   async function fillCombo(rep, name, words, val, required, root) {
@@ -1953,30 +2203,59 @@
     }
     return null;
   }
+  /* One confirmation scan (v1.6: factored out of submitAndConfirm so
+     the assisted wait can poll it while the applicant reviews the
+     final step). Returns {type:'text'|'nav'|'rejected', text} or null. */
+  function scanConfirmation(startUrl) {
+    if (location.href !== startUrl) return { type: 'nav', text: document.body ? document.body.innerText.slice(0, 400) : '' };
+    var text = document.body ? (document.body.innerText || '') : '';
+    /* Prefer an explicit confirmation reference wherever it appears on
+       the page; only fall back to the generic success wording (a plain
+       "Thank You!" heading sits earlier in the text and would otherwise
+       win by position). */
+    var m = text.match(/(confirmation[^\n]{0,100})/i) ||
+      text.match(/(application[^\n]{0,80}(?:submitted|received|sent|complete)[^\n]{0,100}|successfully[^\n]{0,100}|thank you[^\n]{0,140})/i);
+    if (m) return { type: 'text', text: m[0].replace(/\s+/g, ' ').trim() };
+    var errs = vis('div,span,p').filter(function (e) {
+      return /is required/i.test(e.textContent) && e.textContent.length < 80;
+    });
+    if (errs.length && currentStep() === 9) return { type: 'rejected', text: errs.map(function (e) { return e.textContent.trim(); }).join('; ') };
+    return null;
+  }
   async function submitAndConfirm() {
     var btn = await waitFor(function () { var b = saveButton(); return btnEnabled(b) ? b : null; }, 10000);
     if (!btn) btn = saveButton();
     if (!btn) return { ok: false, error: 'The final Save button was not found in SOS.' };
     btn.click();
+    pointerTap(btn);
     var startUrl = location.href;
-    var found = await waitFor(function () {
-      if (location.href !== startUrl) return { type: 'nav', text: document.body ? document.body.innerText.slice(0, 400) : '' };
-      var text = document.body ? (document.body.innerText || '') : '';
-      /* Prefer an explicit confirmation reference wherever it appears on
-         the page; only fall back to the generic success wording (a plain
-         "Thank You!" heading sits earlier in the text and would otherwise
-         win by position). */
-      var m = text.match(/(confirmation[^\n]{0,100})/i) ||
-        text.match(/(application[^\n]{0,80}(?:submitted|received|sent|complete)[^\n]{0,100}|successfully[^\n]{0,100}|thank you[^\n]{0,140})/i);
-      if (m) return { type: 'text', text: m[0].replace(/\s+/g, ' ').trim() };
-      var errs = vis('div,span,p').filter(function (e) {
-        return /is required/i.test(e.textContent) && e.textContent.length < 80;
-      });
-      if (errs.length && currentStep() === 9) return { type: 'rejected', text: errs.map(function (e) { return e.textContent.trim(); }).join('; ') };
-      return null;
-    }, 25000, 500);
+    /* v1.6: in assisted mode the engine's own press gets ~8 s; after
+       that the strip hands the final step to the applicant (review,
+       complete, tap Save) and the engine simply keeps scanning for
+       the confirmation, however long the applicant needs. */
+    var found = await waitFor(function () { return scanConfirmation(startUrl); }, ASSISTED ? 8000 : 25000, 500);
     if (found && (found.type === 'text' || found.type === 'nav')) {
+      FILL_REPORT.push('Final · Submit: automatic');
       return { ok: true, confirmation: found.text || 'Submitted (SOS page changed)' };
+    }
+    if (ASSISTED && !CANCELLED) {
+      post({ type: 'progress', step: 9, state: 'needs-user' });
+      FILL_REPORT.push('Final · Submit: SOS did not confirm on the engine\u2019s own Save press' +
+        (found && found.type === 'rejected' ? ' (SOS asked for corrections: ' + found.text + ')' : '') +
+        ' — the strip asked the applicant to review the step and tap Save; waiting for the confirmation.');
+      showAssistStrip('save');
+      while (!pastDeadline()) {
+        if (CANCELLED) { hideAssistStrip(); return { ok: false, cancelled: true }; }
+        var f2 = scanConfirmation(startUrl);
+        if (f2 && (f2.type === 'text' || f2.type === 'nav')) {
+          hideAssistStrip();
+          FILL_REPORT.push('Final · Submit: manual (user)');
+          return { ok: true, confirmation: f2.text || 'Submitted (SOS page changed)' };
+        }
+        await sleep(500);
+      }
+      hideAssistStrip();
+      return { ok: false, error: 'Save was pressed in SOS but no confirmation came back. The application may or may not have been received — check with the office before sending again.' };
     }
     if (found && found.type === 'rejected') {
       return { ok: false, error: 'SOS asked for corrections: ' + found.text };
@@ -1988,7 +2267,9 @@
   var FILLERS = [step0, step1, step2, step3, step4, step5, step6, step7, step8];
   async function run() {
     attach();
-    say('Capitol Security: submitting your application in the background…');
+    say(ASSISTED
+      ? 'Capitol Security: submitting your application — watch the official form fill in…'
+      : 'Capitol Security: submitting your application in the background…');
     var warnings = [];
     try {
       var first = await waitFor(function () { var s = currentStep(); return s >= 0 ? s : null; }, 30000);
@@ -2001,6 +2282,7 @@
           post({ type: 'result', ok: false, step: step, error: 'The submission timed out at step ' + (step + 1) + '. Nothing was submitted — your answers are saved in the app.' });
           return;
         }
+        if (CANCELLED) { postCancelledResult(step); return; }
         var cur = await waitFor(function () { var s = currentStep(); return s === step ? s : (s > step ? s : null); }, 20000);
         if (cur === null) {
           post({ type: 'result', ok: false, step: step, error: 'SOS did not reach step ' + (step + 1) + ' as expected. Nothing was submitted.' });
@@ -2034,6 +2316,7 @@
         say('Capitol Security: step ' + (step + 1) + ' — ' + tally.filled + ' of ' + tally.total + ' fields filled' +
           (tally.needs.length ? ' — needs attention: ' + tally.needs.join(', ') : ''));
         if (step === 9) {
+          if (CANCELLED) { postCancelledResult(step); return; }
           if (tally.needs.length) {
             post({
               type: 'result', ok: false, step: step, needs: tally.needs,
@@ -2043,6 +2326,7 @@
           }
           say('Capitol Security: signing and submitting…');
           var res = await submitAndConfirm();
+          if (res.cancelled) { postCancelledResult(step); return; }
           if (res.ok) {
             post({ type: 'result', ok: true, confirmation: res.confirmation, warnings: warnings });
             say('Capitol Security: application sent. ' + res.confirmation);
@@ -2069,7 +2353,20 @@
              technique, so flags still standing here are a hard stop
              naming exactly what SOS itself flags. On later steps the
              same flags are handed to the advance arbitration below
-             (their fillers have no per-field sweep). */
+             (their fillers have no per-field sweep).
+             v1.6 ASSISTED: even here the pass is not declared dead —
+             the applicant is looking at the very screen SOS flags, so
+             the safety net applies: they can complete what SOS asks
+             for and tap Next themselves; the engine resumes alone. */
+          if (ASSISTED) {
+            var advF = await advanceWithAssist(step);
+            if (advF.cancelled) { postCancelledResult(step); return; }
+            if (advF.moved) {
+              warnings.push('Step ' + (step + 1) + ': SOS still flagged ' + sosFlags.join('; ') +
+                ' after the sweep, but the step advanced' + (advF.manual ? ' with the applicant\u2019s own tap' : '') + '.');
+              continue;
+            }
+          }
           post({
             type: 'result', ok: false, step: step, sosFlags: sosFlags,
             error: 'SOS itself still flags these fields on step ' + (step + 1) + ': ' + sosFlags.join('; ') +
@@ -2078,10 +2375,11 @@
           return;
         }
         if (tally.needs.length) {
-          var advTry = await advance(step);
+          var advTry = ASSISTED ? await advanceWithAssist(step) : await advance(step);
+          if (advTry.cancelled) { postCancelledResult(step); return; }
           if (advTry.moved) {
             warnings.push('Step ' + (step + 1) + ': the engine could not confirm ' + tally.needs.join(', ') +
-              ' from the page, but SOS accepted the step.');
+              ' from the page, but SOS accepted the step' + (advTry.manual ? ' (advanced by the applicant\u2019s own tap)' : '') + '.');
             continue;
           }
           var tryFlags = (advTry.diagnostics && advTry.diagnostics.flags) || [];
@@ -2095,7 +2393,8 @@
           });
           return;
         }
-        var adv = await advance(step);
+        var adv = ASSISTED ? await advanceWithAssist(step) : await advance(step);
+        if (adv.cancelled) { postCancelledResult(step); return; }
         if (!adv.moved) {
           var flags = (adv.diagnostics && adv.diagnostics.flags) || [];
           post({
