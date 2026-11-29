@@ -1,57 +1,39 @@
 import UIKit
 import WebKit
 
-/// «Pase a SOS» v1.6 — PASE VISIBLE ASISTIDO (la solución final).
+/// «Pase a SOS» v1.1 — 100% EN SEGUNDO PLANO.
 ///
-/// Hasta la v1.5.1 el pase corría en un WKWebView OCULTO. El pase real de
-/// la v1.5.1 cometió los 17 campos del paso 1 en la página real y se
-/// detuvo en el AVANCE: SOS no mostró ningún error y su «Next Step»
-/// quedó inerte (sospecha principal: el ng-select de país del bloque de
-/// Mobile, vacío, dejando el formulario inválido sin texto de error).
-/// Adivinar requisito a requisito exigía un ciclo de prueba por cada
-/// uno — impracticable. La v1.6 cambia la arquitectura:
-///
-/// Este corredor presenta un WKWebView VISIBLE a pantalla completa (la
-/// misma configuración de la «pasada B» del diagnóstico, probada
-/// idéntica en comportamiento) con interacción del usuario ACTIVADA.
-/// El aplicante ve el formulario REAL de SOS llenándose en vivo con el
-/// motor `sosfill.js` (preludio con window.__CAP_ASSISTED = true):
-/// rellena los 10 pasos — incluido el selector de país del teléfono —,
-/// inyecta la foto y las fotos de credenciales (DataTransfer),
-/// reproduce los trazos de la firma y pulsa el «Save» final. Si SOS no
-/// avanza en un paso (o no confirma el Save), el motor muestra una
-/// franja sobre el formulario pidiendo al aplicante que revise la
-/// pantalla, complete lo que falte y toque el botón él mismo; el motor
-/// detecta el avance y sigue solo. Ningún requisito escondido de SOS
-/// puede ya bloquear el envío ni exigir otro ciclo de reportes.
-///
-/// La franja del motor y el botón «Cancel» de esta cabecera detienen el
-/// pase limpiamente (window.__capRequestCancel → el motor publica el
-/// resultado «cancelled» con su reporte; si el motor no responde, este
-/// corredor sintetiza ese mismo resultado).
+/// El aplicante nunca ve SOS: llenó el clon dentro de la app y pulsó
+/// «Send My Application». Este corredor crea un WKWebView OCULTO (fuera de
+/// pantalla, sin interacción) que carga el formulario REAL de SOS y ejecuta
+/// el motor `sosfill.js`: rellena los 10 pasos, inyecta la foto del
+/// aplicante y las fotos de credenciales (DataTransfer), reproduce los
+/// trazos de la firma en el panel de firma de SOS, pulsa el «Save» final
+/// y captura la confirmación que SOS devuelve.
 ///
 /// El motor reporta progreso y resultado por el canal `sosbg`
-/// (window.webkit.messageHandlers.sosbg), y este corredor los reenvía a
-/// la web principal de la app (__capSOSProgress / __capSOSResult): al
-/// terminar el pase, la vista de SOS se retira y el aplicante ve el
-/// resultado en la app, como siempre.
-class SOSVisibleRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+/// (window.webkit.messageHandlers.sosbg), y este corredor los reenvía a la
+/// web principal de la app (__capSOSProgress / __capSOSResult) para que el
+/// aplicante vea el avance y el resultado sin salir de la app.
+///
+/// Si SOS cambia, rechaza o no confirma, el motor lo reporta como error
+/// concreto (paso/campo) y el borrador del clon queda intacto para
+/// reintentar sin rellenar.
+class SOSBackgroundRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
 
     static let sosURL = URL(string: "https://my.securityonlinesolutions.com#/employmentApplication/6ef6ec2d6b315206254897a74ab8374a77")!
 
-    private static var current: SOSVisibleRunner?
+    private static var current: SOSBackgroundRunner?
 
     private let dataJSON: String
     private weak var mainWebView: WKWebView?
     private var webView: WKWebView?
-    private var container: UIView?
     private var watchdog: Timer?
-    private var cancelGrace: Timer?
     private var finished = false
 
     static func start(data: Any, hostView: UIView, mainWebView: WKWebView) {
         current?.cancel()
-        let runner = SOSVisibleRunner(data: data, mainWebView: mainWebView)
+        let runner = SOSBackgroundRunner(data: data, mainWebView: mainWebView)
         current = runner
         runner.begin(in: hostView)
     }
@@ -77,83 +59,20 @@ class SOSVisibleRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         content.add(self, name: "sosbg")
         config.userContentController = content
 
-        /* Visible a pantalla completa, CON interacción: el aplicante
-           tiene que poder tocar el formulario cuando el motor se lo
-           pide (la red de seguridad humana de la v1.6). La cabecera
-           azul marino lleva el título y el «Cancel» del pase. */
-        let container = UIView(frame: hostView.bounds)
-        container.backgroundColor = ViewController.navy
-        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-
-        let title = UILabel()
-        title.text = "SOS Application — Capitol Security"
-        title.textColor = UIColor(red: 0.788, green: 0.635, blue: 0.153, alpha: 1)
-        title.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
-        title.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(title)
-
-        let cancelBtn = UIButton(type: .system)
-        cancelBtn.setTitle("Cancel", for: .normal)
-        cancelBtn.setTitleColor(.white, for: .normal)
-        cancelBtn.titleLabel?.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
-        cancelBtn.translatesAutoresizingMaskIntoConstraints = false
-        cancelBtn.addTarget(self, action: #selector(userTappedCancel), for: .touchUpInside)
-        container.addSubview(cancelBtn)
-
-        let wv = WKWebView(frame: .zero, configuration: config)
+        // Oculto: dentro de la jerarquía (para que iOS no lo pause) pero
+        // fuera de la pantalla visible y sin interacción del usuario.
+        let wv = WKWebView(frame: CGRect(x: 0, y: hostView.bounds.height + 400, width: 390, height: 844),
+                           configuration: config)
         wv.navigationDelegate = self
-        wv.isUserInteractionEnabled = true
-        wv.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(wv)
-        NSLayoutConstraint.activate([
-            title.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 10),
-            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 14),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: cancelBtn.leadingAnchor, constant: -10),
-            cancelBtn.centerYAnchor.constraint(equalTo: title.centerYAnchor),
-            cancelBtn.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -14),
-            wv.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 10),
-            wv.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            wv.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            wv.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-        ])
-        hostView.addSubview(container)
-        self.container = container
+        wv.isUserInteractionEnabled = false
+        hostView.addSubview(wv)
         webView = wv
 
-        /* El pase asistido puede esperar a una persona: 16 minutos de
-           margen total antes de declarar tiempo agotado. */
-        watchdog = Timer.scheduledTimer(withTimeInterval: 960, repeats: false) { [weak self] _ in
+        watchdog = Timer.scheduledTimer(withTimeInterval: 420, repeats: false) { [weak self] _ in
             self?.finishWithError("The submission timed out before SOS confirmed. Your answers are saved in the app — please try again.")
         }
 
-        wv.load(URLRequest(url: SOSVisibleRunner.sosURL))
-    }
-
-    /// Cancelación pedida por el usuario (cabecera nativa): se le pide
-    /// al motor que pare limpiamente — publica su resultado
-    /// «cancelled» con el reporte de llenado — y si en 3 s no llega,
-    /// este corredor sintetiza el mismo resultado y retira la vista.
-    @objc private func userTappedCancel() {
-        guard !finished else { return }
-        webView?.evaluateJavaScript("window.__capRequestCancel && window.__capRequestCancel()", completionHandler: nil)
-        cancelGrace?.invalidate()
-        cancelGrace = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
-            self?.finishCancelled()
-        }
-    }
-
-    private func finishCancelled() {
-        guard !finished else { return }
-        finished = true
-        let body: [String: Any] = ["type": "result", "ok": false, "cancelled": true,
-                                   "error": "You cancelled the submission. Nothing more was sent — your answers are saved in the app."]
-        if let bytes = try? JSONSerialization.data(withJSONObject: body, options: []),
-           let json = String(data: bytes, encoding: .utf8) {
-            forward("window.__capSOSResult && window.__capSOSResult(\(json))")
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            self?.teardown()
-        }
+        wv.load(URLRequest(url: SOSBackgroundRunner.sosURL))
     }
 
     func cancel() {
@@ -164,14 +83,10 @@ class SOSVisibleRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private func teardown() {
         watchdog?.invalidate()
         watchdog = nil
-        cancelGrace?.invalidate()
-        cancelGrace = nil
         webView?.stopLoading()
         webView?.removeFromSuperview()
         webView = nil
-        container?.removeFromSuperview()
-        container = nil
-        if SOSVisibleRunner.current === self { SOSVisibleRunner.current = nil }
+        if SOSBackgroundRunner.current === self { SOSBackgroundRunner.current = nil }
     }
 
     // MARK: - Inyección del motor
@@ -198,9 +113,7 @@ class SOSVisibleRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
             finishWithError("Internal error: the submission engine is missing from the app.")
             return
         }
-        /* __CAP_ASSISTED = true: el motor corre en modo VISIBLE
-           ASISTIDO (franja de ayuda + avance con red humana). */
-        let prelude = "window.__CAP_DATA = \(dataJSON); window.__CAP_ASSISTED = true;"
+        let prelude = "window.__CAP_DATA = \(dataJSON);"
         wv.evaluateJavaScript(prelude) { [weak self] _, _ in
             self?.webView?.evaluateJavaScript(script, completionHandler: nil)
         }
@@ -216,24 +129,15 @@ class SOSVisibleRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         guard let bytes = try? JSONSerialization.data(withJSONObject: body, options: []),
               let json = String(data: bytes, encoding: .utf8) else { return }
 
-        if type == "cancel" {
-            /* El motor ya está parando (la franja «Cancel» o esta
-               cabecera vía __capRequestCancel): su resultado
-               «cancelled» llega enseguida; la gracia de 3 s cubre el
-               caso de que no llegue. */
-            cancelGrace?.invalidate()
-            cancelGrace = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
-                self?.finishCancelled()
-            }
-            return
-        }
         if type == "result" {
+            let ok = (body["ok"] as? Bool) == true
             forward("window.__capSOSResult && window.__capSOSResult(\(json))")
             finished = true
-            // Dar tiempo a que la app pinte el resultado y retirar la vista de SOS.
+            // Dar tiempo a que la app pinte el resultado y limpiar la vista oculta.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.teardown()
             }
+            _ = ok
         } else {
             forward("window.__capSOSProgress && window.__capSOSProgress(\(json))")
         }
@@ -384,7 +288,7 @@ class SOSDiagnosticRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandle
         forwardProgress(pass: p, note: p == "A"
             ? "Pass A (hidden WebView): loading the real SOS form…"
             : "Pass B (visible WebView): loading the real SOS form…")
-        wv.load(URLRequest(url: SOSVisibleRunner.sosURL))
+        wv.load(URLRequest(url: SOSBackgroundRunner.sosURL))
     }
 
     private func teardownWebView() {
@@ -473,7 +377,7 @@ class SOSDiagnosticRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandle
     private func deliverCombinedReport() {
         let fmt = ISO8601DateFormatter()
         var full = "CAPITOL SECURITY — SOS DIAGNOSTIC (FULL REPORT, BOTH PASSES)\n"
-        full += "App version: 1.6 (build 10)\n"
+        full += "App version: 1.5.1 (build 9)\n"
         full += "Generated: \(fmt.string(from: Date()))\n"
         full += "================================================================\n\n"
         full += (reportA ?? "PASS A — NO REPORT RECEIVED") + "\n\n"
