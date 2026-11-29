@@ -1694,7 +1694,16 @@ function layoutHeroGlows(){
   if (!box) return;
   const hero = box.parentElement;
   const cw = hero.clientWidth, ch = hero.clientHeight;
-  if (!cw || !ch) return;
+  /* v1.16.1 (§25): if every automatic call lands while the hero is
+     still hidden (0 size) the layers would stay 0x0 FOREVER — proven
+     in the WebKit harness (layers with no inline style, rect 0x0,
+     fixed by one manual call). Retry briefly until laid out. */
+  if (!cw || !ch) {
+    layoutHeroGlows._r = (layoutHeroGlows._r || 0) + 1;
+    if (layoutHeroGlows._r <= 50) setTimeout(layoutHeroGlows, 100);
+    return;
+  }
+  layoutHeroGlows._r = 0;
   const scale = Math.max(cw / HERO_IMG_W, ch / HERO_IMG_H);
   const rw = HERO_IMG_W * scale, rh = HERO_IMG_H * scale;
   const ox = (cw - rw) / 2, oy = (ch - rh) / 2;
@@ -1708,6 +1717,7 @@ function layoutHeroGlows(){
 }
 buildHeroGlows();
 window.addEventListener('resize', layoutHeroGlows);
+window.addEventListener('load', layoutHeroGlows);
 (function(){
   const img = document.querySelector('.hero img');
   if (img) { if (img.complete) layoutHeroGlows(); else img.addEventListener('load', layoutHeroGlows); }
