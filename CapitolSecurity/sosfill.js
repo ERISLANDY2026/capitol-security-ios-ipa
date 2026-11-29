@@ -1,4 +1,4 @@
-/* Capitol Security — SOS BACKGROUND fill engine (v1.5).
+/* Capitol Security — SOS BACKGROUND fill engine (v1.5.1).
    Injected by the native shell into a HIDDEN WKWebView that loads the REAL
    SOS employment application (my.securityonlinesolutions.com). The applicant
    never sees this page: they filled the app's clone form and tapped "Send".
@@ -113,7 +113,31 @@
    - The engine leaves a FILL REPORT (posted with every progress and
      result message as `report`): per field, the technique used and
      whether its flag disappeared; when the pass stops, the report
-     says exactly at which field and why. */
+     says exactly at which field and why.
+
+   v1.5.1 — THE LOCATOR FIX (the v1.5 REAL pass on the user's iPhone
+   committed 15 of 17 step-1 fields — County INCLUDED, "Miami Dade" →
+   "Miami-Dade" in production — and stopped ONLY on Mobile Number and
+   D.O.B, and NOT on technique: the LOCATOR failed. "no phone/date
+   input matched the field label": the v1.5 engine found phones and
+   dates BY THEIR VISIBLE LABEL, and on the real page those two inputs
+   expose no usable label — the probe had already reported the Mobile
+   input with label "×" and the D.O.B input with label "". The probe
+   finds them WITHOUT labels, and so does this engine now:
+   - Field location runs strategies MOST SPECIFIC FIRST and the
+     visible label is only the LAST resort, never the only path:
+     [formcontrolname] → name/id tokens → structural signals
+     (input[type=tel], mask placeholder ___-___-____, inputmode for
+     phones; [ngbdatepicker] / [appdategen] attributes, placeholder
+     "mm/dd/yyyy", name="dp", date-shaped placeholders for dates;
+     placeholder / aria-label for plain text) → visible label.
+   - The same locator order applies on EVERY step (2–10 included):
+     any tel/date field anywhere carries the same risk.
+   - If a field still cannot be located, the fill report now dumps
+     the inputs actually present on the step (type, placeholder,
+     name, formcontrolname, ngb/app attributes) — never again a
+     bare "no matched" without the evidence in hand.
+   The FILLING techniques are untouched: they are probe-proved. */
 (function () {
   if (window.__capFillRunning) return;
   window.__capFillRunning = true;
@@ -130,7 +154,7 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.5)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.5.1)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
@@ -505,6 +529,196 @@
     }
     return null;
   }
+  /* ================= field locators (v1.5.1) =================
+     Strategies MOST SPECIFIC FIRST; the visible label is the LAST
+     resort, never the only path (the v1.5 real-pass lesson: on the
+     real SOS page the Mobile input's label reads "×" and the D.O.B
+     input's label reads "" — both unfindable by label, both trivially
+     findable the probe's way). LOCATED caches the element each fill
+     helper resolved, so the step-1 sweep re-uses the very same node
+     instead of locating twice. PHONE_CLAIMED orders multiple tel
+     inputs (Mobile, Home, Work, Other) by DOM order when nothing
+     more specific discriminates them. */
+  var LOCATED = {};
+  var PHONE_CLAIMED = [];
+  function candidateInputs(root) { return textInputs(root || document); }
+  function attrTokens(words, extra) {
+    var out = [];
+    (words || []).forEach(function (w) { var k = normKey(w); if (k.length >= 2 && out.indexOf(k) < 0) out.push(k); });
+    (extra || []).forEach(function (w) { var k = normKey(w); if (k.length >= 2 && out.indexOf(k) < 0) out.push(k); });
+    return out;
+  }
+  /* Match inputs by an attribute's normalized value against tokens:
+     exact equality across all inputs first, then containment
+     (tokens of 3+ chars), preferring the shortest attribute value
+     (the most specific control name). */
+  function matchByAttrTokens(inputs, attrs, tokens) {
+    var a, i, t;
+    for (a = 0; a < attrs.length; a++) {
+      for (i = 0; i < inputs.length; i++) {
+        var v = normKey((inputs[i].getAttribute && inputs[i].getAttribute(attrs[a])) || '');
+        if (!v) continue;
+        for (t = 0; t < tokens.length; t++) if (v === tokens[t]) return inputs[i];
+      }
+    }
+    for (a = 0; a < attrs.length; a++) {
+      var best = null;
+      for (i = 0; i < inputs.length; i++) {
+        var v2 = normKey((inputs[i].getAttribute && inputs[i].getAttribute(attrs[a])) || '');
+        if (!v2) continue;
+        for (t = 0; t < tokens.length; t++) {
+          var tk = tokens[t];
+          if (tk.length >= 3 && (v2.indexOf(tk) >= 0 || (v2.length >= 3 && tk.indexOf(v2) >= 0))) {
+            if (!best || v2.length < best.len) best = { el: inputs[i], len: v2.length };
+          }
+        }
+      }
+      if (best) return best.el;
+    }
+    return null;
+  }
+  function isMaskPlaceholder(ph) { return /_{2,}/.test(ph || '') || /[X#]{2,}-[X#]{2,}/.test(ph || ''); }
+  function isDatePlaceholder(ph) {
+    var p = (ph || '').toLowerCase();
+    if (p.indexOf('mm/dd/yyyy') >= 0) return true;
+    return /[mdy]{1,4}\s*[\/\-.]\s*[mdy]{1,4}\s*[\/\-.]\s*[mdy]{1,4}/.test(p) || /_{1,2}\/_{1,2}\/_{2,4}/.test(p);
+  }
+  function phoneTokens(words) {
+    var t = attrTokens(words);
+    var joined = t.join(' ');
+    function add(list) { list.forEach(function (k) { if (t.indexOf(k) < 0) t.push(k); }); }
+    if (/mobile|cell/.test(joined)) add(['mobile', 'cell', 'cellular', 'mobilephone', 'mobilenumber', 'cellphone']);
+    if (/home/.test(joined)) add(['home', 'homephone', 'homenumber']);
+    if (/work/.test(joined)) add(['work', 'workphone', 'worknumber']);
+    if (/other/.test(joined)) add(['other', 'otherphone', 'othernumber']);
+    return t;
+  }
+  /* Phones, probe-style: formcontrolname → name/id → type="tel" /
+     mask placeholder (unique wins; several are discriminated by
+     their own label, then by DOM order among unclaimed tels) →
+     inputmode → visible label LAST. */
+  function findPhoneField(words, root) {
+    var inputs = candidateInputs(root);
+    var tokens = phoneTokens(words);
+    var hit = matchByAttrTokens(inputs, ['formcontrolname'], tokens);
+    if (hit) return hit;
+    hit = matchByAttrTokens(inputs, ['name', 'id'], tokens);
+    if (hit) return hit;
+    var tels = inputs.filter(function (e) { return ((e.getAttribute('type') || '')).toLowerCase() === 'tel'; });
+    var masked = inputs.filter(function (e) { return isMaskPlaceholder(e.getAttribute('placeholder')); });
+    var pool = tels.length ? tels : masked;
+    if (pool.length === 1) {
+      /* the page's ONLY tel, and not already claimed by another phone
+         field — a claimed tel is never stolen for a second number
+         (that would overwrite the first field's committed value) */
+      if (PHONE_CLAIMED.indexOf(pool[0]) < 0) return pool[0];
+    }
+    if (pool.length > 1) {
+      for (var i = 0; i < pool.length; i++) if (matchesLabel(pool[i], words)) return pool[i];
+      for (var j = 0; j < pool.length; j++) if (PHONE_CLAIMED.indexOf(pool[j]) < 0) return pool[j];
+      /* every tel already belongs to another phone field: fall
+         through to the remaining strategies instead of stealing one */
+    }
+    var im = inputs.filter(function (e) {
+      return /^(tel|numeric|decimal)$/i.test(e.getAttribute('inputmode') || '') && PHONE_CLAIMED.indexOf(e) < 0;
+    });
+    if (im.length === 1) return im[0];
+    return findByLabel(words, root);
+  }
+  /* Dates, probe-style: formcontrolname → [ngbdatepicker] /
+     [appdategen] / [appdatepicker] attributes → placeholder
+     "mm/dd/yyyy" → name="dp" / name tokens → date-shaped
+     placeholder → visible label LAST. A structural pool with
+     several members is discriminated by name/id tokens, then by
+     label inside the pool, then by DOM order. */
+  function findDateField(words, root) {
+    var inputs = candidateInputs(root);
+    var tokens = attrTokens(words);
+    if (tokens.indexOf('dob') >= 0 || /birth/.test(tokens.join(' '))) {
+      ['dob', 'dateofbirth', 'birthdate', 'birth'].forEach(function (k) { if (tokens.indexOf(k) < 0) tokens.push(k); });
+    }
+    var hit = matchByAttrTokens(inputs, ['formcontrolname'], tokens);
+    if (hit) return hit;
+    function discriminate(pool) {
+      if (!pool.length) return null;
+      if (pool.length === 1) return pool[0];
+      var h = matchByAttrTokens(pool, ['name', 'id'], tokens);
+      if (h) return h;
+      for (var i = 0; i < pool.length; i++) if (matchesLabel(pool[i], words)) return pool[i];
+      return pool[0];
+    }
+    var byAttr = inputs.filter(function (e) {
+      return e.hasAttribute('ngbdatepicker') || e.hasAttribute('appdategen') || e.hasAttribute('appdatepicker') ||
+        e.hasAttribute('ngb-datepicker') || /datepicker/i.test(e.getAttribute('formcontrolname') || '');
+    });
+    if (byAttr.length) { var a = discriminate(byAttr); if (a) return a; }
+    var byPh = inputs.filter(function (e) { return norm(e.getAttribute('placeholder')).indexOf('mm/dd/yyyy') >= 0; });
+    if (byPh.length) { var p = discriminate(byPh); if (p) return p; }
+    hit = matchByAttrTokens(inputs, ['name', 'id'], tokens.concat(['dp']));
+    if (hit) return hit;
+    var byFmt = inputs.filter(function (e) { return isDatePlaceholder(e.getAttribute('placeholder')); });
+    if (byFmt.length) { var f = discriminate(byFmt); if (f) return f; }
+    return findByLabel(words, root);
+  }
+  /* Plain text: formcontrolname → name/id → placeholder → aria-label
+     → visible label LAST. */
+  function findTextField(words, root) {
+    var inputs = candidateInputs(root);
+    var tokens = attrTokens(words);
+    var hit = matchByAttrTokens(inputs, ['formcontrolname'], tokens);
+    if (hit) return hit;
+    hit = matchByAttrTokens(inputs, ['name', 'id'], tokens);
+    if (hit) return hit;
+    var i, w;
+    for (i = 0; i < inputs.length; i++) {
+      var ph = norm(inputs[i].getAttribute('placeholder'));
+      if (!ph) continue;
+      for (w = 0; w < words.length; w++) if (ph === norm(words[w])) return inputs[i];
+    }
+    for (i = 0; i < inputs.length; i++) {
+      var al = norm(inputs[i].getAttribute('aria-label'));
+      if (!al) continue;
+      for (w = 0; w < words.length; w++) if (al === norm(words[w]) || al.indexOf(norm(words[w])) === 0) return inputs[i];
+    }
+    return findByLabel(words, root);
+  }
+  function findField(words, root, kind) {
+    if (kind === 'phone') return findPhoneField(words, root);
+    if (kind === 'date') return findDateField(words, root);
+    return findTextField(words, root);
+  }
+  /* Evidence dump for the fill report when a field cannot be
+     located: every input-like control present in the scope, with
+     the attributes the locators key on. Capped so the report stays
+     copyable. */
+  function dumpInputs(root) {
+    var list = all('input, textarea, select, ng-select', root || document);
+    var parts = [];
+    for (var i = 0; i < list.length && i < 40; i++) {
+      var e = list[i];
+      var extra = [];
+      if (e.attributes) {
+        for (var a = 0; a < e.attributes.length; a++) {
+          var n = e.attributes[a].name;
+          if (/^(ngb|app|formcontrol)/i.test(n)) extra.push(n);
+        }
+      }
+      parts.push('#' + (i + 1) + ' ' + e.tagName.toLowerCase() +
+        ' type="' + (e.getAttribute('type') || '') + '"' +
+        ' ph="' + (e.getAttribute('placeholder') || '') + '"' +
+        ' name="' + (e.getAttribute('name') || '') + '"' +
+        ' fcn="' + (e.getAttribute('formcontrolname') || '') + '"' +
+        (extra.length ? ' attrs="' + extra.join(',') + '"' : ''));
+    }
+    var s = parts.join(' ; ');
+    if (list.length > 40) s += ' ; … +' + (list.length - 40) + ' more';
+    if (!s) s = '(no input-like controls found in this scope)';
+    return s.length > 1600 ? s.slice(0, 1600) + '…' : s;
+  }
+  function notFoundNote(kindWord, root) {
+    return 'no ' + kindWord + ' input located on the SOS page (locators tried in order: formcontrolname, name/id, type/placeholder/attributes, label last). Inputs present in this scope: ' + dumpInputs(root);
+  }
+
   /* Scope = smallest ancestor block whose text starts with / contains the heading */
   function findBlock(headingWords, mustContainSel) {
     var heads = vis('h1,h2,h3,h4,h5,legend,label,div,span,p').filter(function (e) {
@@ -1272,8 +1486,9 @@
   }
   async function fillText(rep, name, words, val, required, root) {
     if (val === undefined || val === null || val === '') { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
-    var el = findByLabel(words, root);
-    if (!el) { rep.add(name, false, required, { note: 'no input matched the field label on the SOS page' }); return false; }
+    var el = findField(words, root, 'text');
+    if (!el) { rep.add(name, false, required, { note: notFoundNote('text', root) }); return false; }
+    LOCATED[name] = el;
     setLast('', '');
     var ok = await setText(el, val, { words: root ? null : words });
     rep.add(name, ok, required, lastDetail(root ? null : words, el));
@@ -1281,8 +1496,9 @@
   }
   async function fillDate(rep, name, words, val, required, root) {
     if (!val) { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
-    var el = findByLabel(words, root);
-    if (!el) { rep.add(name, false, required, { note: 'no date input matched the field label on the SOS page' }); return false; }
+    var el = findField(words, root, 'date');
+    if (!el) { rep.add(name, false, required, { note: notFoundNote('date', root) }); return false; }
+    LOCATED[name] = el;
     setLast('', '');
     var ok = await setDate(el, val, root ? null : words);
     rep.add(name, ok, required, lastDetail(root ? null : words, el));
@@ -1343,8 +1559,10 @@
   }
   async function fillPhone(rep, name, words, val, required, root) {
     if (!val) { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
-    var el = findByLabel(words, root);
-    if (!el) { rep.add(name, false, required, { note: 'no phone input matched the field label on the SOS page' }); return false; }
+    var el = findField(words, root, 'phone');
+    if (!el) { rep.add(name, false, required, { note: notFoundNote('phone', root) }); return false; }
+    LOCATED[name] = el;
+    if (PHONE_CLAIMED.indexOf(el) < 0) PHONE_CLAIMED.push(el);
     if (el) await ensurePhoneCountry(el);
     setLast('', '');
     var ok = await setPhone(el, val, root ? null : words);
@@ -1456,24 +1674,24 @@
     if (diag.flags.length) {
       var joined = diag.flags.join(' ').toLowerCase();
       if (/mobile|phone/.test(joined)) {
-        var mobEl = findByLabel(['mobile number', 'mobile']);
+        var mobEl = LOCATED['Mobile Number'] || findField(['mobile number', 'mobile'], null, 'phone');
         if (mobEl) { await ensurePhoneCountry(mobEl); await setPhone(mobEl, D.mobile, ['mobile number', 'mobile']); }
       }
       if (/d\.o\.b|date of birth|birth/.test(joined)) {
-        var dobEl = findByLabel(['d.o.b', 'date of birth', 'dob']);
+        var dobEl = LOCATED['D.O.B'] || findField(['d.o.b', 'date of birth', 'dob'], null, 'date');
         if (dobEl) await setDate(dobEl, D.dob, ['d.o.b', 'date of birth', 'dob']);
       }
       if (/gender/.test(joined)) await solveCombo(['gender'], D.gender, {});
       if (/ethnicity/.test(joined)) await solveCombo(['ethnicity'], D.ethnicity, {});
       if (/address/.test(joined) && !/address 2/.test(joined)) {
-        var addrEl = findByLabel(['address']);
+        var addrEl = LOCATED['Address'] || findField(['address'], null, 'text');
         if (addrEl) await setText(addrEl, D.address, { words: ['address'] });
       }
       if (/state/.test(joined)) { await solveCombo(['state'], D.state, {}); await sleep(500); }
       if (/city/.test(joined)) await solveCombo(['city'], D.city, {});
       if (/county/.test(joined)) await solveCombo(['county'], D.county, {});
       if (/zip/.test(joined)) {
-        var zipEl = findByLabel(['zip code', 'zip']);
+        var zipEl = LOCATED['Zip Code'] || findField(['zip code', 'zip'], null, 'text');
         if (zipEl) await setText(zipEl, D.zip, { words: ['zip code', 'zip'] });
       }
       if (/citizen/.test(joined)) await answerQuestion(['u.s. citizen', 'us citizen', 'citizen'], D.citizen, 'radio');
@@ -1497,11 +1715,11 @@
     }
     var block = findBlock(blockWords, 'input');
     if (!block) { rep.add(label, false, required); return; }
-    var numEl = findByLabel(['license/certification', 'license number', 'certification number', 'license'], block);
+    var numEl = findField(['license/certification', 'license number', 'certification number', 'license'], block, 'text');
     var okNum = cred.number ? (numEl ? await setText(numEl, cred.number) : false) : true;
-    var issEl = findByLabel(['issued date', 'issued'], block);
+    var issEl = findField(['issued date', 'issued'], block, 'date');
     var okIss = cred.issued ? (issEl ? await setDate(issEl, cred.issued) : false) : true;
-    var expEl = findByLabel(['expiration date', 'expiration', 'expires'], block);
+    var expEl = findField(['expiration date', 'expiration', 'expires'], block, 'date');
     var okExp = cred.expiration ? (expEl ? await setDate(expEl, cred.expiration) : false) : true;
     rep.add(label + ' number', okNum, required);
     rep.add(label + ' issued', okIss, required);

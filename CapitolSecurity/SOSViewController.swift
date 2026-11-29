@@ -377,7 +377,7 @@ class SOSDiagnosticRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandle
     private func deliverCombinedReport() {
         let fmt = ISO8601DateFormatter()
         var full = "CAPITOL SECURITY — SOS DIAGNOSTIC (FULL REPORT, BOTH PASSES)\n"
-        full += "App version: 1.5 (build 8)\n"
+        full += "App version: 1.5.1 (build 9)\n"
         full += "Generated: \(fmt.string(from: Date()))\n"
         full += "================================================================\n\n"
         full += (reportA ?? "PASS A — NO REPORT RECEIVED") + "\n\n"
