@@ -75,10 +75,16 @@ p{line-height:1.55;}
 @keyframes lineDraw{from{transform:scaleX(0);} to{transform:scaleX(1);}}
 .req-star{color:var(--red); -webkit-text-fill-color:var(--red);}
 
-/* ---------- Reduced motion: the system setting wins, always ---------- */
+/* ---------- Reduced motion: the system setting wins — with ONE
+   product exception (v1.16.1): the cover patrol lights (.pglow) are
+   an EXPRESS product requirement of the owner and are NOT stopped
+   by this block. In v1.16 .pglow stood in the kill list below; on
+   his iPhone (Reduce Motion on) WKWebView applied this media query
+   and patrolSync never existed — the 27 layers sat at opacity .08,
+   invisible (root cause proven in INFORME §25). Do not re-add it. */
 @media (prefers-reduced-motion: reduce){
   .view, .btn, header .hcall, .metal-title, .sec-title, .svc-card h3, .step-head h2, .sec-title::after,
-  .metal-text, .view p, .svc-card li, header .hlogo .hshine, .pglow{
+  .metal-text, .view p, .svc-card li, header .hlogo .hshine{
     animation:none !important;
   }
   .btn::after, header .hcall::after{display:none;}
@@ -214,29 +220,48 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
    layers over the fixed photo (same technique as the approved
    lightbar below): the photo itself never moves or is redrawn.
    SYNCHRONY IS BY CONSTRUCTION: every layer — 9 roof lightbars,
-   9 right headlights, 9 left headlights — runs the SAME animation
-   (patrolSync), the SAME duration (1.6 s) and delay 0: one master
-   clock for the whole fleet, zero offset between patrols. The
-   phases live inside the keyframes, read through per-class
-   custom properties: the lightbars strobe with every flash, the
-   RIGHT headlights flash first and the LEFT ones answer
-   (wig-wag), all in unison. Positions are set in JS
+   9 right headlights, 9 left headlights — runs the SAME duration
+   (1.6 s), timing and delay 0: one master clock for the whole
+   fleet, zero offset between patrols. Each class carries its own
+   keyframes with literal values (v1.16.1 hardening, §25): the
+   lightbars strobe with every flash, the RIGHT headlights flash
+   first and the LEFT ones answer (wig-wag), all in unison.
+   These layers are EXEMPT from the prefers-reduced-motion stop
+   above — express product requirement (v1.16.1, §25). Positions are set in JS
    (layoutHeroGlows) from coordinates measured on the photo
    itself, cover-fit corrected, so the glows sit ON the bars and
    bulbs at any screen width. */
 .hero-glows{position:absolute; inset:0; pointer-events:none;}
+/* v1.16.1 HARDENING (INFORME §25): v1.16 ran ONE keyframes rule whose
+   stops read per-class custom properties (opacity:var(--v0)...). That
+   indirection is a fragile dependency in WebKit, so each class now
+   carries its OWN keyframes with the SAME literal values, the SAME
+   1.6 s duration, linear, delay 0 — one master clock, zero offset,
+   the identical pattern: bars strobe on every flash, RIGHT bulbs at
+   steps 1 and 5, LEFT bulbs at steps 3 and 7 (wig-wag). Nothing
+   about the design changed; only the mechanism is now unconditional. */
 .pglow{position:absolute; mix-blend-mode:screen; border-radius:50%; opacity:.08;
-  animation:patrolSync 1.6s linear infinite; animation-delay:0s;}
+  animation-duration:1.6s; animation-timing-function:linear; animation-iteration-count:infinite; animation-delay:0s;}
 .pg-bar{background:radial-gradient(ellipse at center, rgba(0,255,120,.95) 0%, rgba(0,255,120,.45) 45%, rgba(0,255,120,0) 72%);
-  --v0:.10; --v1:1; --v2:.10; --v3:1; --v4:.10; --v5:1; --v6:.10; --v7:1;}
+  animation-name:patrolBar;}
 .pg-r{background:radial-gradient(ellipse at center, rgba(255,244,214,.95) 0%, rgba(255,226,160,.40) 45%, rgba(255,226,160,0) 72%);
-  --v0:.06; --v1:1; --v2:.06; --v3:.06; --v4:.06; --v5:1; --v6:.06; --v7:.06;}
+  animation-name:patrolR;}
 .pg-l{background:radial-gradient(ellipse at center, rgba(255,244,214,.95) 0%, rgba(255,226,160,.40) 45%, rgba(255,226,160,0) 72%);
-  --v0:.06; --v1:.06; --v2:.06; --v3:1; --v4:.06; --v5:.06; --v6:.06; --v7:1;}
-@keyframes patrolSync{
-  0%{opacity:var(--v0);} 12.5%{opacity:var(--v1);} 25%{opacity:var(--v2);} 37.5%{opacity:var(--v3);}
-  50%{opacity:var(--v4);} 62.5%{opacity:var(--v5);} 75%{opacity:var(--v6);} 87.5%{opacity:var(--v7);}
-  100%{opacity:var(--v0);}
+  animation-name:patrolL;}
+@keyframes patrolBar{
+  0%{opacity:.10;} 12.5%{opacity:1;} 25%{opacity:.10;} 37.5%{opacity:1;}
+  50%{opacity:.10;} 62.5%{opacity:1;} 75%{opacity:.10;} 87.5%{opacity:1;}
+  100%{opacity:.10;}
+}
+@keyframes patrolR{
+  0%{opacity:.06;} 12.5%{opacity:1;} 25%{opacity:.06;} 37.5%{opacity:.06;}
+  50%{opacity:.06;} 62.5%{opacity:1;} 75%{opacity:.06;} 87.5%{opacity:.06;}
+  100%{opacity:.06;}
+}
+@keyframes patrolL{
+  0%{opacity:.06;} 12.5%{opacity:.06;} 25%{opacity:.06;} 37.5%{opacity:1;}
+  50%{opacity:.06;} 62.5%{opacity:.06;} 75%{opacity:.06;} 87.5%{opacity:1;}
+  100%{opacity:.06;}
 }
 
 /* ---------- Lightbar (approved, v1.1 — see NOTAS-DISENO.md) ----------
@@ -1640,8 +1665,8 @@ applyI18n();
    layoutHeroGlows() maps photo coordinates onto the DISPLAYED
    image with the same cover-fit math the <img> uses
    (object-fit: cover), so every glow lands on its bar or bulb
-   at any screen width. All layers share one animation
-   (patrolSync, 1.6 s, delay 0 — see the CSS): one master clock,
+   at any screen width. All layers share one master clock
+   (1.6 s, delay 0 — patrolBar/patrolR/patrolL in the CSS):
    the whole fleet in unison, right bulbs first, then left.
    ============================================================ */
 const HERO_IMG_W = 1024, HERO_IMG_H = 649;
