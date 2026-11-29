@@ -1,4 +1,4 @@
-/* Capitol Security — SOS BACKGROUND fill engine (v1.9).
+/* Capitol Security — SOS BACKGROUND fill engine (v1.10).
    Injected by the native shell into a HIDDEN WKWebView that loads the REAL
    SOS employment application (my.securityonlinesolutions.com). The applicant
    never sees this page: they filled the app's clone form and tapped "Send".
@@ -221,7 +221,7 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.9)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.10)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
@@ -1874,7 +1874,24 @@
 
   async function attemptDLPhoto(rep) {
     /* One explicit photo attempt. Returns 'filled' | 'missing' |
-       'failed'. Every outcome leaves a line in the report. */
+       'failed' | 'absent'. Every outcome leaves a line in the
+       report. */
+    /* v1.10 gate: hunt only when this step actually presents a
+       CARD photo control — a file input anywhere in the step, or
+       a photo control inside the DL block's own scope. A bare
+       "Photo is Required" text is NOT enough anymore: on the
+       real page that text can be the PROFILE photo's
+       (Credentials Information) — a different datum with its
+       own flow (attemptProfilePhoto). Without the gate, the
+       card hunt would chase the selfie flag on steps that never
+       ask for the card photo. */
+    var gateBlock = dlBlockEl();
+    var gateHasCtl = all('input[type=file]').length > 0;
+    if (!gateHasCtl && gateBlock) {
+      gateHasCtl = !!gateBlock.querySelector('input[type=file], app-photo-upload, .take-photo, [class*="drop"]') ||
+        /take photo|card photo/i.test(gateBlock.textContent || '');
+    }
+    if (!gateHasCtl) return 'absent';
     DL_PHOTO_TRIES++;
     dlPhotoStateLine(rep, true);
     var cred = D.dl || {};
@@ -1917,6 +1934,14 @@
     /* (b) no file input committed: drop the File onto the
        "Take Photo" component / its dropzone. NEVER a click. */
     var takeEl = findTakePhotoEl();
+    /* v1.10: the first "Take Photo" the scan finds can be the
+       PROFILE photo's button (SOS's Credentials Information
+       block) — the card hunt NEVER drops the license photo onto
+       the applicant's selfie control; that button belongs to
+       attemptProfilePhoto below. (On the real page this is
+       exactly what the v1.9 hunt's path (b) aimed at.) */
+    var profBlock0 = profileBlockEl();
+    if (takeEl && profBlock0 && profBlock0.contains(takeEl)) takeEl = null;
     var comp = null;
     if (takeEl) {
       var node = takeEl;
@@ -1969,6 +1994,209 @@
     rep.add('Driver License photo', false, true, {
       note: 'photo hunt paths (a) file input and (b) drop did not commit' +
         (DL_PHOTO_DUMPED ? ' — the block structure is dumped in the report' : '')
+    });
+    return 'failed';
+  }
+
+  /* ================= v1.10 — the PROFILE photo (selfie) ========
+     The v1.9 REAL pass (fill report pasted 2026-11-29T05:01Z)
+     finally SHOWED the blocking control, in the outerHTML its
+     path (c) dumped: the "Photo is Required" holding this step
+     is NOT the license card photo. It is the applicant's PROFILE
+     photo (a selfie) in SOS's <app-application-credentials>
+     component ("Credentials Information"), on this SAME step:
+     a .profile-container-photo whose <img> still shows
+     /assets/media/avatar-image.jpg with class is-invalid-icon,
+     a "Take Photo" button, and the text "Please upload a clear
+     and recent photo of yourself… Take a selfie now using your
+     device's camera, or Upload a photo from your gallery or
+     computer… your face fully visible". At rest the block has
+     NO input[type=file]: the control materializes only when
+     "Take Photo" opens SOS's own web panel/modal. The card
+     photo the user uploaded to the clone DID arrive (the v1.9
+     report declares it, ~61 KB) — it is a DIFFERENT datum for a
+     DIFFERENT control that this step does not present (this
+     step's DL block asks only number + issue + expire, all
+     already committed on the real page).
+     The clone ALREADY collects the selfie as its own datum —
+     A.photo ("Your Photo", required by the clone's own
+     validation) — and the payload ALREADY carries it as
+     D.photoData, DISTINCT from the card's D.dl.photoData. The
+     engine simply never aimed it at this block: its only use
+     was a generic fallback for an audit-visible file control,
+     and this block has none (an <img> placeholder + a text —
+     the audit cannot see it, exactly like the card photo).
+     The flow below mirrors the card hunt, with its own datum,
+     its own state line and its own named stop:
+       0. DECLARE the datum (present, ~NN KB / MISSING). A
+          missing datum stops the pass NAMED before SOS's
+          control is touched at all.
+       1. Click THIS block's "Take Photo" button — a plain
+          button that opens SOS's web panel; it is NOT a file
+          input and does NOT open the native picker. NEVER
+          click any input[type=file] anywhere in this flow.
+       2. In the panel: if it first asks HOW (Camera vs Upload /
+          Gallery / Computer), click the UPLOAD choice (a
+          button, never an input); then inject D.photoData into
+          the input[type=file] the panel renders, through the
+          proven DataTransfer path, and confirm SOS's cropper
+          with its Save button (injectPhotoAndCrop).
+       3. Verify on the block itself: its <img> no longer shows
+          the avatar placeholder and lost is-invalid-icon.
+       4. If no panel/input appears: dump what appeared (or the
+          block) into the report and stop named Profile Photo —
+          no further blind clicks. */
+
+  var PROFILE_PHOTO_DONE = false;
+  var PROFILE_PHOTO_STATE_LOGGED = false;
+  var PROFILE_PHOTO_MISSING = false;
+  var PROFILE_PHOTO_DUMPED = false;
+
+  function profileBlockEl() {
+    var comp = document.querySelector('app-application-credentials');
+    if (comp) return comp;
+    var pc = document.querySelector('.profile-container-photo');
+    if (!pc) return null;
+    var node = pc;
+    for (var up = 0; up < 6 && node; up++) {
+      node = node.parentElement;
+      if (!node) break;
+      if (node.tagName && node.tagName.indexOf('-') > 0) return node;
+      if (node.querySelector && node.querySelector('button') && /take photo/i.test(node.textContent || '')) return node;
+    }
+    return pc.parentElement || pc;
+  }
+
+  function profileImgEl(block) {
+    if (!block) return null;
+    return block.querySelector('.profile-container-photo img') || block.querySelector('img');
+  }
+
+  function profilePhotoCommitted() {
+    var block = profileBlockEl();
+    if (!block) return false;
+    var img = profileImgEl(block);
+    if (!img) return false;
+    var src = img.getAttribute('src') || '';
+    if (!src || /avatar-image/i.test(src)) return false;
+    if (/(^|\s)is-invalid-icon(\s|$)/.test(String(img.className || ''))) return false;
+    return true;
+  }
+
+  function profilePhotoNeeded() {
+    var block = profileBlockEl();
+    if (!block) return false;
+    if (profilePhotoCommitted()) return false;
+    var img = profileImgEl(block);
+    if (img && (/avatar-image/i.test(img.getAttribute('src') || '') ||
+      /(^|\s)is-invalid-icon(\s|$)/.test(String(img.className || '')))) return true;
+    var leaves = vis('div,span,p,small', block);
+    for (var i = 0; i < leaves.length; i++) {
+      if (leaves[i].children.length === 0 && /photo is required/i.test(leaves[i].textContent || '')) return true;
+    }
+    return false;
+  }
+
+  function profilePhotoStateLine(rep, demand) {
+    if (!PROFILE_PHOTO_STATE_LOGGED) {
+      PROFILE_PHOTO_STATE_LOGGED = true;
+      if (D.photoData) {
+        var b64 = String(D.photoData).split(',')[1] || '';
+        var kb = Math.max(1, Math.round(b64.length * 3 / 4 / 1024));
+        FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Profile photo data: present in clone data, ~' + kb + ' KB — SOS\'s Credentials Information block asks for the applicant\'s own photo (selfie); the Take Photo flow follows.');
+      } else {
+        FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Profile photo data: MISSING in clone data — SOS requires a photo of the applicant (selfie) on this step and the app holds none for this applicant.');
+      }
+    }
+    if (demand && !D.photoData) PROFILE_PHOTO_MISSING = true;
+  }
+
+  async function attemptProfilePhoto(rep) {
+    /* One explicit profile-photo attempt. Returns 'filled' |
+       'missing' | 'failed' | 'absent'. Every outcome that meets
+       the block leaves a line in the report. */
+    var block = profileBlockEl();
+    if (!block) return 'absent';
+    if (PROFILE_PHOTO_DONE || profilePhotoCommitted()) { PROFILE_PHOTO_DONE = true; return 'filled'; }
+    if (!profilePhotoNeeded()) return 'absent';
+    profilePhotoStateLine(rep, true);
+    if (!D.photoData) return 'missing';
+    if (typeof DataTransfer === 'undefined') {
+      rep.add('Profile photo', false, true, {
+        note: 'DataTransfer is NOT available in this WebView — the saved profile photo cannot be injected into SOS from inside the app; this piece needs a different approach'
+      });
+      return 'failed';
+    }
+    var btn = all('button, a', block).filter(function (b) {
+      return norm(b.textContent) === 'take photo';
+    })[0];
+    if (!btn) {
+      rep.add('Profile photo', false, true, {
+        note: 'no "Take Photo" button found inside SOS\'s Credentials Information block'
+      });
+      return 'failed';
+    }
+    var modalSel = '[class*="modal"], [class*="dialog"], [role="dialog"], [class*="crop"], [class*="overlay"], [class*="popup"]';
+    var inputsBefore = all('input[type=file]');
+    var modalsBefore = all(modalSel);
+    btn.click();
+    /* wait for SOS's panel: a file input that was NOT on the page
+       before the click, or a NEW visible modal-ish container */
+    var appeared = await waitFor(function () {
+      var fresh = all('input[type=file]').filter(function (i) { return inputsBefore.indexOf(i) < 0; });
+      if (fresh.length) return { input: fresh[0] };
+      var mods = all(modalSel).filter(function (m) { return modalsBefore.indexOf(m) < 0 && visible(m); });
+      for (var i = 0; i < mods.length; i++) {
+        var inp = mods[i].querySelector('input[type=file]');
+        if (inp) return { input: inp, modal: mods[i] };
+      }
+      return mods.length ? { modal: mods[0] } : null;
+    }, 7000);
+    var input = appeared && appeared.input;
+    var modal = appeared && appeared.modal;
+    if (!input) {
+      /* the panel may ask HOW first: choose the file-upload
+         option (a BUTTON — clicking an input[type=file] itself
+         is forbidden: it would open the native picker inside
+         the hidden WebView and hang the pass) */
+      var scope = modal || document;
+      var opt = all('button, a', scope).filter(visible).filter(function (b) {
+        var t = norm(b.textContent);
+        return /upload|gallery|computer|browse/.test(t) && !/camera|selfie|take/.test(t);
+      })[0];
+      if (opt) {
+        opt.click();
+        input = await waitFor(function () {
+          var fresh = all('input[type=file]').filter(function (i) { return inputsBefore.indexOf(i) < 0; });
+          return fresh.length ? fresh[0] : null;
+        }, 7000);
+      }
+    }
+    if (!input) {
+      if (!PROFILE_PHOTO_DUMPED) {
+        PROFILE_PHOTO_DUMPED = true;
+        var dumpEl = modal || block;
+        FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Profile photo: "Take Photo" was clicked but SOS rendered no upload panel with a file input. Structure (outerHTML, trimmed): ' +
+          String(dumpEl.outerHTML || '').replace(/\s+/g, ' ').slice(0, 1500));
+      }
+      rep.add('Profile photo', false, true, {
+        note: 'SOS\'s Take Photo panel did not render a file input the engine can inject into — its structure is dumped in the report'
+      });
+      return 'failed';
+    }
+    var ok = false;
+    try { ok = await injectPhotoAndCrop(input, D.photoData, 'profile-photo.jpg'); } catch (e) { ok = false; }
+    await sleep(500);
+    if (profilePhotoCommitted() || !profilePhotoNeeded()) {
+      PROFILE_PHOTO_DONE = true;
+      rep.add('Profile photo', true, true, {
+        technique: '"Take Photo" panel — DataTransfer injection of the clone\'s profile photo into the panel\'s file input + cropper Save',
+        note: 'SOS\'s Credentials Information block now shows the uploaded photo — the avatar placeholder and its "Photo is Required" are gone'
+      });
+      return 'filled';
+    }
+    rep.add('Profile photo', false, true, {
+      note: 'the profile photo was injected into the Take Photo panel but SOS\'s Credentials Information block still shows the avatar placeholder' + (ok ? '' : ' (the injection itself did not confirm)')
     });
     return 'failed';
   }
@@ -2199,6 +2427,14 @@
       var phRes = await attemptDLPhoto(rep);
       if (phRes === 'filled') progressed = true;
     }
+    /* v1.10 — the PROFILE photo, like the card photo, has NO
+       audit-visible control (an <img> placeholder plus a text),
+       so the loop above can never see it either: attempt it
+       explicitly in EVERY round while SOS still demands it. */
+    if (!PROFILE_PHOTO_DONE && profilePhotoNeeded()) {
+      var pfRes = await attemptProfilePhoto(rep);
+      if (pfRes === 'filled') progressed = true;
+    }
     await sleep(400);
     return progressed;
   }
@@ -2213,9 +2449,12 @@
     /* v1.9: a MISSING license-photo datum stops the pass at once,
        named — no advance can fix a photo the app does not hold. */
     if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
+    /* v1.10: same for a MISSING profile-photo (selfie) datum. */
+    if (PROFILE_PHOTO_MISSING) return { moved: false, profilePhotoMissing: true, diagnostics: collectStepDiagnostics() };
     if (preInvalid && preInvalid.length) {
       await revealFillRound(step, rep, auditInvalidControls(), 0);
       if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
+      if (PROFILE_PHOTO_MISSING) return { moved: false, profilePhotoMissing: true, diagnostics: collectStepDiagnostics() };
     }
     var lastDiag = null;
     for (var round = 0; round <= 3; round++) {
@@ -2226,6 +2465,7 @@
       var invalid = auditInvalidControls();
       var progressed = await revealFillRound(step, rep, invalid, round + 1);
       if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
+      if (PROFILE_PHOTO_MISSING) return { moved: false, profilePhotoMissing: true, diagnostics: collectStepDiagnostics() };
       if (!progressed) break;
     }
     return {
@@ -2589,6 +2829,11 @@
        rendered its controls yet, fillDLBlock only notes that —
        the reveal loop fills them the moment SOS reveals them. */
     await fillDLBlock(rep);
+    /* v1.10 — the PROFILE photo block (Credentials Information)
+       lives on THIS step on the real page too: run its Take Photo
+       flow here. Inert ('absent') on steps that do not present
+       the block. */
+    await attemptProfilePhoto(rep);
     rep.sosFlags = collectStepDiagnostics().flags;
   }
   async function step2(rep) {
@@ -3013,6 +3258,15 @@
             error: 'SOS requires the Driver License card photo on step ' + (step + 1) +
               ', but no license photo is saved in the app for this applicant — the fill report names it: "Driver License photo data: MISSING in clone data".' +
               ' Nothing was submitted — add the license photo in the app (Credentials step) and send again.'
+          });
+          return;
+        }
+        if (outcome.profilePhotoMissing) {
+          post({
+            type: 'result', ok: false, step: step, needs: tally.needs,
+            error: 'SOS requires a photo of the applicant (profile photo / selfie) on step ' + (step + 1) +
+              ', but no profile photo is saved in the app for this applicant — the fill report names it: "Profile photo data: MISSING in clone data".' +
+              ' Nothing was submitted — add your photo in the app (the "Your Photo" field of the application form) and send again.'
           });
           return;
         }
