@@ -2709,14 +2709,14 @@ function passScreenHTML(){
       '<p class="small">Your answers are saved in the app — fix anything that needs it and try again. Nothing was submitted.</p>' +
       '<button class="btn btn-outline" onclick="editApplication()">Edit Application</button>' +
       '<button class="btn btn-gold" onclick="sendToSOS()">Try Again</button>' +
-      '</div>' + diagSectionHTML() + '<div>';
+      '</div><div>';
   } else {
     h += '<h3 class="metal-title" style="margin:12px 0 6px;">Final step — send your application</h3>' +
       '<p>Tap the button below and the app submits your application to Capitol Security through the official SOS system <b>in the background</b> — including your photo and your signature. You will see the result right here.</p>' +
       '<button class="btn btn-outline" onclick="editApplication()">Edit Application</button>' +
       '<button class="btn btn-gold" onclick="sendToSOS()">Send My Application</button>' +
       '<div id="pass-fallback"></div>' +
-      '</div>' + diagSectionHTML() + '<div>';
+      '</div><div>';
   }
   h += '<button class="btn btn-ghost" onclick="newApplication()">Start a New Application</button></div>';
   return h;
@@ -2903,88 +2903,13 @@ window.__capSOSResult = function(m){
   window.scrollTo(0, 0);
 };
 
-/* ---------- SOS diagnostic (v1.4.1-diag) ----------
-   Evidence, not another guess: the button hands the saved application
-   to the native shell, which runs the sosdiag.js probe against the
-   REAL SOS form in two passes (hidden WebView, then visible). The
-   probe fills step 1 only and NEVER sends anything. The full report
-   comes back through __capDiagResult and is shown here with a
-   "Copy report" button so it can be pasted into the chat. */
-let diagState = {phase: 'idle', pass: '', note: '', report: ''};
-Object.assign(I18N_ES, {
-  'Run SOS Diagnostic': 'Diagnóstico SOS',
-  'SOS Diagnostic — running': 'Diagnóstico SOS — en curso',
-  'SOS Diagnostic — report': 'Diagnóstico SOS — reporte',
-  'Copy report': 'Copiar reporte',
-  'Starting…': 'Iniciando…',
-  'Diagnostic: if sending fails, this runs a check against the real SOS form (step 1 only, sends nothing) and produces a technical report you can copy and share.': 'Diagnóstico: si el envío falla, esto corre una revisión contra el formulario real de SOS (solo el paso 1, no envía nada) y produce un reporte técnico que puedes copiar y compartir.',
-  'The diagnostic runs two passes against the real SOS form (hidden WebView, then visible WebView). It fills step 1 only — it never sends anything. Keep the app open; this can take a few minutes.': 'El diagnóstico corre dos pasadas contra el formulario real de SOS (WebView oculto y luego visible). Llena solo el paso 1 — nunca envía nada. Mantén la app abierta; puede tardar unos minutos.',
-  'Copy the full report and paste it into the chat with Meta so the fix is built on what the real SOS page actually does.': 'Copia el reporte completo y pégalo en el chat con Meta para que la corrección se construya sobre lo que la página real de SOS hace de verdad.',
-  'Report copied — paste it into the chat.': 'Reporte copiado — pégalo en el chat.',
-  'Copy failed — long-press the report text to copy it manually.': 'La copia falló — mantén presionado el texto del reporte para copiarlo a mano.',
-  'The diagnostic only runs inside the Capitol Security iPhone app.': 'El diagnóstico solo corre dentro de la app de iPhone de Capitol Security.'
-});
-function diagSectionHTML(){
-  if (diagState.phase === 'running') {
-    return '<div class="card gold-top">' +
-      '<h3 class="metal-title" style="margin-top:0;">SOS Diagnostic — running</h3>' +
-      '<p>' + esc(diagState.note || 'Working…') + '</p>' +
-      '<p class="small">The diagnostic runs two passes against the real SOS form (hidden WebView, then visible WebView). It fills step 1 only — it never sends anything. Keep the app open; this can take a few minutes.</p></div>';
-  }
-  if (diagState.phase === 'done') {
-    return '<div class="card gold-top">' +
-      '<h3 class="metal-title" style="margin-top:0;">SOS Diagnostic — report</h3>' +
-      '<p class="small">Copy the full report and paste it into the chat with Meta so the fix is built on what the real SOS page actually does.</p>' +
-      '<pre id="diag-report" style="white-space:pre-wrap; word-break:break-word; font:11px/1.45 ui-monospace, Menlo, monospace; background:#141414; color:#f0f0f0; padding:10px; border-radius:8px; max-height:420px; overflow:auto; text-align:left;">' + esc(diagState.report) + '</pre>' +
-      '<button class="btn btn-gold" onclick="copyDiagReport()">Copy report</button>' +
-      '<button class="btn btn-ghost" onclick="closeDiagReport()">Back</button></div>';
-  }
-  return '<div class="card gold-top">' +
-    '<h3 class="metal-title" style="margin-top:0;">SOS Diagnostic</h3>' +
-    '<p class="small">Diagnostic: if sending fails, this runs a check against the real SOS form (step 1 only, sends nothing) and produces a technical report you can copy and share.</p>' +
-    '<button class="btn btn-navy" onclick="runSOSDiagnostic()">Run SOS Diagnostic</button></div>';
-}
-function runSOSDiagnostic(){
-  diagState = {phase: 'running', pass: '', note: 'Starting…', report: ''};
-  renderApply();
-  const ok = bridge('sosdiag', {data: JSON.stringify(sosPayload())});
-  if (!ok) {
-    diagState.phase = 'idle'; renderApply();
-    toast(T('The diagnostic only runs inside the Capitol Security iPhone app.'));
-  }
-}
-window.__capDiagProgress = function(m){
-  if (!m || diagState.phase !== 'running') return;
-  diagState.pass = m.pass || diagState.pass;
-  if (m.note) diagState.note = m.note;
-  if (A._done) renderApply();
-};
-window.__capDiagResult = function(text){
-  diagState.phase = 'done';
-  diagState.report = String(text || '');
-  if (A._done) renderApply();
-  window.scrollTo(0, 0);
-};
-function closeDiagReport(){ diagState = {phase: 'idle', pass: '', note: '', report: ''}; renderApply(); }
-function copyDiagReport(){
-  const text = diagState.report || '';
-  function done(){ toast(T('Report copied — paste it into the chat.')); }
-  function fallback(){
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-      done();
-    } catch (e) { toast(T('Copy failed — long-press the report text to copy it manually.')); }
-  }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done, fallback);
-  } else { fallback(); }
-}
+/* ---------- v1.16.2: SOS diagnostic REMOVED from Apply ----------
+   His order (INFORME §26): the Apply section no longer shows any
+   SOS diagnostic panel/readout — no button, no running screen, no
+   report, no copy action. The send flow («llenar y enviar») is
+   untouched and the engine sosfill.js is byte-for-byte the same;
+   the native sosdiag probe code stays in the shell, unreachable
+   from the UI (no element calls bridge('sosdiag') anymore). */
 
 /* ---------- Touch ripple on action buttons (DESIGN RULE nº 3) ----------
    One shared listener; disabled entirely under prefers-reduced-motion. */
@@ -3014,174 +2939,21 @@ function newApplication(){
 
 <script>
 /* ============================================================
-   WORK ZONE — v1.16 OPEN MODE (his order, INFORME §24)
-   The user section is GONE ("Delete user section in WORK —
-   we don't need that for now"): no sign-in screen, no
-   staff/client accounts, no account management,
-   no local-mode account texts. The Work Zone opens DIRECTLY
-   on its content, and every operational function it had —
-   posts, clock records, reports, credentials with expiry
-   reminders, shift reminders and quick incident reports —
-   stays intact and accessible, stored on this device only,
-   exactly as before. Records created from now on carry the
-   neutral device identity LOCAL_UID; older records (filed
-   under the removed accounts) still list and read normally.
-   The removed account code (login, roles, supervisor account
-   management, the biometric account lock, self-service
-   account deletion) is recoverable from the repo's git
-   history (v1.15 and earlier).
+   WORK ZONE — v1.16.2 PARTNERS-ONLY (his order, INFORME §26)
+   The Work Zone now shows ONLY the «Our Partner» block —
+   everything else that lived here (posts, clock records,
+   reports, credentials, shift reminders, quick incident
+   reports and their cards/tabs/forms) is GONE from the UI and
+   its generators are removed. The Work view opens directly
+   on the partner block, with no sign-in (the user section
+   already left in v1.16). The native-shell stubs and the
+   local-notification channel stay: the send experience
+   (Apply) uses notifyCall for its background «Application
+   sent» notification — that shared code is NOT Work content.
    ============================================================ */
-function uid(){ return 'x' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
-function posts(){ return read('cs_posts', []); }
-function savePosts(p){ store('cs_posts', p); }
-function reports(){ return read('cs_reports', []); }
-function clockRecs(){ return read('cs_clocks', []); }
-function postById(id){ return posts().find(p => p.id === id) || null; }
-function postName(id){ const p = postById(id); return p ? p.name : '—'; }
-function fmtDT(ts){ const d = new Date(ts); return d.toLocaleDateString('en-US') + ' · ' + d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}); }
-const LOCAL_UID = 'local';
-let wTab = 'reports';
-let wFilterPost = '';
-let wClockPost = '';
-let reportPhotos = [];
-
 function renderWork(){
   const root = $('#work-root');
-  root.innerHTML = workHomeHTML() + sosPartnerHTML();
-  const prev = document.getElementById('gr-photos-preview');
-  if (prev) prev.innerHTML = reportPhotos.map(p => '<img src="' + p + '" alt="Report photo">').join('');
-  const qp = document.getElementById('qr-photo-preview');
-  if (qp && quickPhoto) qp.innerHTML = '<img src="' + quickPhoto + '" alt="Quick report photo">';
-}
-function workHomeHTML(){
-  let h = '<h2 class="sec-title">Work Zone</h2>' +
-    '<div class="card gold-top" style="display:flex; align-items:center; gap:12px;">' +
-    '<img src="logo.png" style="width:46px;height:46px;border-radius:24%;border:2px solid var(--gold);object-fit:cover;" alt="Capitol Security seal">' +
-    '<div><div style="font-weight:800; color:var(--navy);">Capitol Security — Work Zone</div>' +
-    '<div class="small" style="margin-top:4px;">Posts, reports and records — stored only on this device.</div></div></div>';
-  h += '<div class="wtabs">' +
-    ['reports', 'clocks', 'posts'].map(t =>
-      '<button class="' + (wTab === t ? 'sel' : '') + '" onclick="setWTab(\'' + t + '\')">' +
-      {reports: 'Reports', clocks: 'Clock Records', posts: 'Posts'}[t] + '</button>').join('') + '</div>' +
-    '<div id="wtab-body">' + wtabHTML() + '</div>';
-  h += clockCardHTML() + reportFormHTML() +
-    quickCardHTML() + credCardHTML() + shiftCardHTML() + remindersCardHTML();
-  return h;
-}
-function setWTab(t){ wTab = t; renderWork(); }
-function wtabHTML(){
-  if (wTab === 'reports') {
-    const list = reports().filter(r => !wFilterPost || r.postId === wFilterPost).sort((a, b) => b.ts - a.ts);
-    return '<label class="flabel" for="sup-filter">Filter by Post</label>' +
-      '<select id="sup-filter" onchange="wFilterPost=this.value; document.getElementById(\'wtab-body\').innerHTML = wtabHTML();">' +
-      '<option value="">All Posts</option>' + posts().map(p => '<option value="' + p.id + '"' + (wFilterPost === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>' +
-      (list.length ? list.map(r => reportCard(r, true)).join('') : '<p class="small" style="margin-top:10px;">No reports yet.</p>');
-  }
-  if (wTab === 'clocks') {
-    const list = clockRecs().slice().sort((a, b) => b.ts - a.ts);
-    if (!list.length) return '<p class="small">No clock records yet.</p>';
-    return '<div class="card"><table class="clocks"><tr><th>Post</th><th></th><th>When</th><th>Location</th></tr>' +
-      list.map(c => '<tr><td>' + esc(postName(c.postId)) + '</td><td><b>' + (c.kind === 'in' ? 'IN' : 'OUT') + '</b></td><td>' + fmtDT(c.ts) + '</td><td class="kv">' + (c.lat != null ? c.lat + ', ' + c.lng : '—') + '</td></tr>').join('') +
-      '</table></div>';
-  }
-  /* posts */
-  return '<div class="card gold-top"><h3 class="metal-title">New Post / Property</h3>' +
-    '<label class="flabel" for="np-name">Name</label><input type="text" id="np-name" placeholder="Ex. Doral Warehouse — Night Patrol">' +
-    '<label class="flabel" for="np-addr">Address</label><input type="text" id="np-addr">' +
-    '<button class="btn btn-gold" onclick="createPost()">Create Post</button></div>' +
-    posts().map(p => '<div class="card"><b style="color:var(--navy);">' + esc(p.name) + '</b><br><span class="kv">' + esc(p.address || '') + '</span>' +
-      '<button class="btn btn-red" onclick="deletePost(\'' + p.id + '\')">Delete Post</button></div>').join('');
-}
-function createPost(){
-  const name = document.getElementById('np-name').value.trim();
-  const addr = document.getElementById('np-addr').value.trim();
-  if (!name) { toast('Give the post a name.'); return; }
-  const all = posts(); all.push({id: uid(), name: name, address: addr}); savePosts(all);
-  renderWork(); toast('Post created.');
-}
-function deletePost(id){
-  if (!confirm(T('Delete this post? Reports already filed will keep the post name blank.'))) return;
-  savePosts(posts().filter(p => p.id !== id)); renderWork();
-}
-function reportCard(r, showGuard){
-  return '<div class="card"><div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">' +
-    '<span class="rep-type ' + (r.type === 'Incident Report' ? 'rep-incident' : 'rep-patrol') + '">' + esc(r.type) + '</span>' +
-    '<b style="color:var(--navy);">' + esc(postName(r.postId)) + '</b></div>' +
-    '<p class="kv" style="margin-top:6px;">' + fmtDT(r.ts) + (showGuard && r.byName ? ' · Officer: <b>' + esc(r.byName) + '</b>' : '') + '</p>' +
-    (r.notes ? '<p style="margin-top:4px;">' + esc(r.notes) + '</p>' : '') +
-    (r.photos && r.photos.length ? '<div class="thumb-row">' + r.photos.map(p => '<img src="' + p + '" alt="Report photo" onclick="openLBsrc(this.src)">').join('') + '</div>' : '') +
-    '</div>';
-}
-
-/* ---------- Clock in / out ---------- */
-function clockCardHTML(){
-  const list = posts();
-  if (!list.length) {
-    return '<div class="card"><h3 class="metal-title">Clock In / Out</h3>' +
-      '<div class="note-box">There are no posts yet. Create a post first (Posts tab above) to clock in or out.</div></div>';
-  }
-  if (!wClockPost || !postById(wClockPost)) wClockPost = list[0].id;
-  const post = postById(wClockPost);
-  const myClocks = clockRecs().filter(c => c.postId === post.id).sort((a, b) => b.ts - a.ts);
-  const last = myClocks[0];
-  const clockedIn = last && last.kind === 'in';
-  return '<div class="card"><h3 class="metal-title">Clock In / Out</h3>' +
-    '<label class="flabel" for="clock-post">Post</label>' +
-    '<select id="clock-post" onchange="wClockPost=this.value; renderWork();">' +
-    list.map(p => '<option value="' + p.id + '"' + (p.id === post.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select>' +
-    '<p class="kv" style="margin-top:8px;">Status: <b>' + (clockedIn ? 'Clocked IN since ' + fmtDT(last.ts) : 'Clocked OUT') + '</b></p>' +
-    (clockedIn
-      ? '<button class="btn btn-navy" onclick="doClock(\'out\')">Clock Out</button>'
-      : '<button class="btn btn-green" onclick="doClock(\'in\')">Clock In</button>') +
-    '<p class="small">Your time and, if available, your location are recorded with each clock action.</p></div>';
-}
-function doClock(kind){
-  if (!wClockPost || !postById(wClockPost)) { toast('Create a post first.'); return; }
-  const rec = {id: uid(), userId: LOCAL_UID, postId: wClockPost, kind: kind, ts: Date.now(), lat: null, lng: null};
-  const save = () => { const all = clockRecs(); all.push(rec); store('cs_clocks', all); renderWork(); toast(kind === 'in' ? 'Clocked IN.' : 'Clocked OUT.'); };
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      p => { rec.lat = Math.round(p.coords.latitude * 1e5) / 1e5; rec.lng = Math.round(p.coords.longitude * 1e5) / 1e5; save(); },
-      () => save(), {timeout: 4000, maximumAge: 60000});
-  } else save();
-}
-
-/* ---------- New report ---------- */
-function reportFormHTML(){
-  const list = posts();
-  let h = '<div class="card gold-top"><h3 class="metal-title">New Report</h3>';
-  if (!list.length) {
-    return h + '<div class="note-box">There are no posts yet. Create a post first (Posts tab above) to file a report.</div></div>';
-  }
-  return h +
-    '<label class="flabel" for="gr-post">Post</label>' +
-    '<select id="gr-post">' + list.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') + '</select>' +
-    '<label class="flabel" for="gr-type">Report Type</label>' +
-    '<select id="gr-type"><option value="Patrol Report">Patrol Report</option><option value="Incident Report">Incident Report</option></select>' +
-    '<label class="flabel" for="gr-notes">Notes</label>' +
-    '<textarea id="gr-notes" placeholder="Describe the patrol or incident..."></textarea>' +
-    '<label class="flabel">Photos</label>' +
-    '<input type="file" id="gr-photos" accept="image/*" multiple onchange="reportPhotosChosen(this)">' +
-    '<div class="thumb-row" id="gr-photos-preview"></div>' +
-    '<button class="btn btn-gold" onclick="saveReport()">Send Report</button></div>';
-}
-function reportPhotosChosen(input){
-  const files = Array.from(input.files || []).slice(0, 4);
-  reportPhotos = [];
-  if (!files.length) return;
-  let pending = files.length;
-  files.forEach(f => fileToDataURL(f, 900, d => { reportPhotos.push(d); if (--pending === 0) renderWork(); }));
-}
-function saveReport(){
-  const postId = (document.getElementById('gr-post') || {}).value || '';
-  if (!postId) { toast('Create a post first.'); return; }
-  const type = document.getElementById('gr-type').value;
-  const notes = document.getElementById('gr-notes').value.trim();
-  if (!notes && !reportPhotos.length) { toast('Write the report or attach at least one photo.'); return; }
-  const all = reports();
-  all.push({id: uid(), userId: LOCAL_UID, postId: postId, type: type, notes: notes, photos: reportPhotos.slice(), ts: Date.now()});
-  store('cs_reports', all);
-  reportPhotos = []; renderWork(); toast('Report sent.');
+  root.innerHTML = sosPartnerHTML();
 }
 
 /* ---------- Our Partner: SOS Online Solutions (v1.2 — content approved
@@ -3197,23 +2969,6 @@ function sosPartnerHTML(){
       '<button class="btn btn-navy" style="margin:0; flex:1;" onclick="openExt(\'https://apps.apple.com/us/app/app-sos-guard/id1494643829\')">Download on the App Store</button>' +
     '</div></div>';
 }
-
-/* ============================================================
-   WORK ZONE DEVICE FEATURES (kept from v1.3, account-free)
-   1) LOCAL notifications via the native shell
-      (UNUserNotificationCenter): credential-expiry reminders
-      (30 / 7 / 1 / 0 days before, 9:00 AM) and one-time shift
-      reminders. No server, no APNs. The app keeps a registry of
-      what it scheduled (cs_reminders) so they can be listed and
-      cancelled; scheduling only registers after the native
-      side confirms (permission asked in context there).
-   2) Quick incident reports: photo + note + automatic stamp,
-      stored ONLY on this device (cs_quick), never sent.
-   The v1.3 biometric account lock and self-service account
-   deletion left with the account system in v1.16 (see the
-   header note above); the native shell's biometric replies
-   are answered by inert stubs below so nothing dangles.
-   ============================================================ */
 
 /* ---------- Native-shell stubs (the account lock is gone) ---------- */
 window.__capBioStatus = function(){};
@@ -3255,146 +3010,6 @@ function pumpNotify(){
   };
   bridge(job.action, job.payload);
 }
-function reminders(){ return read('cs_reminders', []); }
-function addReminder(r){
-  const all = reminders();
-  if (!all.some(x => x.id === r.id)) { all.push(r); store('cs_reminders', all); }
-}
-function cancelReminder(id, silent){
-  store('cs_reminders', reminders().filter(r => r.id !== id));
-  notifyCall('notifyCancel', { id: id }, function(){});
-  if (!silent) { renderWork(); toast('Reminder cancelled.'); }
-}
-function remindersCardHTML(){
-  const mine = reminders().slice().sort((a, b) => a.ts - b.ts);
-  return '<div class="card"><h3 class="metal-title">My Reminders</h3>' +
-    (mine.length ? mine.map(r => '<div class="rem-row"><div style="flex:1;"><b>' + esc(r.label) + '</b><br><span class="kv">' + fmtDT(r.ts) + '</span></div>' +
-      '<button class="btn btn-red rem-x" onclick="cancelReminder(\'' + r.id + '\')">Cancel</button></div>').join('')
-      : '<p class="small">No reminders scheduled on this device.</p>') +
-    '<p class="small">Reminders are delivered by this device only — no server is involved.</p></div>';
-}
-
-/* ---------- Credentials with expiry reminders ---------- */
-function credentials(){ return read('cs_credentials', []); }
-function saveCredentials(c){ store('cs_credentials', c); }
-function credCardHTML(){
-  const mine = credentials();
-  return '<div class="card gold-top"><h3 class="metal-title">My Credentials</h3>' +
-    '<p class="small">Register a license or certification and the app will remind you on this device before it expires (30, 7 and 1 day before, and on the day).</p>' +
-    mine.map(c => '<div class="rem-row"><div style="flex:1;"><b>' + esc(c.name) + '</b><br><span class="kv">Expires: ' + esc(c.expiration) + '</span></div>' +
-      '<button class="btn btn-red rem-x" onclick="deleteCredential(\'' + c.id + '\')">Delete</button></div>').join('') +
-    '<label class="flabel" for="wc-name">Credential name</label><input type="text" id="wc-name" placeholder="Ex. Security Officer License">' +
-    '<label class="flabel" for="wc-exp">Expiration date</label>' +
-    '<div class="date-row"><input type="text" id="wc-exp" placeholder="mm/dd/yyyy" onblur="this.value = normalizeDateStr(this.value)">' +
-    '<button type="button" class="dp-btn" aria-label="Pick a date" onclick="calOpen(\'wc-exp\',\'plain\',\'\')">&#128197;</button></div>' +
-    '<button class="btn btn-gold" onclick="saveCredential()">Save Credential &amp; Reminders</button></div>';
-}
-function saveCredential(){
-  const name = document.getElementById('wc-name').value.trim();
-  const exp = normalizeDateStr(document.getElementById('wc-exp').value.trim());
-  if (!name) { toast('Give the credential a name.'); return; }
-  if (!parseDateStr(exp)) { toast('Enter a valid expiration date (mm/dd/yyyy).'); return; }
-  const cred = { id: uid(), userId: LOCAL_UID, name: name, expiration: exp };
-  const all = credentials(); all.push(cred); saveCredentials(all);
-  renderWork();
-  scheduleCredentialReminders(cred);
-  toast('Credential saved.');
-}
-function scheduleCredentialReminders(cred){
-  const exp = parseDateStr(cred.expiration); if (!exp) return;
-  const expDay = new Date(exp.y, exp.m - 1, exp.d, 9, 0, 0).getTime();
-  [30, 7, 1, 0].forEach(function(days){
-    const when = expDay - days * 86400000;
-    if (when < Date.now() + 60000) return; /* never schedule the past */
-    const id = 'cred-' + cred.id + '-' + days;
-    const body = cred.name + ' expires on ' + cred.expiration + (days > 1 ? ' — ' + days + ' days left.' : days === 1 ? ' — tomorrow.' : ' — today.');
-    notifyCall('notifySchedule', { id: id, title: 'Credential expiring', body: body, ts: when }, function(res){
-      if (res && res.ok) { addReminder({ id: id, userId: cred.userId, label: cred.name + ' — expires ' + cred.expiration, ts: when }); renderWork(); }
-    });
-  });
-}
-function deleteCredential(id){
-  if (!confirm(T('Delete this credential and its reminders?'))) return;
-  saveCredentials(credentials().filter(c => c.id !== id));
-  reminders().filter(r => r.id.indexOf('cred-' + id + '-') === 0).slice().forEach(r => cancelReminder(r.id, true));
-  renderWork(); toast('Credential deleted.');
-}
-
-/* ---------- Shift reminders ---------- */
-function shiftCardHTML(){
-  return '<div class="card"><h3 class="metal-title">Shift Reminder</h3>' +
-    '<p class="small">Set a one-time reminder on this device for an upcoming shift.</p>' +
-    '<label class="flabel" for="sr-date">Date</label>' +
-    '<div class="date-row"><input type="text" id="sr-date" placeholder="mm/dd/yyyy" onblur="this.value = normalizeDateStr(this.value)">' +
-    '<button type="button" class="dp-btn" aria-label="Pick a date" onclick="calOpen(\'sr-date\',\'plain\',\'\')">&#128197;</button></div>' +
-    '<label class="flabel" for="sr-time">Time</label><input type="time" id="sr-time">' +
-    '<label class="flabel" for="sr-note">Note</label><input type="text" id="sr-note" placeholder="Ex. Night shift — Doral Warehouse">' +
-    '<button class="btn btn-navy" onclick="saveShiftReminder()">Set Reminder</button></div>';
-}
-function saveShiftReminder(){
-  const d = parseDateStr(normalizeDateStr(document.getElementById('sr-date').value.trim()));
-  const time = document.getElementById('sr-time').value;
-  const note = document.getElementById('sr-note').value.trim();
-  if (!d || !time) { toast('Pick a date and a time.'); return; }
-  const tp = time.split(':');
-  const when = new Date(d.y, d.m - 1, d.d, +tp[0], +tp[1], 0).getTime();
-  if (when < Date.now() + 30000) { toast('That time is in the past.'); return; }
-  const id = 'shift-' + uid();
-  notifyCall('notifySchedule', { id: id, title: 'Shift reminder', body: note || 'Your shift is coming up.', ts: when }, function(res){
-    if (res && res.ok) {
-      addReminder({ id: id, userId: LOCAL_UID, label: (note || 'Shift') + ' — ' + fmtDT(when), ts: when });
-      renderWork(); toast('Reminder set.');
-    } else if (res && res.error === 'denied') {
-      toast('Notifications are off for this app. Enable them in iPhone Settings to use reminders.');
-    } else {
-      toast('Reminders work inside the iPhone app.');
-    }
-  });
-}
-
-/* ---------- Quick incident reports (device-only) ---------- */
-let quickPhoto = '';
-function quickReports(){ return read('cs_quick', []); }
-function quickCardHTML(){
-  const mine = quickReports().slice().sort((a, b) => b.ts - a.ts);
-  return '<div class="card gold-top"><h3 class="metal-title">Quick Incident Report</h3>' +
-    '<p class="small">A fast on-device log: photo, note and automatic date &amp; time. Saved ONLY on this device — it is not sent to the office or to any server from here.</p>' +
-    '<label class="flabel">Photo</label>' +
-    '<input type="file" id="qr-photo" accept="image/*" onchange="quickPhotoChosen(this)">' +
-    '<div class="thumb-row" id="qr-photo-preview"></div>' +
-    '<label class="flabel" for="qr-note">Note</label>' +
-    '<textarea id="qr-note" placeholder="What happened?"></textarea>' +
-    '<button class="btn btn-gold" onclick="saveQuickReport()">Save Quick Report</button>' +
-    (mine.length ? '<h3 class="metal-title" style="margin-top:14px;">Saved on this device</h3>' + mine.map(quickRowHTML).join('') : '<p class="small" style="margin-top:10px;">No quick reports saved yet.</p>') +
-    '</div>';
-}
-function quickRowHTML(r){
-  return '<div class="rem-row">' + (r.photo ? '<img class="qrep-thumb" src="' + r.photo + '" alt="Quick report photo" onclick="openLBsrc(this.src)">' : '') +
-    '<div style="flex:1;"><b>' + fmtDT(r.ts) + '</b>' + (r.byName ? '<br><span class="kv">Officer: ' + esc(r.byName) + '</span>' : '') +
-    (r.notes ? '<br>' + esc(r.notes) : '') + '</div>' +
-    '<button class="btn btn-red rem-x" onclick="deleteQuickReport(\'' + r.id + '\')">Delete</button></div>';
-}
-function quickPhotoChosen(input){
-  const f = input.files && input.files[0]; if (!f) return;
-  fileToDataURL(f, 900, function(d){
-    quickPhoto = d;
-    const p = document.getElementById('qr-photo-preview');
-    if (p) p.innerHTML = '<img src="' + d + '" alt="Quick report photo">';
-  });
-}
-function saveQuickReport(){
-  const note = document.getElementById('qr-note').value.trim();
-  if (!note && !quickPhoto) { toast('Write a note or attach a photo.'); return; }
-  const all = quickReports();
-  all.push({ id: uid(), userId: LOCAL_UID, byName: '', postId: '', notes: note, photo: quickPhoto, ts: Date.now() });
-  store('cs_quick', all);
-  quickPhoto = ''; renderWork(); toast('Quick report saved on this device.');
-}
-function deleteQuickReport(id){
-  if (!confirm(T('Delete this quick report from this device?'))) return;
-  store('cs_quick', quickReports().filter(r => r.id !== id)); renderWork();
-}
-
 /* ================= Init ================= */
 showView('home');
 try { localStorage.removeItem('cs_session'); } catch (e) {} /* v1.16: no sessions exist anymore */
