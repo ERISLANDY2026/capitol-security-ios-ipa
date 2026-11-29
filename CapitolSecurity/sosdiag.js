@@ -1,15 +1,40 @@
-/* Capitol Security — SOS DIAGNOSTIC probe (v1.4.1-diag).
+/* Capitol Security — SOS DIAGNOSTIC probe v2 (v1.4.2-diag).
    Injected by the native shell (SOSDiagnosticRunner) into the REAL SOS
    employment application page, once per pass:
      Pass A — the production HIDDEN WebView configuration.
      Pass B — a VISIBLE full-screen WebView.
    The probe works ONLY on step 1 of the form. It NEVER presses "Next
-   Step" on step 1 and NEVER presses Save: nothing is submitted. Its
-   single job is EVIDENCE: for each of the eleven required step-1
-   fields it tries the known write techniques one by one and records,
-   with data, what the page does with each — value read back instantly
-   and after 2 s (does the framework revert it?), and whether SOS's
-   own "… is Required" flag for the field disappears or stays.
+   Step" on step 1 and NEVER presses Save: nothing is submitted.
+
+   WHAT V2 LEARNS FROM V1 (evidence already established, not re-argued):
+   - The form is Angular 9.1.13 reactive forms (proprietary dynamic
+     form engine). NO Kendo, NO global jQuery.
+   - Combos (Gender, Ethnicity, State, City, County, phone country)
+     are @ng-select/ng-select: host <app-form-select>, the widget is
+     <ng-select id="select<name>">, options render in
+     .ng-dropdown-panel .ng-option, the filter is an inner <input>,
+     and the value lives in the Angular FormControl.
+   - D.O.B is @ng-bootstrap NgbDatepicker (input placeholder
+     mm/dd/yyyy + calendar popup).
+   - Mobile is a custom component with a mask directive (appPhoneMask,
+     input type=tel, format 123-456-7890).
+   - U.S. Citizen / U.S. Veteran are Angular radiobox components.
+   - With REAL input (his iPhone browser) everything commits and each
+     "is Required" vanishes instantly. Inside the app's WebView, step 0
+     commits (execCommand returned true, values read back) but step 1
+     did not; document.hasFocus() is false in both passes; synthetic
+     events are isTrusted=false.
+   - V1's failure: after pressing Start it trusted a step COUNTER,
+     got -1 and stopped without ever probing step 1. The transition
+     is in fact direct to step 1 ("Step 1 of 10", "Applicant
+     Information", 11 "is Required" on arrival).
+
+   V2 therefore (1) detects steps by CONTENT, never by counter — if
+   step 1 does not appear within 20 s of Start, the report carries the
+   visible text of whatever screen did appear; and (2) probes each
+   component with the techniques that match its real architecture,
+   recording per technique the visible value right after and 2 s
+   later, and whether SOS's own "… is Required" flag disappeared.
 
    Input:  window.__CAP_DATA (the same payload the fill engine uses),
            window.__CAP_DIAG_PASS ('A' | 'B').
@@ -84,6 +109,7 @@
   function all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function vis(sel, root) { return all(sel, root).filter(visible); }
   function q(s) { return '"' + String(s === undefined || s === null ? '' : s).replace(/\s+/g, ' ').slice(0, 120) + '"'; }
+  function trunc(s, n) { s = String(s === undefined || s === null ? '' : s); return s.length > n ? s.slice(0, n) + ' …[truncated, ' + s.length + ' chars total]' : s; }
 
   function labelText(el) {
     var t = '';
@@ -138,6 +164,26 @@
     }
     return null;
   }
+  /* A label-ish element whose own text matches one of the words. */
+  function findLabelEl(words) {
+    var cands = vis('label, span, div, p, legend').filter(function (e) {
+      if (e.children.length > 2) return false;
+      var t = norm(e.textContent);
+      if (!t || t.length > 60) return false;
+      return words.some(function (w) { return t === norm(w) || t.indexOf(norm(w)) === 0; });
+    });
+    cands.sort(function (a, b) { return a.textContent.length - b.textContent.length; });
+    return cands[0] || null;
+  }
+  /* Walk up from an element until an ancestor contains a match for sel. */
+  function blockContaining(el, sel, maxUp) {
+    var n = el, up = 0;
+    while (n && up <= (maxUp || 6)) {
+      if (n.querySelector && n.querySelector(sel)) return n;
+      n = n.parentElement; up++;
+    }
+    return null;
+  }
 
   /* ================= writers (same techniques as the engine) ================= */
   function nativeSet(el, val) {
@@ -169,7 +215,7 @@
     return ev;
   }
   function pointerTap(el) {
-    if (!el) return;
+    if (!el) return null;
     var rect = null;
     try { rect = el.getBoundingClientRect(); } catch (e) {}
     var cx = rect ? rect.left + rect.width / 2 : 0;
@@ -189,6 +235,7 @@
     pev('pointerdown'); mev('mousedown');
     pev('pointerup'); mev('mouseup');
     el.click();
+    return { x: cx, y: cy };
   }
   async function typeChar(el, ch) {
     var before = el.value;
@@ -254,143 +301,515 @@
     return null;
   }
 
-  /* ================= page structure helpers ================= */
-  function currentStep() {
-    var heads = vis('h1, h2, h3, h4').filter(function (e) { return e.textContent.trim().length < 90; });
-    for (var i = 0; i < heads.length; i++) {
-      var t = norm(heads[i].textContent);
-      if (t.indexOf('acknowledgement') >= 0 || t.indexOf('acknowledgment') >= 0) return 9;
-      if (t === 'others') return 8;
-      if (t.indexOf('skills') >= 0) return 7;
-      if (t.indexOf('education') >= 0) return 6;
-      if (t.indexOf('personal reference') >= 0 || t.indexOf('employment history') >= 0) return 5;
-      if (t.indexOf('credentials') >= 0) return 3;
-      if (t.indexOf('emergency contact') >= 0) return 2;
-      if (t.indexOf('applicant information') >= 0) return 1;
-      if (t === 'information') return 4;
-      if (t.indexOf('employment application') >= 0) return 0;
+  /* ================= step detection BY CONTENT (v2) =================
+     V1 trusted a heading counter and died at -1. V2 looks for what
+     step 1 IS: its field labels and its "is Required" flags. */
+  function bodyText() { return document.body ? (document.body.innerText || document.body.textContent || '') : ''; }
+  function step1Markers() {
+    var t = bodyText();
+    var heads = vis('h1, h2, h3, h4').map(function (e) { return norm(e.textContent); });
+    return {
+      applicantInfoHeading: heads.some(function (h) { return h.indexOf('applicant information') >= 0; }),
+      stepText: /step 1 of 10/i.test(t),
+      mobileLabel: t.indexOf('Mobile Number') >= 0,
+      dobLabel: t.indexOf('D.O.B') >= 0,
+      flagCount: flagTexts().length
+    };
+  }
+  function isStep1(m) {
+    m = m || step1Markers();
+    return (m.mobileLabel && m.dobLabel) || m.applicantInfoHeading || m.stepText || m.flagCount >= 5;
+  }
+  function startButton() {
+    var btns = vis('button, a, input[type=button], input[type=submit]');
+    for (var i = 0; i < btns.length; i++) {
+      var t = norm(btns[i].textContent || btns[i].value);
+      if (t.indexOf('start application') === 0) return btns[i];
     }
-    return -1;
+    return null;
   }
   function nextButton() {
     var btns = vis('button, a, input[type=button], input[type=submit]');
     for (var i = 0; i < btns.length; i++) {
       var t = norm(btns[i].textContent || btns[i].value);
-      if (t === 'next step' || t === 'next' || t.indexOf('start application') === 0) return btns[i];
+      if (t === 'next step' || t === 'next') return btns[i];
     }
     return null;
   }
   function btnEnabled(b) {
     return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !/disabled/.test(b.className || '');
   }
+  function markersLine(m) {
+    return 'applicantInfoHeading=' + m.applicantInfoHeading + ' stepText("Step 1 of 10")=' + m.stepText +
+      ' mobileLabel=' + m.mobileLabel + ' dobLabel=' + m.dobLabel + ' requiredFlags=' + m.flagCount;
+  }
 
-  /* ================= combos (mirrors of the engine's) ================= */
-  function comboControl(words, root) {
-    var sels = vis('select', root || document);
-    for (var i = 0; i < sels.length; i++) if (matchesLabel(sels[i], words)) return { kind: 'select', el: sels[i] };
-    var inputs = textInputs(root || document);
-    for (var j = 0; j < inputs.length; j++) {
-      var ph = norm(inputs[j].getAttribute('placeholder'));
-      if (matchesLabel(inputs[j], words) && (ph.indexOf('select') === 0 || inputs[j].readOnly || inputs[j].getAttribute('role') === 'combobox')) {
-        return { kind: 'input', el: inputs[j] };
+  /* ================= ng-select finder & helpers ================= */
+  function ngSelectDisplay(sel) {
+    if (!sel) return '(no element)';
+    var val = sel.querySelector('.ng-value');
+    if (val && norm(val.textContent)) return norm(val.textContent);
+    var ph = sel.querySelector('.ng-placeholder');
+    if (ph) return '(empty — placeholder ' + q(ph.textContent) + ')';
+    return '(empty)';
+  }
+  function ngSelectHasValue(sel) {
+    if (!sel) return false;
+    var val = sel.querySelector('.ng-value');
+    return !!(val && norm(val.textContent)) || /\bng-has-value\b/.test(sel.className || '');
+  }
+  function findNgSelect(words, idCandidates) {
+    var i, el, sel;
+    for (i = 0; i < (idCandidates || []).length; i++) {
+      el = document.getElementById(idCandidates[i]);
+      if (el) {
+        sel = el.tagName === 'NG-SELECT' ? el : el.querySelector('ng-select');
+        if (sel) return wrapNgSelect(sel);
       }
     }
-    var labels = vis('label,span,div,p', root || document).filter(function (e) {
-      return e.children.length <= 2 && norm(e.textContent).length < 60 &&
-        words.some(function (w) { return norm(e.textContent) === norm(w) || norm(e.textContent).indexOf(norm(w)) === 0; });
-    });
-    for (var k = 0; k < labels.length; k++) {
-      var block = labels[k].closest('div,section,li,td') || labels[k].parentElement;
-      if (!block) continue;
-      var clickables = vis('div,button,span,a', block).filter(function (e) {
-        var t = norm(e.textContent);
-        return t.indexOf('select') === 0 && t.length < 60;
-      });
-      if (clickables.length) {
-        function depth(e) { var d = 0; while (e.parentElement) { d++; e = e.parentElement; } return d; }
-        clickables.sort(function (a, b) {
-          return (a.textContent.length - b.textContent.length) || (depth(b) - depth(a));
-        });
-        return { kind: 'div', el: clickables[0] };
+    var lab = findLabelEl(words);
+    if (lab) {
+      var block = blockContaining(lab, 'ng-select', 6);
+      if (block) { sel = block.querySelector('ng-select'); if (sel) return wrapNgSelect(sel); }
+    }
+    var hosts = all('app-form-select, ng-select');
+    for (i = 0; i < hosts.length; i++) {
+      sel = hosts[i].tagName === 'NG-SELECT' ? hosts[i] : hosts[i].querySelector('ng-select');
+      if (!sel) continue;
+      var blk = blockContaining(sel, 'label', 6);
+      if (blk && matchesLabel(sel, words)) return wrapNgSelect(sel);
+      if (blk) {
+        var lt = labelText(sel);
+        for (var j = 0; j < words.length; j++) if (lt === norm(words[j])) return wrapNgSelect(sel);
       }
-      var anyInput = textInputs(block)[0];
-      if (anyInput) return { kind: 'input', el: anyInput };
     }
     return null;
   }
-  function comboDisplayValue(ctrl) {
-    if (!ctrl) return '';
-    if (ctrl.kind === 'select') {
-      var o = ctrl.el.options[ctrl.el.selectedIndex];
-      return o ? norm(o.textContent) : '';
-    }
-    if (ctrl.kind === 'input') return norm(ctrl.el.value);
-    return norm(ctrl.el.textContent);
+  function wrapNgSelect(sel) {
+    return {
+      sel: sel,
+      host: sel.closest('app-form-select') || sel,
+      container: sel.querySelector('.ng-select-container') || sel,
+      input: sel.querySelector('input'),
+      disabled: /\bng-select-disabled\b/.test(sel.className || '') || sel.getAttribute('aria-disabled') === 'true'
+    };
   }
-  function optionElements() {
-    var seen = [];
-    var cands = vis('li, [role=option], .ng-option, .dropdown-item, option');
-    cands.forEach(function (e) {
-      if (seen.indexOf(e) < 0 && (e.textContent || '').trim().length > 0 && (e.textContent || '').length < 120) seen.push(e);
-    });
-    return seen;
+  function openPanel() {
+    var panels = vis('.ng-dropdown-panel');
+    return panels.length ? panels[0] : null;
   }
-  function findOptionElement(val) {
+  function panelOptions() {
+    var p = openPanel();
+    if (!p) return [];
+    return all('.ng-option', p).filter(function (e) { return (e.textContent || '').trim().length > 0; });
+  }
+  function findPanelOption(val) {
     var want = norm(val);
-    var cands = optionElements();
-    var best = null;
-    for (var i = 0; i < cands.length; i++) {
-      if (norm(cands[i].textContent) === want) {
-        if (!best || cands[i].textContent.length < best.textContent.length) best = cands[i];
-      }
-    }
-    if (best) return best;
-    for (var j = 0; j < cands.length; j++) {
-      if (norm(cands[j].textContent).indexOf(want) === 0 && cands[j].textContent.length < 80) return cands[j];
-    }
+    var opts = panelOptions();
+    for (var i = 0; i < opts.length; i++) if (norm(opts[i].textContent) === want) return opts[i];
+    for (var j = 0; j < opts.length; j++) if (norm(opts[j].textContent).indexOf(want) === 0) return opts[j];
     return null;
   }
-  async function findComboFilter(ctrl) {
-    return await waitFor(function () {
-      var ins = textInputs(document).filter(function (e) { return e !== ctrl.el; });
-      for (var i = 0; i < ins.length; i++) {
-        var block = ins[i].closest('div');
-        if (block && /select|search|filter/i.test((ins[i].getAttribute('placeholder') || '') + ' ' + (ins[i].className || ''))) return ins[i];
-      }
-      return null;
-    }, 900);
+  async function openNgSelect(ns, how) {
+    how.push('click on .ng-select-container');
+    try { ns.container.scrollIntoView({ block: 'center' }); } catch (e) {}
+    ns.container.click();
+    await sleep(450);
+    if (openPanel()) return true;
+    how.push('click on the <ng-select> element itself');
+    ns.sel.click();
+    await sleep(450);
+    if (openPanel()) return true;
+    how.push('full pointer sequence on the container');
+    pointerTap(ns.container);
+    await sleep(450);
+    return !!openPanel();
   }
-  function optionListContainer(opt) {
-    var n = opt;
-    for (var up = 0; up < 6 && n; up++) {
-      n = n.parentElement;
-      if (n && n.scrollHeight > n.clientHeight + 10) return n;
-    }
-    return null;
-  }
-  async function findOptionScrolling(val) {
-    var opt = findOptionElement(val);
-    if (opt) return { opt: opt, via: 'already rendered' };
-    var anyOpt = optionElements()[0];
-    var cont = anyOpt ? optionListContainer(anyOpt) : null;
-    if (!cont) return { opt: null, via: 'no scrollable list found' };
-    var lastCount = -1, stale = 0;
-    for (var i = 0; i < 40 && !pastDeadline(); i++) {
-      cont.scrollTop = cont.scrollTop + Math.max(120, cont.clientHeight);
-      await sleep(160);
-      opt = findOptionElement(val);
-      if (opt) return { opt: opt, via: 'scrolling the list' };
-      var count = optionElements().length;
-      if (count === lastCount) {
-        stale++;
-        if (stale >= 3 && cont.scrollTop + cont.clientHeight >= cont.scrollHeight - 4) break;
-      } else stale = 0;
-      lastCount = count;
-    }
-    return { opt: null, via: 'scrolling the list (exhausted)' };
+  async function closePanels() {
+    keyEvent(document.body, 'keydown', 'Escape');
+    keyEvent(document.body, 'keyup', 'Escape');
+    await sleep(250);
   }
 
-  /* ================= radios ================= */
+  /* ================= report builder ================= */
+  var L = [];
+  function line(s) { L.push(s === undefined ? '' : String(s)); }
+  function flagState(words, el) {
+    var f = sosFlagFor(words, el);
+    return f ? ('STILL PRESENT (' + q(f) + ')') : 'GONE';
+  }
+  function flagPresent(words, el) { return !!sosFlagFor(words, el); }
+
+  /* ---------- ng-select probe: techniques (a)(b)(c) + optional (d) ng API ---------- */
+  async function probeNgSelect(name, words, idCandidates, val, opts) {
+    opts = opts || {};
+    line('');
+    line('== COMPONENT: ' + name + ' (ng-select, value attempted: ' + q(val) + ') ==');
+    if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
+    var ns = findNgSelect(words, idCandidates);
+    if (!ns) { line('found: NO — no <ng-select> matched labels ' + JSON.stringify(words) + ' or ids ' + JSON.stringify(idCandidates)); return; }
+    line('found: YES — <ng-select id=' + q(ns.sel.id || '') + ' class=' + q(ns.sel.className || '') + '>');
+    line('  host: <' + ns.host.tagName.toLowerCase() + '>  filter input inside: ' + (ns.input ? ('YES (type=' + q(ns.input.getAttribute('type') || '') + ' role=' + q(ns.input.getAttribute('role') || '') + ')') : 'NO'));
+    line('  disabled: ' + ns.disabled);
+    line('display before: ' + q(ngSelectDisplay(ns.sel)));
+    line('flag before: ' + flagState(words, ns.sel));
+    if (ns.disabled) { line('widget is disabled (a dependency is unmet) — techniques not attempted.'); return; }
+
+    /* (a) JS click to open + JS click on the .ng-option */
+    var how = [];
+    var opened = await openNgSelect(ns, how);
+    line('technique (a) JS click to open (' + how.join(' -> ') + '): panel open=' + opened +
+      (opened ? ', options rendered=' + panelOptions().length : ''));
+    if (opened) {
+      var opt = findPanelOption(val);
+      if (!opt) {
+        line('  option ' + q(val) + ': NOT among the rendered options');
+      } else {
+        opt.click();
+        await sleep(500);
+        line('  JS click on .ng-option ' + q(val) + ': display=' + q(ngSelectDisplay(ns.sel)) + ' panel still open=' + !!openPanel());
+        line('  flag after 0.5s: ' + flagState(words, ns.sel));
+        await sleep(1500);
+        line('  display after 2s: ' + q(ngSelectDisplay(ns.sel)) + '  flag after 2s: ' + flagState(words, ns.sel));
+      }
+    }
+    var clearedBy = null;
+    if (!flagPresent(words, ns.sel)) { clearedBy = '(a)'; line('  -> flag cleared by technique (a); (b)/(c) not attempted.'); }
+    await closePanels();
+
+    /* (b) open + type into the internal filter input + Enter */
+    if (clearedBy) { /* skipped — already committed by (a) */ }
+    else if (!ns.input) {
+      line('technique (b): NOT attempted — the widget has no internal filter <input>.');
+    } else {
+      how = [];
+      opened = await openNgSelect(ns, how);
+      line('technique (b) open + type ' + q(val) + ' into the internal filter input + Enter: panel open=' + opened);
+      if (opened) {
+        await typeText(ns.input, String(val), false);
+        await sleep(400);
+        var remaining = panelOptions();
+        line('  options remaining after the filter: ' + remaining.length +
+          (remaining.length && remaining.length <= 6 ? ' (' + remaining.map(function (o) { return q(o.textContent); }).join(', ') + ')' : ''));
+        keyEvent(ns.input, 'keydown', 'Enter');
+        keyEvent(ns.input, 'keypress', 'Enter');
+        keyEvent(ns.input, 'keyup', 'Enter');
+        await sleep(500);
+        line('  after Enter: display=' + q(ngSelectDisplay(ns.sel)) + ' panel still open=' + !!openPanel());
+        line('  flag after 0.5s: ' + flagState(words, ns.sel));
+        await sleep(1500);
+        line('  display after 2s: ' + q(ngSelectDisplay(ns.sel)) + '  flag after 2s: ' + flagState(words, ns.sel));
+      }
+    }
+    if (!clearedBy && !flagPresent(words, ns.sel)) { clearedBy = '(b)'; line('  -> flag cleared by technique (b); (c) not attempted.'); }
+    await closePanels();
+
+    /* (c) full pointer sequence on the option, at real coordinates */
+    if (!clearedBy) {
+    how = [];
+    opened = await openNgSelect(ns, how);
+    line('technique (c) full pointer sequence (pointerdown/mousedown/pointerup/mouseup/click) on the option: panel open=' + opened);
+    if (opened) {
+      var opt2 = findPanelOption(val);
+      if (!opt2 && ns.input) {
+        await typeText(ns.input, String(val), false);
+        await sleep(400);
+        opt2 = findPanelOption(val);
+        line('  option not rendered unfiltered; typed the filter first — options now: ' + panelOptions().length);
+      }
+      if (!opt2) {
+        line('  option ' + q(val) + ': NOT FOUND for the pointer sequence');
+      } else {
+        try { opt2.scrollIntoView({ block: 'center' }); } catch (e) {}
+        await sleep(150);
+        var r = opt2.getBoundingClientRect();
+        var atPoint = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        line('  elementFromPoint at the option center: ' + (atPoint ? ('<' + atPoint.tagName.toLowerCase() + ' class=' + q(atPoint.className || '') + '>') : 'null') +
+          ' — is the option or inside it: ' + !!(atPoint && (atPoint === opt2 || opt2.contains(atPoint) || atPoint.contains(opt2))));
+        pointerTap(opt2);
+        await sleep(500);
+        line('  after the pointer sequence: display=' + q(ngSelectDisplay(ns.sel)) + ' panel still open=' + !!openPanel());
+        line('  flag after 0.5s: ' + flagState(words, ns.sel));
+        await sleep(1500);
+        line('  display after 2s: ' + q(ngSelectDisplay(ns.sel)) + '  flag after 2s: ' + flagState(words, ns.sel));
+      }
+    }
+    if (!flagPresent(words, ns.sel)) { clearedBy = '(c)'; line('  -> flag cleared by technique (c).'); }
+    await closePanels();
+    }
+
+    /* (d) Angular dev-mode API — observation only; runs even when a
+       previous technique already committed, because the task asks what
+       window.ng exposes, independent of the commit outcome. */
+    if (!opts.ngApi) return;
+    line('technique (d) Angular window.ng API:');
+    line('  typeof window.ng: ' + (typeof window.ng));
+    if (typeof window.ng === 'undefined' || !window.ng || typeof window.ng.getComponent !== 'function') {
+      line('  window.ng.getComponent: NOT available (production build or dev hooks stripped) — technique not attempted.');
+      return;
+    }
+    var targets = [['the <ng-select>', ns.sel], ['its <app-form-select> host', ns.host]];
+    for (var ti = 0; ti < targets.length; ti++) {
+      try {
+        var comp = window.ng.getComponent(targets[ti][1]);
+        if (!comp) { line('  ng.getComponent(' + targets[ti][0] + '): returned ' + comp); continue; }
+        var keys = [];
+        try { keys = Object.getOwnPropertyNames(comp).slice(0, 50); } catch (e) {}
+        var protoKeys = [];
+        try { var pr = Object.getPrototypeOf(comp); if (pr) protoKeys = Object.getOwnPropertyNames(pr).slice(0, 50); } catch (e) {}
+        line('  ng.getComponent(' + targets[ti][0] + '): OK — constructor=' +
+          q(comp.constructor && comp.constructor.name || '') + ' own keys: ' + keys.join(', '));
+        line('    prototype keys: ' + protoKeys.join(', '));
+        var interesting = ['formControl', 'control', 'ngControl', 'formControlName', 'value', 'selectedItems', 'itemsList', 'onChange', 'writeValue', 'registerOnChange']
+          .filter(function (k) { try { return k in comp; } catch (e) { return false; } });
+        line('    form/value-related members present: ' + (interesting.length ? interesting.join(', ') : '(none of the probed names)'));
+      } catch (e) {
+        line('  ng.getComponent(' + targets[ti][0] + '): THREW: ' + (e && e.message ? e.message : String(e)));
+      }
+    }
+    line('  (observation only — the probe does not write through the API in this pass)');
+  }
+
+  /* ---------- State: long-list ng-select, filter-first probe ---------- */
+  async function probeNgSelectState(val) {
+    var name = 'State', words = ['state'], idCandidates = ['selectstate', 'selectState', 'state'];
+    line('');
+    line('== COMPONENT: State (ng-select, LONG list, value attempted: ' + q(val) + ') ==');
+    if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
+    var ns = findNgSelect(words, idCandidates);
+    if (!ns) { line('found: NO — no <ng-select> matched State'); return; }
+    line('found: YES — <ng-select id=' + q(ns.sel.id || '') + ' class=' + q(ns.sel.className || '') + '> disabled=' + ns.disabled);
+    line('display before: ' + q(ngSelectDisplay(ns.sel)));
+    line('flag before: ' + flagState(words, ns.sel));
+    var how = [];
+    var opened = await openNgSelect(ns, how);
+    line('open (' + how.join(' -> ') + '): panel open=' + opened + ', options rendered before filtering=' + panelOptions().length);
+    if (!opened) { line('the panel never opened — filter/click not attempted.'); return; }
+    if (ns.input) {
+      await typeText(ns.input, String(val), false);
+      await sleep(400);
+      var rem = panelOptions();
+      line('typed ' + q(val) + ' into the filter: options remaining=' + rem.length +
+        (rem.length && rem.length <= 6 ? ' (' + rem.map(function (o) { return q(o.textContent); }).join(', ') + ')' : ''));
+    } else {
+      line('no internal filter input — cannot filter the long list.');
+    }
+    var opt = findPanelOption(val);
+    if (!opt) { line('option ' + q(val) + ': NOT FOUND after filtering'); await closePanels(); return; }
+    opt.click();
+    await sleep(500);
+    line('JS click on the option: display=' + q(ngSelectDisplay(ns.sel)) + ' panel still open=' + !!openPanel());
+    line('flag after 0.5s: ' + flagState(words, ns.sel));
+    if (flagPresent(words, ns.sel)) {
+      how = [];
+      var reopened = await openNgSelect(ns, how);
+      var opt2 = reopened ? findPanelOption(val) : null;
+      if (!opt2 && reopened && ns.input) {
+        await typeText(ns.input, String(val), false);
+        await sleep(400);
+        opt2 = findPanelOption(val);
+      }
+      if (opt2) {
+        pointerTap(opt2);
+        await sleep(500);
+        line('full pointer sequence on the option (re-opened): display=' + q(ngSelectDisplay(ns.sel)));
+        line('flag after 0.5s: ' + flagState(words, ns.sel));
+      } else {
+        line('pointer-sequence retry: the option could not be rendered again (panel open=' + reopened + ')');
+      }
+    }
+    await sleep(1500);
+    line('display after 2s: ' + q(ngSelectDisplay(ns.sel)) + '  flag after 2s: ' + flagState(words, ns.sel));
+    await closePanels();
+  }
+
+  /* ---------- D.O.B: NgbDatepicker probe ---------- */
+  function findDob() {
+    var inputs = all('input').filter(function (e) {
+      return ['checkbox', 'radio', 'file', 'hidden', 'submit', 'button'].indexOf(e.type) < 0;
+    });
+    var byPh = inputs.filter(function (e) { return norm(e.getAttribute('placeholder')).indexOf('mm/dd/yyyy') >= 0; });
+    var words = ['d.o.b', 'date of birth', 'dob'];
+    var pick = null;
+    for (var i = 0; i < byPh.length && !pick; i++) if (matchesLabel(byPh[i], words)) pick = byPh[i];
+    if (!pick && byPh.length === 1) pick = byPh[0];
+    if (!pick) pick = findByLabel(words);
+    if (!pick) return null;
+    var block = blockContaining(pick, 'button', 5) || pick.parentElement;
+    var btns = block ? all('button', block).filter(function (b) { return b !== pick; }) : [];
+    return { input: pick, toggle: btns[0] || null, block: block };
+  }
+  function dobPopup() {
+    var pops = vis('ngb-datepicker, .ngb-dp, [ngbdatepicker], .ngb-dp-body, .dropdown-menu').filter(function (e) {
+      return (e.className && String(e.className).indexOf('ngb-dp') >= 0) || e.tagName === 'NGB-DATEPICKER' ||
+        !!e.querySelector('[ngbdatepickerdayview], .ngb-dp-day, .ngb-dp-month');
+    });
+    return pops.length ? pops[0] : null;
+  }
+  async function probeDob(val) {
+    var name = 'D.O.B', words = ['d.o.b', 'date of birth', 'dob'];
+    line('');
+    line('== COMPONENT: D.O.B (NgbDatepicker, value attempted: ' + q(val) + ') ==');
+    if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
+    var f = findDob();
+    if (!f) { line('found: NO — no date input matched (placeholder mm/dd/yyyy or D.O.B label)'); return; }
+    var el = f.input;
+    line('found: YES — <input type=' + q(el.getAttribute('type') || '') + ' placeholder=' + q(el.getAttribute('placeholder') || '') +
+      '> label=' + q(labelText(el)) + ' ngbDatepicker attr=' + (el.hasAttribute('ngbdatepicker') ? 'present' : 'absent') +
+      ' calendar toggle button in the block: ' + (f.toggle ? ('YES (class=' + q(f.toggle.className || '') + ' text=' + q(f.toggle.textContent) + ')') : 'NO'));
+    line('value before: ' + q(el.value));
+    line('flag before: ' + flagState(words, el));
+
+    /* (a) full-event typing + blur */
+    await typeText(el, String(val), false);
+    line('technique (a) typing with the full event sequence + blur:');
+    line('  value immediately: ' + q(el.value));
+    await sleep(2000);
+    line('  value after 2s: ' + q(el.value) + '  flag after 2s: ' + flagState(words, el));
+    if (!flagPresent(words, el)) { line('  -> flag cleared by technique (a); later techniques not attempted.'); return; }
+
+    /* (b) native setter + input/change/blur */
+    try { el.focus(); } catch (e) {}
+    nativeSet(el, String(val));
+    fire(el, 'input', { inputType: 'insertText', data: String(val) });
+    fire(el, 'change');
+    try { el.blur(); } catch (e) {}
+    fire(el, 'blur');
+    line('technique (b) native setter + input/change/blur:');
+    line('  value immediately: ' + q(el.value));
+    await sleep(2000);
+    line('  value after 2s: ' + q(el.value) + '  flag after 2s: ' + flagState(words, el));
+    if (!flagPresent(words, el)) { line('  -> flag cleared by technique (b); later techniques not attempted.'); return; }
+
+    /* (c) open the popup and click the day cell: March 14, 1988 */
+    line('technique (c) calendar popup — navigate to March 1988 and click day 14:');
+    if (!f.toggle) { line('  no toggle button found in the block — not attempted.'); return; }
+    f.toggle.click();
+    await sleep(600);
+    var pop = dobPopup();
+    if (!pop) { pointerTap(f.toggle); await sleep(600); pop = dobPopup(); }
+    if (!pop) { line('  the popup did NOT open (no ngb-datepicker element became visible).'); return; }
+    line('  popup open: <' + pop.tagName.toLowerCase() + ' class=' + q(pop.className || '') + '>');
+    var sels = all('select', pop);
+    line('  selects inside the popup: ' + sels.length +
+      sels.map(function (s) { return ' [class=' + q(s.className || '') + ' options=' + s.options.length + ' current=' + q(s.options[s.selectedIndex] ? s.options[s.selectedIndex].textContent : '') + ']'; }).join(''));
+    var monthSel = null, yearSel = null;
+    sels.forEach(function (s) {
+      var texts = Array.prototype.map.call(s.options, function (o) { return o.textContent.trim(); });
+      if (!yearSel && texts.some(function (t) { return t === '1988'; })) yearSel = s;
+      else if (!monthSel && (texts.some(function (t) { return /^jan/i.test(t); }) || (s.options.length >= 12 && s.options.length <= 13))) monthSel = s;
+    });
+    async function setNav(sel, value, what) {
+      if (!sel) { line('  ' + what + ' selector: NOT present in the popup'); return; }
+      var has = Array.prototype.some.call(sel.options, function (o) { return o.value === value || o.textContent.trim() === value; });
+      if (!has) { line('  ' + what + ' selector: value ' + q(value) + ' is NOT among its ' + sel.options.length + ' options'); return; }
+      nativeSet(sel, value);
+      fire(sel, 'change');
+      await sleep(500);
+      var cur = sel.options[sel.selectedIndex];
+      line('  ' + what + ' selector set to ' + q(value) + ' -> now shows ' + q(cur ? cur.textContent : ''));
+    }
+    await setNav(yearSel, '1988', 'year');
+    await setNav(monthSel, '3', 'month');
+    pop = dobPopup() || pop;
+    var cells = all('[ngbdatepickerdayview], .ngb-dp-day > div, .ngb-dp-day', pop).filter(function (e) {
+      if (norm(e.textContent) !== '14') return false;
+      var day = e.closest('.ngb-dp-day') || e;
+      var cls = String(day.className || '') + ' ' + String(e.className || '');
+      return !/disabled|text-muted|outside|ngb-dp-outside/i.test(cls) && e.getAttribute('aria-disabled') !== 'true';
+    });
+    line('  day-14 cells found (in-month, enabled): ' + cells.length);
+    if (!cells.length) { line('  cannot click day 14 — navigation state not reached.'); return; }
+    var cell = cells[0];
+    cell.click();
+    await sleep(500);
+    line('  JS click on the day cell: input value=' + q(el.value) + ' popup still open=' + !!dobPopup());
+    line('  flag after 0.5s: ' + flagState(words, el));
+    if (String(el.value) === '' || flagPresent(words, el)) {
+      pointerTap(cell);
+      await sleep(500);
+      line('  (c-suppl) full pointer sequence on the same cell: input value=' + q(el.value) + ' flag=' + flagState(words, el));
+    }
+    await sleep(1500);
+    line('  value after 2s: ' + q(el.value) + '  flag after 2s: ' + flagState(words, el));
+    keyEvent(el, 'keydown', 'Escape');
+  }
+
+  /* ---------- Address: plain input, execCommand vs setter ---------- */
+  async function probeAddress(val) {
+    var words = ['address'];
+    line('');
+    line('== COMPONENT: Address (plain input, value attempted: ' + q(val) + ') ==');
+    line('reference point: on step 0 of this same form, execCommand(insertText) returned true AND the values committed.');
+    if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
+    var el = findByLabel(words);
+    if (!el) { line('found: NO — no input matched the Address label'); return; }
+    line('found: YES — <' + el.tagName.toLowerCase() + ' type=' + q(el.getAttribute('type') || '') + '> label=' + q(labelText(el)));
+    line('value before: ' + q(el.value) + '  flag before: ' + flagState(words, el));
+    /* (a) execCommand insertText */
+    var insRet = 'n/a', focusLanded = false;
+    try { el.scrollIntoView({ block: 'center' }); el.focus(); } catch (e) {}
+    focusLanded = (document.activeElement === el);
+    try { el.select(); } catch (e) {}
+    try { insRet = String(!!(document.execCommand && document.execCommand('insertText', false, String(val)))); }
+    catch (e) { insRet = 'THREW: ' + (e && e.message); }
+    fire(el, 'change');
+    line('technique (a) focus + select + execCommand(insertText): focus landed=' + focusLanded + ' execCommand returned=' + insRet);
+    line('  value immediately: ' + q(el.value));
+    await sleep(2000);
+    line('  value after 2s: ' + q(el.value) + '  flag after 2s: ' + flagState(words, el));
+    if (!flagPresent(words, el)) { line('  -> flag cleared by technique (a); (b) not attempted.'); return; }
+    /* (b) native setter + input/change */
+    nativeSet(el, String(val));
+    fire(el, 'input', { inputType: 'insertText', data: String(val) });
+    fire(el, 'change');
+    line('technique (b) native setter + input/change:');
+    line('  value immediately: ' + q(el.value));
+    await sleep(2000);
+    line('  value after 2s: ' + q(el.value) + '  flag after 2s: ' + flagState(words, el));
+  }
+
+  /* ---------- Mobile: masked tel input, digit-by-digit typing ---------- */
+  async function probeMobile(val) {
+    var words = ['mobile number', 'mobile'];
+    line('');
+    line('== COMPONENT: Mobile Number (masked tel input, value attempted: ' + q(val) + ') ==');
+    if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
+    var el = findByLabel(words);
+    if (!el) {
+      var tels = vis('input[type=tel]');
+      if (tels.length) el = tels[0];
+    }
+    if (!el) { line('found: NO — no input matched Mobile Number and no visible input[type=tel]'); return; }
+    line('found: YES — <input type=' + q(el.getAttribute('type') || '') + '> label=' + q(labelText(el)) +
+      ' placeholder=' + q(el.getAttribute('placeholder') || '') + ' inputmode=' + q(el.getAttribute('inputmode') || ''));
+    var block = el.closest('div,td,li,section,fieldset');
+    var countryNs = block ? findNgSelectInBlock(block) : null;
+    if (countryNs) line('country selector in the phone block: <ng-select id=' + q(countryNs.sel.id || '') + '> display=' + q(ngSelectDisplay(countryNs.sel)));
+    else if (block) {
+      var sels = all('select', block);
+      line('country selector in the phone block: ' + (sels.length ? ('<select> with ' + sels[0].options.length + ' options') : 'none found'));
+    }
+    line('value before: ' + q(el.value) + '  flag before: ' + flagState(words, el));
+    try { el.scrollIntoView({ block: 'center' }); el.focus(); } catch (e) {}
+    await clearField(el);
+    var ds = digits(val);
+    line('typing ' + ds.length + ' digits one by one (keydown/keypress/insert/keyup per digit):');
+    for (var i = 0; i < ds.length; i++) { await typeChar(el, ds[i]); await sleep(30); }
+    fire(el, 'change');
+    try { el.blur(); } catch (e) {}
+    fire(el, 'blur');
+    line('  resulting value (with the mask applied): ' + q(el.value));
+    line('  flag after 0.5s: ' + flagState(words, el));
+    await sleep(1500);
+    line('  value after 2s: ' + q(el.value) + '  flag after 2s: ' + flagState(words, el));
+  }
+  function findNgSelectInBlock(block) {
+    var sel = block.querySelector('ng-select');
+    return sel ? wrapNgSelect(sel) : null;
+  }
+
+  /* ---------- radios: (a) input click (b) label click (c) pointer sequence ---------- */
   function optionLabelText(input) {
     var t = '';
     if (input.id) { var lb = document.querySelector('label[for="' + CSS.escape(input.id) + '"]'); if (lb) t = lb.textContent; }
@@ -417,172 +836,9 @@
     }
     return null;
   }
-
-  /* ================= report builder ================= */
-  var L = [];
-  function line(s) { L.push(s === undefined ? '' : String(s)); }
-  function flagState(words, el) {
-    var f = sosFlagFor(words, el);
-    return f ? ('STILL PRESENT (' + q(f) + ')') : 'GONE';
-  }
-
-  /* ---------- probe one text-like field with techniques (a)(b)(c) ---------- */
-  async function probeTextField(name, words, val, opts) {
-    opts = opts || {};
+  async function probeRadio(name, questionWords, val) {
     line('');
-    line('== FIELD: ' + name + ' (text, value attempted: ' + q(val) + ') ==');
-    if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
-    var el = findByLabel(words);
-    if (!el) { line('found: NO — no input matched labels ' + JSON.stringify(words)); return; }
-    line('found: YES — <' + el.tagName.toLowerCase() + ' type=' + q(el.getAttribute('type') || '') + '>' +
-      ' label=' + q(labelText(el)) + ' placeholder=' + q(el.getAttribute('placeholder') || '') +
-      ' disabled=' + !!el.disabled + ' readOnly=' + !!el.readOnly + ' aria-invalid=' + q(el.getAttribute('aria-invalid') || ''));
-    line('value before: ' + q(el.value));
-    line('flag before: ' + flagState(words, el));
-    if (opts.countryNote) line(opts.countryNote(el));
-
-    var cleared = false;
-    /* (a) native setter + input/change */
-    try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
-    nativeSet(el, opts.digitsOnly ? digits(val) : String(val));
-    fire(el, 'input', { inputType: 'insertText', data: String(val) });
-    fire(el, 'change');
-    line('technique (a) native setter + input/change events:');
-    line('  value immediately: ' + q(el.value));
-    await sleep(2000);
-    line('  value after 2s: ' + q(el.value) + '  (changed by the page: ' + (el.value !== String(opts.digitsOnly ? digits(val) : val) ? 'YES — reverted/rewritten' : 'no') + ')');
-    line('  flag after: ' + flagState(words, el));
-    cleared = !sosFlagFor(words, el);
-    if (cleared) { line('  -> flag cleared by technique (a); (b) and (c) not attempted.'); return; }
-
-    /* (b) focus + select + execCommand('insertText') */
-    var insRet = 'n/a';
-    try { el.focus(); } catch (e) {}
-    var focusAfter = (document.activeElement === el);
-    try { el.select(); } catch (e) {}
-    try { insRet = String(!!(document.execCommand && document.execCommand('insertText', false, String(opts.digitsOnly ? digits(val) : val)))); }
-    catch (e) { insRet = 'THREW: ' + (e && e.message); }
-    fire(el, 'change');
-    line('technique (b) focus + select + execCommand(insertText):');
-    line('  focus landed on the field (document.activeElement === field): ' + focusAfter);
-    line('  execCommand returned: ' + insRet);
-    line('  value immediately: ' + q(el.value));
-    await sleep(2000);
-    line('  value after 2s: ' + q(el.value));
-    line('  flag after: ' + flagState(words, el));
-    cleared = !sosFlagFor(words, el);
-    if (cleared) { line('  -> flag cleared by technique (b); (c) not attempted.'); return; }
-
-    /* (c) char-by-char typing */
-    await typeText(el, String(val), !!opts.digitsOnly);
-    line('technique (c) char-by-char typing (keydown/keypress/insert/keyup per char' + (opts.digitsOnly ? ', digits only' : '') + '):');
-    line('  value immediately: ' + q(el.value));
-    await sleep(2000);
-    line('  value after 2s: ' + q(el.value));
-    line('  flag after: ' + flagState(words, el));
-    if (name === 'D.O.B') { try { keyEvent(el, 'keydown', 'Escape'); } catch (e) {} }
-  }
-
-  /* ---------- probe one combo field ---------- */
-  async function probeComboField(name, words, val) {
-    line('');
-    line('== FIELD: ' + name + ' (combo, value attempted: ' + q(val) + ') ==');
-    if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
-    var ctrl = comboControl(words);
-    if (!ctrl) { line('found: NO — no combo control matched labels ' + JSON.stringify(words)); return; }
-    var el = ctrl.el;
-    line('found: YES — kind=' + ctrl.kind + ' <' + el.tagName.toLowerCase() + ' type=' + q(el.getAttribute('type') || '') +
-      ' role=' + q(el.getAttribute('role') || '') + '> label=' + q(labelText(el)) +
-      ' placeholder=' + q(el.getAttribute('placeholder') || '') + ' disabled=' + !!el.disabled);
-    line('display before: ' + q(comboDisplayValue(ctrl)));
-    line('flag before: ' + flagState(words, el));
-
-    if (ctrl.kind === 'select') {
-      var options = all('option', el);
-      line('native <select>: ' + options.length + ' options in the DOM');
-      var match = null;
-      for (var i = 0; i < options.length; i++) if (norm(options[i].textContent) === norm(val)) match = options[i];
-      if (!match) { line('option ' + q(val) + ': NOT among the <option> elements'); return; }
-      try { el.focus(); } catch (e) {}
-      nativeSet(el, match.value);
-      fire(el, 'input'); fire(el, 'change');
-      line('technique: native setter on <select> + input/change:');
-      line('  display immediately: ' + q(comboDisplayValue(ctrl)));
-      await sleep(2000);
-      line('  display after 2s: ' + q(comboDisplayValue(ctrl)));
-      line('  flag after: ' + flagState(words, el));
-      return;
-    }
-
-    /* open the dropdown with a full pointer tap */
-    try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
-    pointerTap(el);
-    if (ctrl.kind === 'input') { try { el.focus(); } catch (e) {} }
-    await sleep(600);
-    var optsNow = optionElements();
-    line('opened with pointer tap: ' + optsNow.length + ' option elements visible');
-    var found = findOptionElement(val);
-    var via = found ? 'rendered on open' : null;
-    if (!found) {
-      var filter = await findComboFilter(ctrl);
-      if (filter) {
-        await typeText(filter, val, false);
-        await sleep(400);
-        found = findOptionElement(val);
-        via = found ? 'combo filter typing' : null;
-        line('filter: typed ' + q(val) + ' into the combo filter; options now visible: ' + optionElements().length);
-      }
-    }
-    if (!found) {
-      var sc = await findOptionScrolling(val);
-      found = sc.opt; via = sc.via;
-      line('option search by scrolling: ' + sc.via + '; options visible now: ' + optionElements().length);
-    }
-    if (!found) {
-      line('option ' + q(val) + ': NOT FOUND in the open list');
-      try { keyEvent(el, 'keydown', 'Escape'); } catch (e) {}
-      line('flag after: ' + flagState(words, el));
-      return;
-    }
-    line('option ' + q(val) + ': found via ' + via + ' — tapping it with the full pointer sequence');
-    try { found.scrollIntoView({ block: 'center' }); } catch (e) {}
-    pointerTap(found);
-    await sleep(500);
-    var stillOpen = optionElements().length;
-    line('  list after click: ' + (stillOpen ? stillOpen + ' option elements still visible (list still open?)' : 'closed (no option elements visible)'));
-    line('  display after click: ' + q(comboDisplayValue(ctrl)));
-    line('  flag after 0.5s: ' + flagState(words, el));
-    await sleep(1500);
-    line('  flag after 2s: ' + flagState(words, el));
-    if (sosFlagFor(words, el)) {
-      /* keyboard commit as an extra data point */
-      var filter2 = await findComboFilter(ctrl);
-      var target = filter2 || (ctrl.kind === 'input' && !el.readOnly ? el : null);
-      if (target) {
-        try { target.focus(); } catch (e) {}
-        await typeText(target, val, false);
-        await sleep(300);
-        var opt2 = findOptionElement(val);
-        if (opt2) {
-          keyEvent(target, 'keydown', 'ArrowDown');
-          keyEvent(target, 'keydown', 'Enter');
-          keyEvent(target, 'keyup', 'Enter');
-          await sleep(600);
-          line('  keyboard commit (filter + ArrowDown + Enter): display=' + q(comboDisplayValue(ctrl)) + ' flag=' + flagState(words, el));
-        } else {
-          line('  keyboard commit: option not rendered after filter typing — not attempted');
-        }
-      } else {
-        line('  keyboard commit: no filter/input target — not attempted');
-      }
-      try { keyEvent(el, 'keydown', 'Escape'); } catch (e) {}
-    }
-  }
-
-  /* ---------- probe one radio question ---------- */
-  async function probeRadioField(name, questionWords, val) {
-    line('');
-    line('== FIELD: ' + name + ' (radio, value attempted: ' + q(val) + ') ==');
+    line('== COMPONENT: ' + name + ' (radio group, value attempted: ' + q(val) + ') ==');
     if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
     var grp = findRadioGroup(questionWords);
     if (!grp) { line('found: NO — no radio group matched question ' + JSON.stringify(questionWords)); return; }
@@ -595,25 +851,76 @@
     var label = null;
     if (target.id) label = document.querySelector('label[for="' + CSS.escape(target.id) + '"]');
     if (!label) label = target.closest('label');
-    var clickTarget = label || target;
-    try { clickTarget.scrollIntoView({ block: 'center' }); } catch (e) {}
-    clickTarget.click();
-    if (!target.checked) target.click();
-    line('clicked option ' + q(val) + ' (via ' + (label ? 'its <label>' : 'the input itself') + '): checked=' + target.checked);
+    try { target.scrollIntoView({ block: 'center' }); } catch (e) {}
+
+    /* (a) JS click on the input itself */
+    target.click();
     await sleep(500);
-    line('flag after 0.5s: ' + flagState(questionWords, target));
+    line('technique (a) JS click on the <input type=radio>: checked=' + target.checked + ' flag after 0.5s: ' + flagState(questionWords, target));
+    if (target.checked && !flagPresent(questionWords, target)) {
+      await sleep(1500);
+      line('  checked after 2s: ' + target.checked + '  flag after 2s: ' + flagState(questionWords, target));
+      line('  -> committed by technique (a); later techniques not attempted.');
+      return;
+    }
+    /* (b) JS click on its label */
+    if (label) {
+      label.click();
+      await sleep(500);
+      line('technique (b) JS click on the <label>: checked=' + target.checked + ' flag after 0.5s: ' + flagState(questionWords, target));
+    } else {
+      line('technique (b): no <label> is associated with this input — not attempted.');
+    }
+    if (target.checked && !flagPresent(questionWords, target)) {
+      await sleep(1500);
+      line('  checked after 2s: ' + target.checked + '  flag after 2s: ' + flagState(questionWords, target));
+      line('  -> committed by technique (b); (c) not attempted.');
+      return;
+    }
+    /* (c) full pointer sequence on the label (or the input) */
+    pointerTap(label || target);
+    await sleep(500);
+    line('technique (c) full pointer sequence on the ' + (label ? '<label>' : '<input>') + ': checked=' + target.checked + ' flag after 0.5s: ' + flagState(questionWords, target));
     await sleep(1500);
-    line('flag after 2s: checked=' + target.checked + ' flag=' + flagState(questionWords, target));
+    line('  checked after 2s: ' + target.checked + '  flag after 2s: ' + flagState(questionWords, target));
+  }
+
+  /* ---------- Zip: compact plain-text probe ---------- */
+  async function probeZip(val) {
+    var words = ['zip code', 'zip'];
+    line('');
+    line('== COMPONENT: Zip Code (plain input, value attempted: ' + q(val) + ') ==');
+    if (val === undefined || val === null || val === '') { line('SKIPPED: the saved application has no value for this field.'); return; }
+    var el = findByLabel(words);
+    if (!el) { line('found: NO — no input matched the Zip Code label'); return; }
+    line('found: YES — <input type=' + q(el.getAttribute('type') || '') + '> label=' + q(labelText(el)));
+    line('value before: ' + q(el.value) + '  flag before: ' + flagState(words, el));
+    var insRet = 'n/a';
+    try { el.focus(); el.select(); } catch (e) {}
+    try { insRet = String(!!(document.execCommand && document.execCommand('insertText', false, String(val)))); } catch (e) { insRet = 'THREW'; }
+    fire(el, 'change');
+    line('technique (a) execCommand(insertText) returned=' + insRet + ': value=' + q(el.value));
+    await sleep(2000);
+    line('  value after 2s: ' + q(el.value) + '  flag after 2s: ' + flagState(words, el));
+    if (flagPresent(words, el)) {
+      nativeSet(el, String(val));
+      fire(el, 'input', { inputType: 'insertText', data: String(val) });
+      fire(el, 'change');
+      line('technique (b) native setter + input/change: value=' + q(el.value));
+      await sleep(2000);
+      line('  value after 2s: ' + q(el.value) + '  flag after 2s: ' + flagState(words, el));
+    }
   }
 
   /* ================= main ================= */
   async function run() {
     var startedAt = new Date();
-    line('SOS DIAGNOSTIC REPORT — Capitol Security v1.4.1-diag');
+    line('SOS DIAGNOSTIC REPORT — Capitol Security v1.4.2-diag');
     line('PASS ' + PASS + (PASS === 'A' ? ' — HIDDEN WebView (production configuration)' : ' — VISIBLE full-screen WebView'));
     line('Started: ' + startedAt.toISOString());
     line('Target: https://my.securityonlinesolutions.com#/employmentApplication/6ef6ec2d6b315206254897a74ab8374a77');
     line('The probe fills step 1 ONLY. It never presses Next on step 1 and never presses Save. Nothing is submitted.');
+    line('Step detection is BY CONTENT (field labels / "is Required" flags), never by a step counter.');
     try {
       /* ---- environment ---- */
       line('');
@@ -626,10 +933,21 @@
       var probeEv = new Event('capdiag-probe');
       line('synthetic event isTrusted: ' + probeEv.isTrusted);
       line('document.execCommand available: ' + (typeof document.execCommand === 'function'));
+      line('typeof window.ng: ' + (typeof window.ng));
+      if (typeof window.ng !== 'undefined' && window.ng) {
+        var ngKeys = [];
+        try { ngKeys = Object.getOwnPropertyNames(window.ng).slice(0, 30); } catch (e) {}
+        line('window.ng keys: ' + ngKeys.join(', '));
+        line('typeof window.ng.getComponent: ' + (typeof window.ng.getComponent));
+      }
 
-      /* ---- page load ---- */
+      /* ---- page load / arrival screen, by content ---- */
       note('Pass ' + PASS + ': waiting for the SOS form…');
-      var step = await waitFor(function () { var s = currentStep(); return s >= 0 ? s : null; }, 30000);
+      var arrival = await waitFor(function () {
+        if (isStep1()) return 'step1';
+        if (startButton() && findByLabel(['first name'])) return 'step0';
+        return null;
+      }, 30000, 300);
       line('');
       line('== PAGE LOAD ==');
       line('final URL: ' + location.href);
@@ -637,16 +955,18 @@
       line('form elements: inputs=' + all('input').length + ' selects=' + all('select').length +
         ' textareas=' + all('textarea').length + ' radios=' + all('input[type=radio]').length +
         ' checkboxes=' + all('input[type=checkbox]').length + ' file inputs=' + all('input[type=file]').length +
-        ' buttons=' + all('button, input[type=button], input[type=submit], a').length);
-      line('currentStep detected on arrival: ' + (step === null ? 'NOT DETECTED (form did not load?)' : step));
-      if (step === null) {
-        line('BODY TEXT (first 600 chars): ' + (document.body ? document.body.textContent.replace(/\s+/g, ' ').slice(0, 600) : '(no body)'));
+        ' ng-selects=' + all('ng-select').length + ' app-form-selects=' + all('app-form-select').length);
+      line('arrival screen detected BY CONTENT: ' + (arrival === null ? 'UNKNOWN (neither step 0 nor step 1 markers within 30s)' : arrival));
+      line('markers on arrival: ' + markersLine(step1Markers()));
+      if (arrival === null) {
+        line('SCREEN TEXT (first 1500 chars of innerText):');
+        line(trunc(bodyText().replace(/\s+\n/g, '\n'), 1500));
         finish(startedAt);
         return;
       }
 
       /* ---- step 0 passage (needed to reach step 1; NOT a submission) ---- */
-      if (step === 0) {
+      if (arrival === 'step0') {
         line('');
         line('== STEP 0 PASSAGE (names/email + Start, to reach step 1) ==');
         var fn = findByLabel(['first name']);
@@ -656,7 +976,6 @@
           if (!el) { line(nm + ': element NOT found'); return; }
           if (el.disabled || el.readOnly) { line(nm + ': locked (disabled/readOnly), page value=' + q(el.value)); return; }
           var want = String(val || '');
-          /* genuine cascade, same order as the fill engine's setText */
           try { el.scrollIntoView({ block: 'center' }); el.focus(); } catch (e) {}
           try { el.select(); } catch (e) {}
           var ins = false;
@@ -690,59 +1009,77 @@
           if (boxes[b].checked) checkedCount++;
         }
         line('terms checkboxes: ' + boxes.length + ' found, ' + checkedCount + ' checked');
-        var startBtn = nextButton();
-        if (!startBtn) { line('Start/Next button on step 0: NOT found — cannot reach step 1'); finish(startedAt); return; }
+        var startBtn = startButton();
+        if (!startBtn) { line('Start button on step 0: NOT found — cannot reach step 1'); finish(startedAt); return; }
         line('Start button: ' + q(startBtn.textContent || startBtn.value) + ' enabled=' + btnEnabled(startBtn));
         startBtn.click();
-        var reached = await waitFor(function () { var s = currentStep(); return s === 1 ? s : null; }, 20000);
-        line('reached step 1: ' + (reached === 1 ? 'YES' : 'NO (currentStep=' + currentStep() + ')'));
-        if (reached !== 1) { finish(startedAt); return; }
-        step = 1;
+        /* v2: poll CONTENT for up to 20 s — the v1 counter died here. */
+        var reached = await waitFor(function () { return isStep1() ? true : null; }, 20000, 250);
+        line('');
+        line('== STEP 0 -> STEP 1 TRANSITION (content detection, 20s poll) ==');
+        line('markers after Start: ' + markersLine(step1Markers()));
+        line('reached step 1: ' + (reached ? 'YES' : 'NO'));
+        if (!reached) {
+          line('STEP 1 DID NOT APPEAR. The screen that IS showing, as visible text (first 1500 chars of innerText):');
+          line(trunc(bodyText().replace(/\s+\n/g, '\n'), 1500));
+          finish(startedAt);
+          return;
+        }
       }
 
-      /* ---- step 1: initial flags ---- */
+      /* ---- component dump (architecture evidence) ---- */
       await sleep(800);
+      line('');
+      line('== COMPONENT DUMP ==');
+      var gNs = findNgSelect(['gender'], ['selectgender', 'selectGender', 'gender']);
+      if (gNs) {
+        line('Gender combo: <ng-select> class list: ' + q(gNs.sel.className || ''));
+        line('Gender combo: container class list: ' + q(gNs.container.className || ''));
+        line('Gender <ng-select> outerHTML (trimmed):');
+        line(trunc(gNs.sel.outerHTML || '', 800));
+      } else {
+        line('Gender combo: no <ng-select> found for the dump.');
+      }
+      var dobF = findDob();
+      if (dobF) {
+        line('D.O.B <input> outerHTML (trimmed):');
+        line(trunc(dobF.input.outerHTML || '', 500));
+      } else {
+        line('D.O.B: no date input found for the dump.');
+      }
+      line('typeof window.ng (repeated for the dump): ' + (typeof window.ng));
+
+      /* ---- step 1: flags on arrival ---- */
       var initial = flagTexts();
       line('');
       line('== STEP 1 — FLAGS ON ARRIVAL (' + initial.length + ') ==');
       if (initial.length) initial.forEach(function (f) { line('  - ' + f); });
       else line('  (none visible)');
 
-      /* ---- the eleven fields, in the page's visual order ---- */
+      /* ---- the components, in the page's visual order ---- */
       note('Pass ' + PASS + ': probing Mobile Number…');
-      await probeTextField('Mobile Number', ['mobile number', 'mobile'], D.mobile, {
-        digitsOnly: false,
-        countryNote: function (el) {
-          var block = el.closest('div,td,li,section,fieldset');
-          if (!block) return 'country selector in the phone block: block not found';
-          var sels = all('select', block);
-          if (!sels.length) return 'country selector in the phone block: none (no <select>)';
-          var cur = sels[0].options[sels[0].selectedIndex];
-          return 'country selector in the phone block: <select> with ' + sels[0].options.length +
-            ' options, current=' + q(cur ? cur.textContent : '');
-        }
-      });
+      await probeMobile(D.mobile);
       note('Pass ' + PASS + ': probing D.O.B…');
-      await probeTextField('D.O.B', ['d.o.b', 'date of birth', 'dob'], D.dob, {});
+      await probeDob(D.dob);
       note('Pass ' + PASS + ': probing Gender…');
-      await probeComboField('Gender', ['gender'], D.gender);
+      await probeNgSelect('Gender', ['gender'], ['selectgender', 'selectGender', 'gender'], D.gender, { ngApi: true });
       note('Pass ' + PASS + ': probing Ethnicity…');
-      await probeComboField('Ethnicity', ['ethnicity'], D.ethnicity);
+      await probeNgSelect('Ethnicity', ['ethnicity'], ['selectethnicity', 'selectEthnicity', 'ethnicity'], D.ethnicity, {});
       note('Pass ' + PASS + ': probing Address…');
-      await probeTextField('Address', ['address'], D.address, {});
+      await probeAddress(D.address);
       note('Pass ' + PASS + ': probing State…');
-      await probeComboField('State', ['state'], D.state);
+      await probeNgSelectState(D.state);
       await sleep(1200); /* City/County lists populate after a real State pick */
       note('Pass ' + PASS + ': probing City…');
-      await probeComboField('City', ['city'], D.city);
+      await probeNgSelect('City', ['city'], ['selectcity', 'selectCity', 'city'], D.city, {});
       note('Pass ' + PASS + ': probing County…');
-      await probeComboField('County', ['county'], D.county);
+      await probeNgSelect('County', ['county'], ['selectcounty', 'selectCounty', 'county'], D.county, {});
       note('Pass ' + PASS + ': probing Zip Code…');
-      await probeTextField('Zip Code', ['zip code', 'zip'], D.zip, {});
+      await probeZip(D.zip);
       note('Pass ' + PASS + ': probing U.S. Citizen…');
-      await probeRadioField('U.S. Citizen', ['u.s. citizen', 'us citizen', 'citizen'], D.citizen);
+      await probeRadio('U.S. Citizen', ['u.s. citizen', 'us citizen', 'citizen'], D.citizen);
       note('Pass ' + PASS + ': probing U.S. Veteran…');
-      await probeRadioField('U.S. Veteran', ['veteran'], D.veteran);
+      await probeRadio('U.S. Veteran', ['veteran'], D.veteran);
 
       /* ---- final state ---- */
       await sleep(600);
@@ -756,8 +1093,8 @@
       line('aria-invalid="true" fields (' + invalids.length + '):');
       invalids.forEach(function (el) { line('  - <' + el.tagName.toLowerCase() + '> label=' + q(labelText(el))); });
       var nb = nextButton();
-      line('Next Step button: ' + (nb ? ('present, enabled=' + btnEnabled(nb)) : 'NOT found'));
-      line('currentStep at end: ' + currentStep());
+      line('Next Step button: ' + (nb ? ('present, enabled=' + btnEnabled(nb) + ' (the probe does NOT press it)') : 'NOT found'));
+      line('still on step 1 by content at end: ' + isStep1() + ' (' + markersLine(step1Markers()) + ')');
       line('document.hasFocus() at end: ' + document.hasFocus());
       finish(startedAt);
     } catch (e) {

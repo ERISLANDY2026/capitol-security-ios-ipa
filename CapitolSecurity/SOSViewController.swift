@@ -163,21 +163,27 @@ class SOSBackgroundRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandle
     }
 }
 
-/// «Diagnóstico SOS» v1.4.1-diag — SOLO EVIDENCIA, NUNCA ENVÍA.
+/// «Diagnóstico SOS» v1.4.2-diag — SOLO EVIDENCIA, NUNCA ENVÍA.
 ///
 /// La v1.4 falló en el iPhone real (SOS marcó los 11 Required del paso 1:
 /// el motor no registró NADA en la página real aunque pasaba el mock).
-/// Esta sonda deja de adivinar: corre el script `sosdiag.js` contra la
-/// página REAL de SOS en DOS pasadas —
+/// La sonda v1 (1.4.1-diag) aportó evidencia parcial: la página carga
+/// bien en oculto y visible y el paso 0 SÍ comete, pero su detector de
+/// paso por contador murió tras Start (currentStep=-1) y nunca probó el
+/// paso 1. La sonda v2 (`sosdiag.js`) corrige eso: detecta los pasos
+/// POR CONTENIDO (etiquetas y banderas «is Required», nunca por
+/// contador; si el paso 1 no aparece en 20 s, el reporte trae el texto
+/// de la pantalla resultante) y prueba cada componente del paso 1 con
+/// las técnicas de su arquitectura real ya identificada (Angular 9:
+/// ng-select, NgbDatepicker, máscara de teléfono, radioboxes),
+/// registrando por técnica el valor visible al instante y a los 2 s y
+/// si el «is Required» del campo desaparece. Corre en DOS pasadas —
 ///   Pasada A: el WKWebView OCULTO de producción (misma geometría).
 ///   Pasada B: un WKWebView VISIBLE a pantalla completa.
-/// La sonda trabaja solo en el paso 1, prueba cada técnica de escritura
-/// campo a campo y reporta con datos qué acepta/rechaza la página
-/// (valores leídos al instante y a los 2 s, y si el «is Required» de
-/// cada campo desaparece). NUNCA pulsa «Next» en el paso 1 ni «Save»:
-/// no se envía nada. El reporte completo (ambas pasadas) vuelve a la
-/// web principal por window.__capDiagResult(texto) para mostrarlo en
-/// pantalla con botón «Copy report».
+/// NUNCA pulsa «Next» en el paso 1 ni «Save»: no se envía nada. El
+/// reporte completo (ambas pasadas) vuelve a la web principal por
+/// window.__capDiagResult(texto) para mostrarlo en pantalla con botón
+/// «Copy report».
 class SOSDiagnosticRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
 
     private static var current: SOSDiagnosticRunner?
@@ -371,7 +377,7 @@ class SOSDiagnosticRunner: NSObject, WKNavigationDelegate, WKScriptMessageHandle
     private func deliverCombinedReport() {
         let fmt = ISO8601DateFormatter()
         var full = "CAPITOL SECURITY — SOS DIAGNOSTIC (FULL REPORT, BOTH PASSES)\n"
-        full += "App version: 1.4.1-diag (build 6)\n"
+        full += "App version: 1.4.2-diag (build 7)\n"
         full += "Generated: \(fmt.string(from: Date()))\n"
         full += "================================================================\n\n"
         full += (reportA ?? "PASS A — NO REPORT RECEIVED") + "\n\n"
