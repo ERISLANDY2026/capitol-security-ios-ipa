@@ -1,4 +1,4 @@
-/* Capitol Security — SOS BACKGROUND fill engine (v1.4).
+/* Capitol Security — SOS BACKGROUND fill engine (v1.5).
    Injected by the native shell into a HIDDEN WKWebView that loads the REAL
    SOS employment application (my.securityonlinesolutions.com). The applicant
    never sees this page: they filled the app's clone form and tapped "Send".
@@ -75,15 +75,73 @@
      painted [selected] marking is never accepted as proof.
    - If the engine's own tally doubts a field but SOS shows NO flag
      for the step, SOS arbitrates: the engine tries to advance and
-     only reports failure if SOS itself refuses. */
+     only reports failure if SOS itself refuses.
+
+   v1.5 — THE DEFINITIVE ENGINE, built ONLY from techniques the
+   v1.4.2-diag probe PROVED on the REAL SOS page in the user's own
+   iPhone (full report, 2026-11-29T00:17Z; both passes, hidden and
+   visible, identical — 10 of 11 step-1 fields committed):
+   - Mobile: digit-by-digit typing (keydown/keypress/insert/keyup per
+     digit) on the masked tel input.
+   - D.O.B (NgbDatepicker): full "MM/DD/YYYY" typing with the full
+     event sequence + blur. The calendar popup is NEVER opened.
+   - ng-select combos: probe technique (a) — JS click on
+     .ng-select-container, JS click on the <ng-select> host, full
+     pointer sequence on the container, then JS click on the exact
+     .ng-option. Reserves, in order: filter typed + Enter (probe
+     technique (b) / the probe's State flow), then the full pointer
+     sequence on the option (probe technique (c)).
+   - Plain text (Address, Zip): focus + select +
+     execCommand('insertText'); reserve: native setter +
+     input/change/blur.
+   - Radios (Citizen, Veteran): JS click on the <input type=radio>;
+     reserves: label click, then the pointer sequence.
+   - window.ng does NOT exist on the production build — never used.
+   - Option matching in EVERY ng-select is NORMALIZED (lowercase,
+     all non-alphanumerics stripped): the clone's "Miami Dade" matches
+     SOS's "Miami-Dade". If no rendered option matches, the filter is
+     typed with only the FIRST word and matching is retried among the
+     filtered options (preferring one that contains the second word).
+     If a combo still finds no match, the fill report dumps the REAL
+     rendered option labels and the pass aborts naming the field —
+     a painted-but-uncommitted value is never left behind as "done".
+   - Step detection is BY CONTENT (field labels / "is Required"
+     flags / headings), never by a step counter — the probe v1
+     lesson. Per-field verification is the disappearance of the
+     field's own "is Required" flag, checked at 0.5 s and confirmed
+     at 2 s, exactly as the probe verified.
+   - The engine leaves a FILL REPORT (posted with every progress and
+     result message as `report`): per field, the technique used and
+     whether its flag disappeared; when the pass stops, the report
+     says exactly at which field and why. */
 (function () {
   if (window.__capFillRunning) return;
   window.__capFillRunning = true;
   var D = window.__CAP_DATA || {};
   var ENGINE_DEADLINE = Date.now() + 420000; /* 7 min hard cap */
 
+  /* ================= fill report (v1.5) =================
+     One line per field: technique used + whether SOS's own flag
+     disappeared. Posted with every progress/result message so the
+     app can show it (and the user can copy it) like the diagnostic
+     report. LAST carries the technique/note of the most recent
+     solver call; the fill helpers copy it into the report line. */
+  var FILL_REPORT = [];
+  var LAST = { technique: '', note: '' };
+  function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
+  function reportText(finalError) {
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.5)\n' +
+      'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
+      FILL_REPORT.join('\n');
+    if (finalError) t += '\nSTOPPED: ' + finalError;
+    return t;
+  }
+
   /* ================= reporting ================= */
   function post(obj) {
+    if (obj.type === 'progress' || obj.type === 'result') {
+      obj.report = reportText(obj.type === 'result' && !obj.ok ? (obj.error || '') : null);
+    }
     try {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sosbg) {
         window.webkit.messageHandlers.sosbg.postMessage(obj);
@@ -123,6 +181,10 @@
     return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';
   }
   function norm(s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/:$/, ''); }
+  /* v1.5 normalized option matching: lowercase + strip EVERYTHING
+     non-alphanumeric, so "Miami Dade" ≡ "Miami-Dade" ≡ "miamidade"
+     (the County lesson from the real-page probe). */
+  function normKey(s) { return (s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
   function digits(s) { return (s || '').replace(/\D/g, ''); }
   function all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function vis(sel, root) { return all(sel, root).filter(visible); }
@@ -165,8 +227,13 @@
 
   /* ================= field result tracking ================= */
   function StepReport(step) { this.step = step; this.fields = []; this.sosFlags = null; }
-  StepReport.prototype.add = function (name, ok, required) {
-    this.fields.push({ name: name, ok: !!ok, required: !!required });
+  StepReport.prototype.add = function (name, ok, required, detail) {
+    detail = detail || {};
+    this.fields.push({ name: name, ok: !!ok, required: !!required, technique: detail.technique || '', note: detail.note || '' });
+    FILL_REPORT.push('Step ' + (this.step + 1) + ' · ' + name + ': ' + (ok ? 'FILLED' : 'FAILED') +
+      ' — technique: ' + (detail.technique || 'n/a') +
+      (detail.flagState ? ' — SOS "is Required" flag: ' + detail.flagState : '') +
+      (detail.note ? ' — ' + detail.note : ''));
   };
   StepReport.prototype.tally = function () {
     var t = { filled: 0, total: 0, needs: [], failedOptional: [] };
@@ -339,17 +406,22 @@
     }
     try { el.scrollIntoView({ block: 'center' }); el.focus(); } catch (e) {}
     try { el.select(); } catch (e) {}
+    /* v1.5 primary (probe Address/Zip technique (a)): execCommand. */
     var ins = false;
     try { ins = !!(document.execCommand && document.execCommand('insertText', false, String(val))); } catch (e) {}
-    if (ins && await settled()) { fire(el, 'change'); try { el.blur(); } catch (e) {} return true; }
-    await typeText(el, String(val), false);
-    if (await settled()) return true;
+    if (ins && await settled()) { setLast('execCommand(insertText)'); fire(el, 'change'); try { el.blur(); } catch (e) {} return true; }
+    /* v1.5 reserve (probe technique (b)): native setter + input/change/blur. */
     nativeSet(el, val);
     fire(el, 'input', { inputType: 'insertText', data: String(val) });
     fire(el, 'change');
     try { el.blur(); } catch (e) {}
     fire(el, 'blur');
-    if (await settled()) return true;
+    if (await settled()) { setLast('native setter + input/change/blur (reserve)'); return true; }
+    /* Last resort for steps 2–10 widgets: genuine char-by-char typing
+       (the probe's D.O.B/mobile technique). */
+    await typeText(el, String(val), false);
+    if (await settled()) { setLast('char-by-char typing (last resort)'); return true; }
+    setLast('execCommand + setter + typing', 'value did not commit' + (words ? ' — SOS still flags this field' : ''));
     return false;
   }
   /* Dates (v1.4): the real SOS date box is a genuine TEXT box — the
@@ -367,32 +439,45 @@
       if (words && sosFlagFor(words, el)) return false;
       return (el.value || '') === formatted;
     }
-    try { el.scrollIntoView({ block: 'center' }); el.focus(); } catch (e) {}
-    try { el.select(); } catch (e) {}
-    var ins = false;
-    try { ins = !!(document.execCommand && document.execCommand('insertText', false, formatted)); } catch (e) {}
-    if (ins && await checkFormatted()) { keyEvent(el, 'keydown', 'Escape'); return true; }
+    /* v1.5 primary (probe D.O.B technique (a), PROVED on the real
+       page): type the full "MM/DD/YYYY" with the full event sequence
+       + blur. The calendar popup is NEVER opened. */
     await typeText(el, formatted, false);
-    if (await checkFormatted()) { keyEvent(el, 'keydown', 'Escape'); return true; }
-    await typeText(el, want, true);
-    await sleep(300);
-    var okDigits = digits(el.value) === want && (el.value || '').indexOf('/') >= 0 &&
-      !(words && sosFlagFor(words, el));
+    if (await checkFormatted()) { setLast('full typing + blur (probe D.O.B (a))'); keyEvent(el, 'keydown', 'Escape'); return true; }
+    /* v1.5 reserve (probe D.O.B technique (b)): native setter +
+       input/change/blur. */
+    try { el.focus(); } catch (e) {}
+    nativeSet(el, formatted);
+    fire(el, 'input', { inputType: 'insertText', data: formatted });
+    fire(el, 'change');
+    try { el.blur(); } catch (e) {}
+    fire(el, 'blur');
+    if (await checkFormatted()) { setLast('native setter + input/change/blur (reserve)'); keyEvent(el, 'keydown', 'Escape'); return true; }
+    setLast('typing + setter', 'date did not commit — SOS still flags this field');
     keyEvent(el, 'keydown', 'Escape');
-    return okDigits;
+    return false;
   }
-  /* Masked phone: type 10 digits (drop leading 1), verify digits.
-     (This path DID register on the real SOS in every version — the
-     mask consumes genuine keydown/insertion per digit.) */
-  async function setPhone(el, val) {
+  /* Masked phone (v1.5 = probe Mobile technique, PROVED on the real
+     page): type the 10 digits one by one (keydown/keypress/insert/
+     keyup per digit via typeText/typeChar) so the mask applies, then
+     verify the digits AND — when the field is named — that SOS's own
+     flag is gone at 0.5 s and still gone at 2 s. */
+  async function setPhone(el, val, words) {
     var want = digits(val);
     if (want.length === 11 && want.charAt(0) === '1') want = want.slice(1);
     if (!el || want.length !== 10) return false;
     for (var attempt = 0; attempt < 2; attempt++) {
       await typeText(el, want, true);
-      await sleep(150);
-      if (digits(el.value) === want) return true;
+      await sleep(500);
+      if (digits(el.value) !== want) continue;
+      if (words && sosFlagFor(words, el)) continue;
+      await sleep(1500);
+      if (digits(el.value) === want && !(words && sosFlagFor(words, el))) {
+        setLast('digit-by-digit typing (probe Mobile technique)');
+        return true;
+      }
     }
+    setLast('digit-by-digit typing', 'masked value did not commit' + (words ? ' — SOS still flags this field' : ''));
     return false;
   }
 
@@ -467,6 +552,40 @@
     if (!input.checked) input.click();
     return input.checked;
   }
+  /* v1.5 radio commit = the probe's radio sequence, PROVED on the
+     real page: (a) JS click on the <input type=radio> itself; if the
+     field is still flagged, (b) JS click on its <label>; then (c)
+     the full pointer sequence on the label (or the input). Verified
+     by the field's own "is Required" flag at 0.5 s / 2 s when the
+     question words are known. */
+  async function clickRadio(input, questionWords) {
+    var label = null;
+    if (input.id) label = document.querySelector('label[for="' + CSS.escape(input.id) + '"]');
+    if (!label) label = input.closest('label');
+    try { input.scrollIntoView({ block: 'center' }); } catch (e) {}
+    async function committed() {
+      await sleep(500);
+      if (!input.checked) return false;
+      if (questionWords && sosFlagFor(questionWords, input)) return false;
+      return true;
+    }
+    input.click();
+    if (await committed()) {
+      await sleep(1500);
+      if (input.checked && !(questionWords && sosFlagFor(questionWords, input))) {
+        setLast('JS click on the radio <input> (probe (a))');
+        return true;
+      }
+    }
+    if (label) {
+      label.click();
+      if (await committed()) { setLast('JS click on the radio <label> (probe (b) reserve)'); return true; }
+    }
+    pointerTap(label || input);
+    if (await committed()) { setLast('full pointer sequence on the radio option (probe (c) reserve)'); return true; }
+    setLast('radio click sequence (a)/(b)/(c)', 'option did not commit' + (questionWords ? ' — SOS still flags this question' : ''));
+    return input.checked && !(questionWords && sosFlagFor(questionWords, input));
+  }
   /* Answer a Yes/No-style question: find the question text, search its block
      for the radio/checkbox whose label is `val`. Progressive scope widening. */
   async function answerQuestion(questionWords, val, kind) {
@@ -485,7 +604,10 @@
         var visInputs = inputs.filter(visible);
         var use = visInputs.length ? visInputs : inputs;
         for (var i = 0; i < use.length; i++) {
-          if (optionLabelText(use[i]) === want) return clickOption(use[i]);
+          if (optionLabelText(use[i]) === want) {
+            if ((kind || 'radio') === 'radio') return await clickRadio(use[i], questionWords);
+            return clickOption(use[i]);
+          }
         }
         if (use.length) break; /* options live here but not our value; wider scope only adds noise */
         scope = scope.parentElement;
@@ -502,6 +624,237 @@
         return boxes[i].checked;
       }
     }
+    return false;
+  }
+
+  /* ================= ng-select (v1.5 — probe-proved machinery) ======
+     Copied in behavior from sosdiag.js v2, which committed 5 of the
+     6 step-1 ng-selects on the REAL page (Gender, Ethnicity, State,
+     City; County failed ONLY because its label carries a hyphen the
+     clone value lacks — fixed here by NORMALIZED matching).
+     window.ng is never used: it does not exist in production. */
+  function findLabelEl(words, root) {
+    var cands = vis('label, span, div, p, legend', root || document).filter(function (e) {
+      if (e.children.length > 2) return false;
+      var t = norm(e.textContent);
+      if (!t || t.length > 60) return false;
+      return words.some(function (w) { return t === norm(w) || t.indexOf(norm(w)) === 0; });
+    });
+    cands.sort(function (a, b) { return a.textContent.length - b.textContent.length; });
+    return cands[0] || null;
+  }
+  function blockContaining(el, sel, maxUp) {
+    var n = el, up = 0;
+    while (n && up <= (maxUp || 6)) {
+      if (n.querySelector && n.querySelector(sel)) return n;
+      n = n.parentElement; up++;
+    }
+    return null;
+  }
+  function wrapNgSelect(sel) {
+    return {
+      sel: sel,
+      host: sel.closest('app-form-select') || sel,
+      container: sel.querySelector('.ng-select-container') || sel,
+      input: sel.querySelector('input'),
+      disabled: /\bng-select-disabled\b/.test(sel.className || '') || sel.getAttribute('aria-disabled') === 'true'
+    };
+  }
+  function findNgSelect(words, root) {
+    root = root || document;
+    var i, sel;
+    /* strongest signal on the real page: formcontrolname="gender" */
+    var allSel = all('ng-select', root);
+    for (i = 0; i < allSel.length; i++) {
+      var fcn = normKey(allSel[i].getAttribute('formcontrolname') || '');
+      for (var j = 0; j < words.length; j++) if (fcn && fcn === normKey(words[j])) return wrapNgSelect(allSel[i]);
+    }
+    for (i = 0; i < words.length; i++) {
+      var byId = root.getElementById ? root.getElementById('select' + normKey(words[i])) : null;
+      if (byId) { sel = byId.tagName === 'NG-SELECT' ? byId : byId.querySelector('ng-select'); if (sel) return wrapNgSelect(sel); }
+    }
+    var lab = findLabelEl(words, root);
+    if (lab) {
+      var block = blockContaining(lab, 'ng-select', 6);
+      if (block) { sel = block.querySelector('ng-select'); if (sel) return wrapNgSelect(sel); }
+    }
+    var hosts = all('app-form-select, ng-select', root);
+    for (i = 0; i < hosts.length; i++) {
+      sel = hosts[i].tagName === 'NG-SELECT' ? hosts[i] : hosts[i].querySelector('ng-select');
+      if (!sel) continue;
+      if (matchesLabel(sel, words)) return wrapNgSelect(sel);
+    }
+    return null;
+  }
+  function ngSelectDisplay(sel) {
+    if (!sel) return '';
+    var val = sel.querySelector('.ng-value');
+    if (val && norm(val.textContent)) return val.textContent;
+    return '';
+  }
+  function ngSelectHasValue(sel) {
+    if (!sel) return false;
+    var val = sel.querySelector('.ng-value');
+    return !!(val && norm(val.textContent)) || /\bng-has-value\b/.test(sel.className || '');
+  }
+  function openPanel() {
+    var panels = vis('.ng-dropdown-panel');
+    return panels.length ? panels[0] : null;
+  }
+  function panelOptions() {
+    var p = openPanel();
+    if (!p) return [];
+    return all('.ng-option', p).filter(function (e) { return (e.textContent || '').trim().length > 0; });
+  }
+  function panelLabels() {
+    return panelOptions().map(function (o) { return (o.textContent || '').replace(/\s+/g, ' ').trim(); });
+  }
+  /* NORMALIZED option matching (v1.5 rule): exact after normKey;
+     then containment; among several partial matches prefer the one
+     containing the target's second word ("dade"). */
+  function findPanelOptionNorm(val) {
+    var want = normKey(val);
+    if (!want) return null;
+    var opts = panelOptions();
+    var i;
+    for (i = 0; i < opts.length; i++) if (normKey(opts[i].textContent) === want) return opts[i];
+    var wordsArr = String(val).trim().split(/\s+/);
+    var second = wordsArr.length > 1 ? normKey(wordsArr[1]) : '';
+    var partials = opts.filter(function (o) {
+      var k = normKey(o.textContent);
+      return k && (k.indexOf(want) >= 0 || (want.length >= 4 && want.indexOf(k) >= 0));
+    });
+    if (second) {
+      var withSecond = partials.filter(function (o) { return normKey(o.textContent).indexOf(second) >= 0; });
+      if (withSecond.length) return withSecond[0];
+    }
+    return partials[0] || null;
+  }
+  /* Probe open sequence: JS click on the container → JS click on the
+     <ng-select> itself → full pointer sequence on the container. */
+  async function openNgSelect(ns, how) {
+    how = how || [];
+    if (openPanel()) return true;
+    how.push('click on .ng-select-container');
+    try { ns.container.scrollIntoView({ block: 'center' }); } catch (e) {}
+    ns.container.click();
+    await sleep(450);
+    if (openPanel()) return true;
+    how.push('click on the <ng-select> element itself');
+    ns.sel.click();
+    await sleep(450);
+    if (openPanel()) return true;
+    how.push('full pointer sequence on the container');
+    pointerTap(ns.container);
+    await sleep(450);
+    return !!openPanel();
+  }
+  async function closePanels() {
+    keyEvent(document.body, 'keydown', 'Escape');
+    keyEvent(document.body, 'keyup', 'Escape');
+    await sleep(250);
+  }
+  /* Probe-style verification: flag at 0.5 s, confirmed at 2 s. When
+     the field has a flag, the flag is the ground truth; the display
+     must also show the value (normalized) unless SOS cleared the
+     flag for a differently-formatted label. */
+  async function verifyNg(ns, val, flagWords) {
+    await sleep(500);
+    if (flagWords && sosFlagFor(flagWords, ns.sel)) return false;
+    var dispOk = normKey(ngSelectDisplay(ns.sel)) === normKey(val) || ngSelectHasValue(ns.sel);
+    if (flagWords && !dispOk) return false;
+    if (!flagWords && !dispOk) return false;
+    await sleep(1500);
+    if (flagWords && sosFlagFor(flagWords, ns.sel)) return false;
+    return normKey(ngSelectDisplay(ns.sel)) === normKey(val) || ngSelectHasValue(ns.sel) || !!flagWords;
+  }
+  async function solveNgSelect(ns, val, flagWords) {
+    if (ns.disabled) { setLast('ng-select', 'the widget is disabled (a dependency is unmet)'); return false; }
+    var matchedNote = function (label) {
+      /* differ in raw text (hyphen/spaces) but equal after normKey:
+         that IS the normalized match — say so in the report */
+      return norm(label) !== norm(val)
+        ? 'SOS option label is "' + String(label).replace(/\s+/g, ' ').trim() + '" for clone value "' + val + '" (normalized matching)'
+        : '';
+    };
+    var labelsSeen = [];
+    /* ---- technique (a): probe open sequence + JS click on the option ---- */
+    await closePanels();
+    var opened = await openNgSelect(ns, []);
+    if (opened) {
+      await waitFor(function () { return panelOptions().length ? true : null; }, 2500, 200);
+      labelsSeen = panelLabels();
+      var optA = findPanelOptionNorm(val);
+      if (optA) {
+        var labelA = optA.textContent;
+        optA.click();
+        if (await verifyNg(ns, val, flagWords)) {
+          setLast('ng-select (a) open + JS click on .ng-option', matchedNote(labelA));
+          await closePanels();
+          return true;
+        }
+      }
+    }
+    /* ---- technique (b): filter typed (first word when the target
+       has several — v1.5 rule 2) + click / Enter ---- */
+    if (ns.input) {
+      var wordsArr = String(val).trim().split(/\s+/);
+      var filterText = wordsArr.length > 1 ? wordsArr[0] : String(val);
+      await closePanels();
+      opened = await openNgSelect(ns, []);
+      if (opened) {
+        await typeText(ns.input, filterText, false);
+        await sleep(400);
+        labelsSeen = panelLabels();
+        var optB = findPanelOptionNorm(val);
+        if (optB) {
+          var labelB = optB.textContent;
+          optB.click();
+          if (await verifyNg(ns, val, flagWords)) {
+            setLast('ng-select (b) filter "' + filterText + '" + JS click', matchedNote(labelB));
+            await closePanels();
+            return true;
+          }
+        }
+        keyEvent(ns.input, 'keydown', 'Enter');
+        keyEvent(ns.input, 'keypress', 'Enter');
+        keyEvent(ns.input, 'keyup', 'Enter');
+        if (await verifyNg(ns, val, flagWords)) {
+          setLast('ng-select (b) filter "' + filterText + '" + Enter', matchedNote(optB ? optB.textContent : val));
+          await closePanels();
+          return true;
+        }
+      }
+    }
+    /* ---- technique (c): full pointer sequence on the option ---- */
+    await closePanels();
+    opened = await openNgSelect(ns, []);
+    if (opened) {
+      var optC = findPanelOptionNorm(val);
+      if (!optC && ns.input) {
+        var wArr2 = String(val).trim().split(/\s+/);
+        await typeText(ns.input, wArr2.length > 1 ? wArr2[0] : String(val), false);
+        await sleep(400);
+        optC = findPanelOptionNorm(val);
+      }
+      labelsSeen = panelLabels().length ? panelLabels() : labelsSeen;
+      if (optC) {
+        var labelC = optC.textContent;
+        try { optC.scrollIntoView({ block: 'center' }); } catch (e) {}
+        await sleep(150);
+        pointerTap(optC);
+        if (await verifyNg(ns, val, flagWords)) {
+          setLast('ng-select (c) full pointer sequence on the option', matchedNote(labelC));
+          await closePanels();
+          return true;
+        }
+      }
+    }
+    await closePanels();
+    /* No match / no commit: dump the REAL rendered labels (rule 3)
+       so the report shows what SOS actually offered. */
+    setLast('ng-select (a)/(b)/(c)', 'NO matching option committed for "' + val + '". SOS rendered options (' +
+      labelsSeen.length + '): ' + (labelsSeen.slice(0, 70).join(' | ') || '(none rendered)'));
     return false;
   }
 
@@ -697,6 +1050,11 @@
     opts = opts || {};
     if (val === undefined || val === null || val === '') return false;
     var flagWords = opts.flagWords !== undefined ? opts.flagWords : words;
+    /* v1.5: an ng-select matching this field gets the probe-proved
+       machinery FIRST (the legacy combo paths below remain only for
+       native <select>s and non-ng widgets on steps 2–10). */
+    var ns = findNgSelect(words, opts.root || document);
+    if (ns) return await solveNgSelect(ns, val, flagWords);
     var ctrl = comboControl(words, opts.root);
     if (!ctrl) return false;
     if (ctrl.kind === 'select') {
@@ -826,7 +1184,35 @@
   function btnEnabled(b) {
     return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !/disabled/.test(b.className || '');
   }
+  /* v1.5 step detection BY CONTENT (the probe v1 lesson — never a
+     step counter): step 1 is what it CONTAINS (Mobile Number and
+     D.O.B labels, its heading, its "is Required" flags); step 0 is
+     the Start button plus the name/email fields; the remaining steps
+     are recognized by their own headings/labels. */
+  function step1ContentMarkers() {
+    var t = document.body ? (document.body.innerText || document.body.textContent || '') : '';
+    var heads = vis('h1, h2, h3, h4').map(function (e) { return norm(e.textContent); });
+    return {
+      applicantInfoHeading: heads.some(function (h) { return h.indexOf('applicant information') >= 0; }),
+      stepText: /step 1 of 10/i.test(t),
+      mobileLabel: t.indexOf('Mobile Number') >= 0,
+      dobLabel: t.indexOf('D.O.B') >= 0,
+      flagCount: flagTexts().length
+    };
+  }
+  function isStep1Content(m) {
+    m = m || step1ContentMarkers();
+    /* NOTE: a bare flag count must NEVER classify a step on its own —
+       later steps also arrive with many "is Required" flags (the old
+       mock's step 4 has 7). Flags only support the label evidence. */
+    return (m.mobileLabel && m.dobLabel) || m.applicantInfoHeading || m.stepText ||
+      (m.flagCount >= 5 && (m.mobileLabel || m.dobLabel));
+  }
   function currentStep() {
+    if (isStep1Content()) return 1;
+    var btns0 = vis('button, a, input[type=button], input[type=submit]');
+    var hasStart = btns0.some(function (b) { return norm(b.textContent || b.value).indexOf('start application') === 0; });
+    if (hasStart && findByLabel(['first name'])) return 0;
     var heads = vis('h1, h2, h3, h4').filter(function (e) { return e.textContent.trim().length < 90; });
     for (var i = 0; i < heads.length; i++) {
       var t = norm(heads[i].textContent);
@@ -875,18 +1261,31 @@
   }
 
   /* ================= step fillers ================= */
+  function flagStateOf(words, el) {
+    if (!words) return '';
+    return sosFlagFor(words, el) ? 'STILL PRESENT' : 'GONE';
+  }
+  function lastDetail(words, el) {
+    var d = { technique: LAST.technique, note: LAST.note, flagState: flagStateOf(words, el) };
+    setLast('', '');
+    return d;
+  }
   async function fillText(rep, name, words, val, required, root) {
-    if (val === undefined || val === null || val === '') { if (required) rep.add(name, false, true); return false; }
+    if (val === undefined || val === null || val === '') { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
     var el = findByLabel(words, root);
-    var ok = el ? await setText(el, val, { words: root ? null : words }) : false;
-    rep.add(name, ok, required);
+    if (!el) { rep.add(name, false, required, { note: 'no input matched the field label on the SOS page' }); return false; }
+    setLast('', '');
+    var ok = await setText(el, val, { words: root ? null : words });
+    rep.add(name, ok, required, lastDetail(root ? null : words, el));
     return ok;
   }
   async function fillDate(rep, name, words, val, required, root) {
-    if (!val) { if (required) rep.add(name, false, true); return false; }
+    if (!val) { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
     var el = findByLabel(words, root);
-    var ok = el ? await setDate(el, val, root ? null : words) : false;
-    rep.add(name, ok, required);
+    if (!el) { rep.add(name, false, required, { note: 'no date input matched the field label on the SOS page' }); return false; }
+    setLast('', '');
+    var ok = await setDate(el, val, root ? null : words);
+    rep.add(name, ok, required, lastDetail(root ? null : words, el));
     return ok;
   }
   /* A field SOS pre-fills and locks (step 1 names/email arrive DISABLED
@@ -894,16 +1293,17 @@
      holds exactly the payload value. If it is editable after all, fill
      it with the genuine path. */
   async function fillPrefilled(rep, name, words, val) {
-    if (!val) { rep.add(name, false, true); return false; }
+    if (!val) { rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
     var el = findByLabel(words);
-    if (!el) { rep.add(name, false, true); return false; }
+    if (!el) { rep.add(name, false, true, { note: 'field not found on the SOS page' }); return false; }
     if (el.disabled || el.readOnly) {
       var ok = norm(el.value) === norm(val);
-      rep.add(name, ok, true);
+      rep.add(name, ok, true, { technique: 'prefilled by SOS from step 0 (locked) — verified, not rewritten', note: ok ? '' : 'SOS shows "' + (el.value || '') + '" but the clone says "' + val + '"' });
       return ok;
     }
+    setLast('', '');
     var ok2 = await setText(el, val, { words: words });
-    rep.add(name, ok2, true);
+    rep.add(name, ok2, true, lastDetail(words, el));
     return ok2;
   }
   /* SOS phone fields can carry a country selector (US by default).
@@ -942,30 +1342,38 @@
     }
   }
   async function fillPhone(rep, name, words, val, required, root) {
-    if (!val) { if (required) rep.add(name, false, true); return false; }
+    if (!val) { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
     var el = findByLabel(words, root);
+    if (!el) { rep.add(name, false, required, { note: 'no phone input matched the field label on the SOS page' }); return false; }
     if (el) await ensurePhoneCountry(el);
-    var ok = el ? await setPhone(el, val) : false;
+    setLast('', '');
+    var ok = await setPhone(el, val, root ? null : words);
     if (ok && el && !root && sosFlagFor(words, el)) {
       /* typed fine but SOS still flags it: one more pass with the
          country selector re-checked */
       await ensurePhoneCountry(el);
-      ok = await setPhone(el, val);
+      ok = await setPhone(el, val, words);
       if (sosFlagFor(words, el)) ok = false;
     }
-    rep.add(name, ok, required);
+    rep.add(name, ok, required, lastDetail(root ? null : words, el));
     return ok;
   }
   async function fillCombo(rep, name, words, val, required, root) {
-    if (!val) { if (required) rep.add(name, false, true); return false; }
+    if (!val) { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
+    setLast('', '');
     var ok = await solveCombo(words, val, { root: root, flagWords: root ? null : words });
-    rep.add(name, ok, required);
+    var d = lastDetail(root ? null : words, null);
+    if (!d.technique) d.technique = 'legacy combo path (native select / non-ng widget)';
+    rep.add(name, ok, required, d);
     return ok;
   }
   async function fillYesNo(rep, name, questionWords, val, required) {
-    if (!val) { if (required) rep.add(name, false, true); return false; }
+    if (!val) { if (required) rep.add(name, false, true, { note: 'the saved application has no value for this field' }); return false; }
+    setLast('', '');
     var ok = await answerQuestion(questionWords, val, 'radio');
-    rep.add(name, ok, required);
+    var d = lastDetail(questionWords, null);
+    if (!d.technique) d.technique = 'radio click';
+    rep.add(name, ok, required, d);
     return ok;
   }
   /* Dependent combos (City/County) stay disabled until their parent
@@ -975,6 +1383,11 @@
   async function waitCombosReady(words, timeoutMs) {
     var floor = sleep(500);
     var ready = await waitFor(function () {
+      /* v1.5: after State commits, City/County ng-selects repopulate
+         asynchronously — poll until the widget exists and carries no
+         disabled marking (up to the caller's 5 s). */
+      var ns = findNgSelect(words);
+      if (ns) return ns.disabled ? null : ns;
       var ctrl = comboControl(words);
       if (!ctrl) return null;
       var n = ctrl.el;
@@ -983,7 +1396,7 @@
         n = n.parentElement;
       }
       return ctrl;
-    }, timeoutMs || 4000);
+    }, timeoutMs || 5000);
     await floor;
     return !!ready;
   }
@@ -1018,7 +1431,11 @@
     await fillCombo(rep, 'Ethnicity', ['ethnicity'], D.ethnicity, true);
     await fillText(rep, 'Address', ['address'], D.address, true);
     await fillCombo(rep, 'State', ['state'], D.state, true);
-    await waitCombosReady(['city'], 4000); /* City/County populate after State */
+    /* v1.5: City/County lists only repopulate AFTER State commits —
+       poll their readiness (options/placeholder change) up to 5 s
+       before touching either one. */
+    await waitCombosReady(['city'], 5000);
+    await waitCombosReady(['county'], 5000);
     await fillCombo(rep, 'City', ['city'], D.city, true);
     await fillCombo(rep, 'County', ['county'], D.county, true);
     await fillText(rep, 'Zip Code', ['zip code', 'zip'], D.zip, true);
@@ -1040,7 +1457,7 @@
       var joined = diag.flags.join(' ').toLowerCase();
       if (/mobile|phone/.test(joined)) {
         var mobEl = findByLabel(['mobile number', 'mobile']);
-        if (mobEl) { await ensurePhoneCountry(mobEl); await setPhone(mobEl, D.mobile); }
+        if (mobEl) { await ensurePhoneCountry(mobEl); await setPhone(mobEl, D.mobile, ['mobile number', 'mobile']); }
       }
       if (/d\.o\.b|date of birth|birth/.test(joined)) {
         var dobEl = findByLabel(['d.o.b', 'date of birth', 'dob']);
@@ -1382,6 +1799,15 @@
         }
         var tally = rep.tally();
         tally.failedOptional.forEach(function (f) { warnings.push('Step ' + (step + 1) + ': ' + f); });
+        /* v1.5: every step's closing state is read from SOS's OWN
+           flags (content), not from a counter. Step 1's filler
+           already stored its post-sweep flags; for the other steps
+           collect them now so Next is only pressed when the step
+           conserves no "is Required" flags — or SOS itself arbitrates
+           below when only the engine doubts. */
+        if (rep.sosFlags === null || rep.sosFlags === undefined) {
+          rep.sosFlags = (step === 9) ? [] : collectStepDiagnostics().flags;
+        }
         post({
           type: 'progress', step: step,
           state: tally.needs.length ? 'partial' : 'done',
@@ -1419,7 +1845,13 @@
              so SOS arbitrates: try to advance; only a refusal by SOS
              itself turns the doubt into a failure report. */
         var sosFlags = rep.sosFlags || [];
-        if (sosFlags.length) {
+        if (sosFlags.length && step === 1) {
+          /* Step 1 is the probe-proved battleground: its sweep has
+             already re-attempted every flagged field with the reserve
+             technique, so flags still standing here are a hard stop
+             naming exactly what SOS itself flags. On later steps the
+             same flags are handed to the advance arbitration below
+             (their fillers have no per-field sweep). */
           post({
             type: 'result', ok: false, step: step, sosFlags: sosFlags,
             error: 'SOS itself still flags these fields on step ' + (step + 1) + ': ' + sosFlags.join('; ') +

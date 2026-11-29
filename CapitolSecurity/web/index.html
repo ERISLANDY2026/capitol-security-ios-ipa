@@ -2425,7 +2425,7 @@ function(){ const e = [];
    web view and submits it in the background (photo injected, signature
    replayed, final “Save” pressed by the process). Progress and the final
    result are reported back here through __capSOSProgress/__capSOSResult. */
-let sosState = {phase: 'idle', steps: {}, notes: [], confirmation: '', error: '', warnings: []};
+let sosState = {phase: 'idle', steps: {}, notes: [], confirmation: '', error: '', warnings: [], fillReport: ''};
 const SOS_STEP_NAMES = ['Start', 'Applicant Information', 'Emergency Contact', 'Credentials', 'Information', 'References & Employment', 'Education', 'Skills', 'Others', 'Signature & Submit'];
 function sosPayload(){
   const p = JSON.parse(JSON.stringify(A));
@@ -2440,6 +2440,40 @@ function sosPayload(){
   ['dl', 'stateId', 'workPermit', 'unarmed', 'armed'].forEach(k => { p[k].hasPhoto = !!A[k].photo; p[k].photoData = A[k].photo || ''; delete p[k].photo; });
   p.extraCreds = A.extraCreds.map(c => ({type: c.type, number: c.number, issued: c.issued, expiration: c.expiration, hasPhoto: !!c.photo, photoData: c.photo || ''}));
   return p;
+}
+/* v1.5: the engine's FILL REPORT — per field, the technique used and
+   whether SOS's own "is Required" flag disappeared. Shown while
+   sending, on success and on error, with a copy button like the
+   diagnostic report's. */
+Object.assign(I18N_ES, {
+  'Fill report': 'Reporte de llenado',
+  'Copy fill report': 'Copiar reporte de llenado'
+});
+function fillReportHTML(){
+  if (!sosState.fillReport) return '';
+  return '<div class="card gold-top">' +
+    '<h3 class="metal-title" style="margin-top:0;">Fill report</h3>' +
+    '<pre id="fill-report" style="white-space:pre-wrap; word-break:break-word; font:11px/1.45 ui-monospace, Menlo, monospace; background:#141414; color:#f0f0f0; padding:10px; border-radius:8px; max-height:420px; overflow:auto; text-align:left;">' + esc(sosState.fillReport) + '</pre>' +
+    '<button class="btn btn-gold" onclick="copyFillReport()">Copy fill report</button></div>';
+}
+function copyFillReport(){
+  const text = sosState.fillReport || '';
+  function done(){ toast(T('Report copied — paste it into the chat.')); }
+  function fallback(){
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      done();
+    } catch (e) { toast(T('Copy failed — long-press the report text to copy it manually.')); }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else { fallback(); }
 }
 function sosProgressHTML(){
   let rows = '';
@@ -2456,7 +2490,7 @@ function sosProgressHTML(){
     rows += '<div class="sos-step ' + cls + '"><span class="sos-mark">' + mark + '</span> Step ' + (i + 1) + ' — ' + SOS_STEP_NAMES[i] + detail + '</div>';
   }
   return '<div class="card gold-top"><h3 class="metal-title" style="margin-top:0;">Sending your application…</h3>' +
-    '<p class="small">Your application is being submitted to Capitol Security through the official SOS system, in the background. Keep the app open — this usually takes under a minute.</p>' + rows + '</div>';
+    '<p class="small">Your application is being submitted to Capitol Security through the official SOS system, in the background. Keep the app open — this usually takes under a minute.</p>' + rows + '</div>' + fillReportHTML();
 }
 function passScreenHTML(){
   let h = '<div style="text-align:center; margin-top:26px;">' +
@@ -2471,6 +2505,7 @@ function passScreenHTML(){
       '<p>Your application was submitted to Capitol Security through SOS.</p>' +
       (sosState.confirmation ? '<p class="kv">SOS confirmation: <b>' + esc(sosState.confirmation) + '</b></p>' : '') +
       (sosState.warnings && sosState.warnings.length ? '<p class="small">Note: these optional items could not be transferred and the office may ask you for them: ' + esc(sosState.warnings.join(', ')) + '.</p>' : '');
+    h += '</div>' + fillReportHTML() + '<div>';
   } else if (sosState.phase === 'sending') {
     h += '</div>' + sosProgressHTML() + '<div>';
   } else if (sosState.phase === 'error') {
@@ -2478,7 +2513,7 @@ function passScreenHTML(){
       '<p>' + esc(sosState.error || 'Something went wrong while submitting.') + '</p>' +
       '<p class="small">Your answers are saved in the app — fix anything that needs it and try again. Nothing was submitted.</p>' +
       '<button class="btn btn-gold" onclick="sendToSOS()">Try Again</button>' +
-      '</div>' + diagSectionHTML() + '<div>';
+      '</div>' + fillReportHTML() + diagSectionHTML() + '<div>';
   } else {
     h += '<h3 class="metal-title" style="margin:12px 0 6px;">Final step — send your application</h3>' +
       '<p>Tap the button below and the app submits your application to Capitol Security through the official SOS system <b>in the background</b> — including your photo and your signature. You will see the result right here.</p>' +
@@ -2508,7 +2543,7 @@ function consentConfirm(){
   doSendToSOS();
 }
 function doSendToSOS(){
-  sosState = {phase: 'sending', steps: {}, notes: [], confirmation: '', error: '', warnings: []};
+  sosState = {phase: 'sending', steps: {}, notes: [], confirmation: '', error: '', warnings: [], fillReport: ''};
   renderApply();
   const ok = bridge('sos', {data: JSON.stringify(sosPayload())});
   if (!ok) {
@@ -2525,10 +2560,12 @@ window.__capSOSProgress = function(m){
     sosState.steps[m.step] = {state: m.state || 'filling', filled: m.filled || 0, total: m.total || 0, needs: m.needs || []};
   }
   if (m.note) sosState.notes.push(m.note);
+  if (m.report) sosState.fillReport = m.report;
   if (sosState.phase === 'sending' && A._done) renderApply();
 };
 window.__capSOSResult = function(m){
   if (!m) return;
+  if (m.report) sosState.fillReport = m.report;
   if (m.ok) {
     sosState.phase = 'sent';
     sosState.confirmation = m.confirmation || '';
