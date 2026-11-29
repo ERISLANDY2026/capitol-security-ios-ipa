@@ -221,7 +221,7 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.13)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.14)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
@@ -2477,13 +2477,113 @@
     golfCar: 'Golf-car', familyMember: 'Family member at Capitol',
     familyNames: 'Family member name(s)'
   };
+  /* v1.14 — DEEP payload lookup. datumByKey used to read only
+     the payload's TOP level: an answer the payload carries
+     under a nested object read as "no clone datum" — a payload
+     SHAPE difference masquerading as a missing answer. The
+     lookup now searches the whole payload: the top level first
+     (the shape the clone builds today), then nested plain
+     objects. Arrays are NOT walked — their items are records
+     (jobs, extraCreds), not answers. */
+  function deepFindKey(key) {
+    if (Object.prototype.hasOwnProperty.call(D, key)) return { found: true, value: D[key] };
+    var hit = null;
+    function walk(obj, depth) {
+      if (hit || !obj || typeof obj !== 'object' || Array.isArray(obj) || depth > 3) return;
+      var keys = Object.keys(obj);
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i] === key) { hit = { found: true, value: obj[keys[i]] }; return; }
+        var v = obj[keys[i]];
+        if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, depth + 1);
+        if (hit) return;
+      }
+    }
+    Object.keys(D).forEach(function (k) {
+      var v = D[k];
+      if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, 1);
+    });
+    return hit || { found: false };
+  }
   function datumByKey(key) {
     if (!key) return null;
-    var v = D[key];
+    var f = deepFindKey(key);
+    if (!f.found) return null;
+    var v = f.value;
     if (v === undefined || v === null || v === '') return null;
     if (Array.isArray(v) && !v.length) return null;
     if (typeof v === 'object' && !Array.isArray(v)) return null; /* dl.*, ref*, jobs… are block data, not a control's datum */
     return { key: key, value: v, name: DATUM_NAMES[key] || key };
+  }
+  /* v1.14 — THREE-STATE datum knowledge: 'value' (an answer is
+     there), 'empty' (the clone COLLECTS the answer — the key is
+     present in the payload — but THIS application left it
+     blank), 'absent' (the key exists nowhere in the payload:
+     the app does not collect it yet). The report keeps the two
+     failure kinds apart: an unanswered question is the
+     applicant's to complete in the app (the v1.14 completeness
+     gate now makes sure it is answered before a pass starts);
+     an absent one is the app's to start collecting. */
+  function datumKeyState(key) {
+    if (!key) return 'absent';
+    var f = deepFindKey(key);
+    if (!f.found) return 'absent';
+    var v = f.value;
+    if (v !== null && typeof v === 'object' && !Array.isArray(v)) return 'absent'; /* block data, not an answer key */
+    return datumByKey(key) ? 'value' : 'empty';
+  }
+  /* Presence index over the WHOLE payload (normalized key →
+     actual key), top level first — identification counterpart
+     of deepFindKey, used only for the absent/empty distinction
+     when value resolution came back empty-handed. */
+  var DEEP_KEY_BY_NORM = {};
+  Object.keys(KEY_BY_NORM).forEach(function (nk) { DEEP_KEY_BY_NORM[nk] = KEY_BY_NORM[nk]; });
+  (function buildDeepIndex(obj, depth) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) || depth > 3) return;
+    Object.keys(obj).forEach(function (k) {
+      var nk = normKey(k);
+      if (nk && !DEEP_KEY_BY_NORM[nk]) DEEP_KEY_BY_NORM[nk] = k;
+      var v = obj[k];
+      if (v && typeof v === 'object' && !Array.isArray(v)) buildDeepIndex(v, depth + 1);
+    });
+  })(D, 0);
+  /* Which payload key does this control belong to — identified
+     by PRESENCE, not by value: the same four paths as
+     resolveGeneralDatum (exact / alias / containment /
+     question text), except a key that is present-but-empty
+     still identifies its control. Returns the key, or null
+     when no path identifies one that exists in the payload. */
+  function identifyDatumKey(el) {
+    var cands = [];
+    [el.getAttribute('formcontrolname'), el.getAttribute('name'), el.getAttribute('id')].forEach(function (a) {
+      var k = normKey(a); if (k && cands.indexOf(k) < 0) cands.push(k);
+    });
+    var i;
+    for (i = 0; i < cands.length; i++) {
+      var ek = DEEP_KEY_BY_NORM[cands[i]];
+      if (ek && datumKeyState(ek) !== 'absent') return ek;
+    }
+    for (i = 0; i < cands.length; i++) {
+      var ak = FCN_ALIASES[cands[i]];
+      if (ak && datumKeyState(ak) !== 'absent') return ak;
+    }
+    var keyNorms = Object.keys(DEEP_KEY_BY_NORM).filter(function (nk) { return nk.length >= 5; })
+      .sort(function (a, b) { return b.length - a.length; });
+    for (i = 0; i < cands.length; i++) {
+      for (var m = 0; m < keyNorms.length; m++) {
+        if (cands[i].indexOf(keyNorms[m]) >= 0 || keyNorms[m].indexOf(cands[i]) >= 0) {
+          var kk = DEEP_KEY_BY_NORM[keyNorms[m]];
+          if (datumKeyState(kk) !== 'absent') return kk;
+        }
+      }
+    }
+    var q = '';
+    try { q = (questionTextFor(el) + ' ' + labelText(el)).trim(); } catch (e) { q = ''; }
+    if (q) {
+      for (i = 0; i < QUESTION_KEYS.length; i++) {
+        if (q.indexOf(QUESTION_KEYS[i][0]) >= 0 && datumKeyState(QUESTION_KEYS[i][1]) !== 'absent') return QUESTION_KEYS[i][1];
+      }
+    }
+    return null;
   }
   function displayText(s) { return (s || '').replace(/\s+/g, ' ').trim().replace(/\s*\*+$/, '').replace(/:$/, '').trim(); }
   function questionTextFor(el, raw) {
@@ -2703,6 +2803,19 @@
   /* Missing-list entries already printed in this pass, keyed by
      step + question — the single list stays single. */
   var MISSING_SEEN = {};
+  /* v1.14 — missing-list CANDIDATES, collected by the inventory
+     but NOT printed by it. The v1.13 real pass printed its list
+     MID-ROUND, from the inventory, before the same round's
+     remedies committed the availability day — and so named
+     Wednesday/Thursday/Saturday as "does not collect yet" in a
+     pass where the days were in fact answered moments later.
+     The list is now computed ONCE per round, at the round's
+     END (flushMissingList, after the remedies), from the final
+     state: a candidate whose control shows its answer by then
+     is dropped, and the availability day boxes count as ONE
+     group — if any day committed, no day is named; if none
+     did, "Availability" is named once. */
+  var PENDING_MISSING = [];
 
   /* A stable identity for a control (or its group): radio groups
      and the availability day group key by their shared name;
@@ -2822,7 +2935,6 @@
     locatedList.forEach(function (el) { var k = controlKey(el); if (k) locatedKeys[k] = true; });
     var els = all('input, textarea, select, ng-select, app-new-date-picker, [formcontrolname]');
     var seenGroups = {};
-    var missing = [];
     var committed = 0;
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
@@ -2874,8 +2986,13 @@
              Saturday — the unchosen days — as "does not collect
              yet" after the chosen days had committed.) And a
              day-pattern group counts ONCE in the list however
-             many of its boxes are enumerated. */
-          var isDayBox = type === 'checkbox' && /^\d+_\d+$/.test(el.getAttribute('formcontrolname') || '');
+             many of its boxes are enumerated.
+             v1.14: the candidate is only COLLECTED here — the
+             list itself is computed at the END of the round,
+             after the remedies, from the final state (see
+             PENDING_MISSING / flushMissingList). */
+          var isDayBox = type === 'checkbox' &&
+            /^\d+_\d+$/.test(el.getAttribute('formcontrolname') || el.getAttribute('name') || '');
           var groupAnswered = false;
           if (type === 'checkbox') {
             var grp = dayGroupOf(el);
@@ -2885,9 +3002,16 @@
             var fcn = (el.getAttribute && (el.getAttribute('formcontrolname') || el.getAttribute('name') || el.id)) || '(unnamed)';
             var qtext = questionTextFor(el, true) || labelText(el) || fcn;
             var dk = rep.step + '|' + (isDayBox ? 'days:availability' : norm(qtext));
-            if (!MISSING_SEEN[dk]) {
-              MISSING_SEEN[dk] = true;
-              missing.push(qtext + ' [' + fcn + ']');
+            /* v1.14: is the missing datum ABSENT from the
+               payload (the app does not collect it) or present
+               but UNANSWERED in this application? The two are
+               named in different lists at flush time. */
+            var ik = null;
+            try { ik = identifyDatumKey(el); } catch (e) { ik = null; }
+            var kind = (ik && datumKeyState(ik) === 'empty') ? 'empty' : 'absent';
+            var already = MISSING_SEEN[dk] || PENDING_MISSING.some(function (p) { return p.dk === dk; });
+            if (!already) {
+              PENDING_MISSING.push({ step: rep.step, dk: dk, el: el, fcn: fcn, qtext: qtext, isDayBox: isDayBox, kind: kind, key: ik });
             }
           }
         }
@@ -2924,10 +3048,79 @@
       rep.add(data.name, ok, controlRequiredHint(el), lastDetail(null, el));
       if (ok) { committed++; if (ck) COMMITTED_KEYS[ck] = true; }
     }
-    if (missing.length) {
-      FILL_REPORT.push('Step ' + (rep.step + 1) + ' · SOS asks — the app does not collect yet: ' + missing.join('; '));
-    }
     return committed;
+  }
+
+  /* Does this control SHOW an answer right now? (For the
+     end-of-round missing list: a candidate the round's own
+     remedies committed after the inventory collected it is not
+     a gap.) A control that left the DOM counts as answered —
+     the step moved on without it. */
+  function controlShowsAnswer(el) {
+    if (!el || !el.isConnected) return true;
+    var ck = null;
+    try { ck = controlKey(el); } catch (e) { ck = null; }
+    if (ck && COMMITTED_KEYS[ck]) return true;
+    var type = (el.getAttribute && (el.getAttribute('type') || '')).toLowerCase();
+    if (type === 'radio') return radioGroupOf(el).some(function (r) { return r.checked; });
+    if (type === 'checkbox') return !!el.checked;
+    if ('value' in el) return String(el.value || '').trim() !== '';
+    return false;
+  }
+
+  /* v1.14 — THE MISSING LIST, computed at the END of a round
+     (called from revealFillRound, after every remedy of the
+     round has run) from the FINAL state:
+     - a candidate whose control now shows its answer is
+       dropped silently;
+     - the availability day boxes are ONE group: if any day is
+       checked at flush time, no day is named; if none is and
+       the group is still flagged, "Availability" is named
+       once, in the list matching the datum's state;
+     - what remains is printed in (at most) two single lists
+       per step across the whole pass: answers the app does
+       not collect yet, and answers the app collects but this
+       application has NOT answered. MISSING_SEEN is marked
+       only for what actually prints, so a candidate dropped
+       by an early round can still be named by a later one if
+       it is genuinely still missing then. */
+  function flushMissingList(rep) {
+    if (!PENDING_MISSING.length) return;
+    var mine = [], rest = [];
+    PENDING_MISSING.forEach(function (p) { (p.step === rep.step ? mine : rest).push(p); });
+    PENDING_MISSING = rest;
+    if (!mine.length) return;
+    var absent = [], empty = [];
+    var dayCandidates = mine.filter(function (p) { return p.isDayBox; });
+    var others = mine.filter(function (p) { return !p.isDayBox; });
+    others.forEach(function (p) {
+      if (controlShowsAnswer(p.el)) return;
+      if (MISSING_SEEN[p.dk]) return;
+      MISSING_SEEN[p.dk] = true;
+      (p.kind === 'empty' ? empty : absent).push(p.qtext + ' [' + p.fcn + ']');
+    });
+    if (dayCandidates.length) {
+      var grp = [];
+      try { grp = dayGroupOf(dayCandidates[0].el); } catch (e) { grp = []; }
+      var anyChecked = grp.some(function (b) { return b.checked; });
+      var anyInvalid = grp.some(function (b) { return controlMarkedInvalid(b); });
+      var dayDk = rep.step + '|days:availability';
+      if (!anyChecked && anyInvalid && !MISSING_SEEN[dayDk]) {
+        var st = 'absent';
+        try { st = datumKeyState('availability'); } catch (e) { st = 'absent'; }
+        if (st === 'empty') { MISSING_SEEN[dayDk] = true; empty.push('Availability'); }
+        else if (st === 'absent') { MISSING_SEEN[dayDk] = true; absent.push('Availability'); }
+        /* st === 'value': the clone HAS days and none committed —
+           a fill failure, not a missing datum; the round's own
+           COULD NOT FILL lines and the stop name the controls. */
+      }
+    }
+    if (absent.length) {
+      FILL_REPORT.push('Step ' + (rep.step + 1) + ' · SOS asks — the app does not collect yet: ' + absent.join('; '));
+    }
+    if (empty.length) {
+      FILL_REPORT.push('Step ' + (rep.step + 1) + ' · SOS asks — the app collects it, but this application has NOT answered it yet: ' + empty.join('; '));
+    }
   }
 
   function cloneDataForControl(el) {
@@ -3080,6 +3273,18 @@
     try { data = cloneDataForControl(el); } catch (e) { data = null; }
     if (!data || !data.value) {
       var okR = await remedyControl(desc);
+      if (!okR) {
+        /* v1.14: name the failure KIND — an answer the payload
+           carries but this application left blank is not "no
+           clone datum" (the v1.13 real pass's fuction_job was
+           exactly that: collected by the app, unanswered in the
+           saved application). */
+        var ik = null;
+        try { ik = identifyDatumKey(el); } catch (e) { ik = null; }
+        if (ik && datumKeyState(ik) === 'empty') {
+          return { filled: false, via: 'the app collects this answer ("' + (DATUM_NAMES[ik] || ik) + '") but this application left it UNANSWERED, and the remedy did not take' };
+        }
+      }
       return { filled: okR, via: okR ? 'remedy — re-committed the value it already showed' : 'no clone datum for this control, and the remedy did not take' };
     }
     var ok = false;
@@ -3165,6 +3370,10 @@
       var pfRes = await attemptProfilePhoto(rep);
       if (pfRes === 'filled') committed++;
     }
+    /* v1.14: the missing list is computed HERE — at the END of
+       the round, after every remedy above has run, from the
+       final state of the step (never mid-round again). */
+    try { flushMissingList(rep); } catch (e) {}
     await sleep(400);
     return committed;
   }

@@ -1629,7 +1629,7 @@ function defaultApplication(){
     eduHs: blankEdu(), eduCollege: blankEdu(), eduOther: blankEdu(),
     languages: [], computerLevel:"", sosApp:"", golfCar:"", otherSkills:"",
     family:"", familyMember:"", familyNames:"", workedBefore:"", felony:"", remarks:"", essential:"",
-    signature:"", _done:false
+    signature:"", _done:false, sentAt:"", sentConfirmation:""
   };
 }
 let A = read('cs_draft', null);
@@ -2462,6 +2462,9 @@ function sosPayload(){
   p.signatureData = A.signature || '';
   p.signatureStrokes = A.signatureStrokes || null;
   delete p.photo; delete p.signature; delete p._done;
+  /* v1.14: the sent-state record is the app's own bookkeeping —
+     it is not an answer SOS asks for, so it never rides along. */
+  delete p.sentAt; delete p.sentConfirmation;
   ['dl', 'stateId', 'workPermit', 'unarmed', 'armed'].forEach(k => { p[k].hasPhoto = !!A[k].photo; p[k].photoData = A[k].photo || ''; delete p[k].photo; });
   p.extraCreds = A.extraCreds.map(c => ({type: c.type, number: c.number, issued: c.issued, expiration: c.expiration, hasPhoto: !!c.photo, photoData: c.photo || ''}));
   return p;
@@ -2525,10 +2528,12 @@ function passScreenHTML(){
     '<div class="card gold-top">' +
     '<p class="kv">Email: <b>' + esc(A.primaryEmail || A.email) + '</b><br>Mobile: <b>' + esc(A.mobile) + '</b><br>' +
     'Interest: <b>' + esc(A.interest) + '</b><br>Available to start: <b>' + esc(A.startDate) + '</b></p>';
-  if (sosState.phase === 'sent') {
+  if (sosState.phase === 'sent' || applicationSent()) {
     h += '<h3 style="color:var(--green); margin:12px 0 6px;">&#10004; Application sent</h3>' +
       '<p>Your application was submitted to Capitol Security through SOS.</p>' +
-      (sosState.confirmation ? '<p class="kv">SOS confirmation: <b>' + esc(sosState.confirmation) + '</b></p>' : '') +
+      ((sosState.confirmation || A.sentConfirmation) ? '<p class="kv">SOS confirmation: <b>' + esc(sosState.confirmation || A.sentConfirmation) + '</b></p>' : '') +
+      (A.sentAt ? '<p class="kv">' + esc(T('Sent on')) + ': <b>' + esc(new Date(A.sentAt).toLocaleString()) + '</b></p>' : '') +
+      '<p class="small">' + esc(T('This application was sent to SOS and can no longer be edited or sent again.')) + '</p>' +
       (sosState.warnings && sosState.warnings.length ? '<p class="small">Note: these optional items could not be transferred and the office may ask you for them: ' + esc(sosState.warnings.join(', ')) + '.</p>' : '');
     h += '</div>' + fillReportHTML() + '<div>';
   } else if (sosState.phase === 'sending') {
@@ -2537,11 +2542,13 @@ function passScreenHTML(){
     h += '<h3 style="color:#B3261E; margin:12px 0 6px;">The application could not be sent</h3>' +
       '<p>' + esc(sosState.error || 'Something went wrong while submitting.') + '</p>' +
       '<p class="small">Your answers are saved in the app — fix anything that needs it and try again. Nothing was submitted.</p>' +
+      '<button class="btn btn-outline" onclick="editApplication()">Edit Application</button>' +
       '<button class="btn btn-gold" onclick="sendToSOS()">Try Again</button>' +
       '</div>' + fillReportHTML() + diagSectionHTML() + '<div>';
   } else {
     h += '<h3 class="metal-title" style="margin:12px 0 6px;">Final step — send your application</h3>' +
       '<p>Tap the button below and the app submits your application to Capitol Security through the official SOS system <b>in the background</b> — including your photo and your signature. You will see the result right here.</p>' +
+      '<button class="btn btn-outline" onclick="editApplication()">Edit Application</button>' +
       '<button class="btn btn-gold" onclick="sendToSOS()">Send My Application</button>' +
       '<div id="pass-fallback"></div>' +
       '</div>' + diagSectionHTML() + '<div>';
@@ -2549,7 +2556,88 @@ function passScreenHTML(){
   h += '<button class="btn btn-ghost" onclick="newApplication()">Start a New Application</button></div>';
   return h;
 }
+/* ---------- v1.14 — COMPLETENESS GATE, EDITABLE SAVED
+   APPLICATIONS, and the SENT rule ----------
+   Product rule (the user's, fixed in INFORME §22): an
+   application in Capitol may be EDITED while SOS has not
+   received it; once it has been sent, it can no longer be
+   edited or sent again. "Sent" is recorded on the application
+   itself (A.sentAt / A.sentConfirmation) ONLY when a pass ends
+   with SOS's own confirmation — see __capSOSResult. A stopped
+   or failed pass sends nothing and marks nothing: the
+   application stays editable and sendable.
+   The GATE: tapping "Send My Application" FIRST re-runs the
+   FULL current questionnaire validation over the saved
+   application. The v1.13 real pass showed why this must exist:
+   that saved application predated the family question, Send
+   never re-validated it, and the pass started with the answer
+   empty — SOS stopped it at fuction_job with "no clone datum"
+   for an answer the clone had collected all along. If anything
+   required is unanswered now, NO pass starts: the application
+   opens in the editor at the first incomplete step, with the
+   missing fields marked and a clear notice. The rule is the
+   WHOLE questionnaire (every STEP_VALIDATE), not a check for
+   any one field — the next question SOS adds is gated the
+   same way the day it appears in the clone. */
+Object.assign(I18N_ES, {
+  'Edit Application': 'Editar la solicitud',
+  'SOS asks for a new answer — complete the highlighted question to send your application.': 'SOS pide una respuesta nueva — completa la pregunta marcada para enviar tu solicitud.',
+  'This application was sent to SOS and can no longer be edited or sent again.': 'Esta solicitud ya fue enviada a SOS y ya no puede editarse ni enviarse de nuevo.',
+  'Sent on': 'Enviada el'
+});
+function applicationSent(){ return !!A.sentAt; }
+function firstIncompleteStep(){
+  for (let i = 0; i < STEP_VALIDATE.length; i++) {
+    let errs = [];
+    try { errs = STEP_VALIDATE[i]() || []; } catch (e) { errs = []; }
+    if (errs.length) return { step: i, errs: errs };
+  }
+  return null;
+}
+/* Open the saved application in the editor — the SAME record
+   (cs_draft): every answer and both photos ride along, edits
+   save back into it through the normal draft path, and
+   finishing returns to the send screen. Nothing is duplicated:
+   this app keeps exactly one application record. */
+function openApplicationInEditor(step, errs, gated){
+  A._done = false; saveDraft();
+  aStep = step;
+  renderApply();
+  if (gated) {
+    const body = document.getElementById('apply-body');
+    if (body && body.parentNode) {
+      const n = document.createElement('div');
+      n.className = 'note-box'; n.id = 'gate-notice';
+      n.textContent = T('SOS asks for a new answer — complete the highlighted question to send your application.');
+      body.parentNode.insertBefore(n, body);
+    }
+    toast(T('SOS asks for a new answer — complete the highlighted question to send your application.'));
+  }
+  if (errs && errs.length) {
+    clearErrs();
+    errs.forEach(e => showErr(e[0], e[1]));
+    if (typeof refreshStepStatus === 'function') refreshStepStatus();
+    const target = document.getElementById('e-' + errs[0][0]) || document.getElementById('f-' + errs[0][0]);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } else {
+    window.scrollTo(0, 0);
+  }
+}
+function editApplication(){
+  if (applicationSent()) return; /* a sent application offers no Edit */
+  openApplicationInEditor(0, null, false);
+}
 function sendToSOS(){
+  /* v1.14 SENT rule: a sent application cannot be sent again
+     (its screen offers neither Edit nor Send; this is the belt
+     to those suspenders). */
+  if (applicationSent()) return;
+  /* v1.14 COMPLETENESS GATE: re-validate the saved application
+     against the CURRENT questionnaire before anything starts.
+     Incomplete → the editor, at the first incomplete step —
+     the SOS pass never starts with an unanswered question. */
+  const bad = firstIncompleteStep();
+  if (bad) { openApplicationInEditor(bad.step, bad.errs, true); return; }
   /* v1.3 consent gate (App Store 5.1.1): NOTHING is transmitted until
      the applicant sees exactly who receives the application — Security
      Online Solutions (SOS) — and explicitly agrees. The checkbox starts
@@ -2568,6 +2656,7 @@ function consentConfirm(){
   doSendToSOS();
 }
 function doSendToSOS(){
+  if (applicationSent()) return; /* v1.14: belt and suspenders — a sent application never starts a pass */
   sosState = {phase: 'sending', steps: {}, notes: [], confirmation: '', error: '', warnings: [], fillReport: ''};
   renderApply();
   const ok = bridge('sos', {data: JSON.stringify(sosPayload())});
@@ -2595,6 +2684,15 @@ window.__capSOSResult = function(m){
     sosState.phase = 'sent';
     sosState.confirmation = m.confirmation || '';
     sosState.warnings = m.warnings || [];
+    /* v1.14 SENT rule: ONLY a pass that ends with SOS's own
+       confirmation marks the application sent — from this
+       moment it offers neither Edit nor Send again. The else
+       branch (a stopped or failed pass) records NOTHING: SOS
+       received nothing, so the application stays editable and
+       sendable. */
+    A.sentAt = new Date().toISOString();
+    A.sentConfirmation = m.confirmation || '';
+    saveDraft();
   } else {
     sosState.phase = 'error';
     sosState.error = m.error || 'The submission did not complete.';
