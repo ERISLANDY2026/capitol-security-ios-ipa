@@ -1131,6 +1131,7 @@ const I18N_ES = {
   'Driver License — License/Certification': 'Licencia de conducir — Licencia/Certificación',
   'Driver License — Issued Date': 'Licencia de conducir — Fecha de emisión',
   'Driver License — Expiration Date': 'Licencia de conducir — Fecha de vencimiento',
+  'Driver License — Photo of Card': 'Licencia de conducir — Foto de la tarjeta',
   'Eligibility to work in the US': 'Elegibilidad para trabajar en EE. UU.',
   'Interest (Full Time / Part Time / Both)': 'Interés (Tiempo completo / Medio tiempo / Ambos)',
   'Availability': 'Disponibilidad',
@@ -1973,6 +1974,7 @@ function credBlock(objName, title, required){
     '<input type="file" id="cf-' + objName + '" accept="image/*" style="display:none" onchange="cardPhotoChosen(\'' + objName + '\', this)">' +
     '<button type="button" class="btn btn-upload" onclick="document.getElementById(\'cf-' + objName + '\').click()"><span aria-hidden="true">&#128247;</span> Upload Card Photo</button>' +
     '<p class="upload-note">A photo of this card — SOS needs to see the card itself to verify the number and the dates you entered above.</p>' +
+    '<div class="err" id="e-' + objName + '-photo"></div>' +
     (c.photo ? '<div class="thumb-row"><img src="' + c.photo + '" alt="' + title + ' photo" onclick="openLBsrc(this.src)"></div>' : '') +
     '</div>';
 }
@@ -2190,7 +2192,7 @@ const REQ_LABELS = [
   { firstName: 'First Name', lastName: 'Last Name', email: 'Email', acceptTerms1: 'Terms and Conditions acceptance', acceptTerms2: 'SOS Terms and Conditions acceptance' },
   { firstName: 'First Name', lastName: 'Last Name', dob: 'D.O.B', gender: 'Gender', ethnicity: 'Ethnicity', address: 'Address', state: 'State', city: 'City', county: 'County', zip: 'Zip Code', mobile: 'Mobile Number', primaryEmail: 'Primary Email', citizen: 'U.S. Citizen', veteran: 'U.S. Veteran' },
   {},
-  { photo: 'Your Photo', 'dl-number': 'Driver License — License/Certification', 'dl-issued': 'Driver License — Issued Date', 'dl-expiration': 'Driver License — Expiration Date' },
+  { photo: 'Your Photo', 'dl-number': 'Driver License — License/Certification', 'dl-issued': 'Driver License — Issued Date', 'dl-expiration': 'Driver License — Expiration Date', 'dl-photo': 'Driver License — Photo of Card' },
   { eligible: 'Eligibility to work in the US', interest: 'Interest (Full Time / Part Time / Both)', availability: 'Availability', smartphone: 'Smartphone question', vehicle: 'Reliable transportation', startDate: 'Date available to start', wage: 'Expected earnings per hour' },
   {}, {},
   { computerLevel: 'Computer skill level', sosApp: 'SOS mobile App question', golfCar: 'Golf-car question' },
@@ -2267,6 +2269,12 @@ function(){ const e = [];
   if (!A.dl.number.trim()) e.push(['dl-number', 'License/Certification is Required']);
   dateFieldErr(e, 'dl-issued', A.dl.issued, 'Issued Date');
   dateFieldErr(e, 'dl-expiration', A.dl.expiration, 'Expiration Date');
+  /* v1.8: SOS's Driver License block also requires the PHOTO of the
+     card itself — the v1.7 real pass was stopped by SOS's own
+     "Photo is Required" for this block although the clone collected
+     the photo without requiring it. Without it the real submission
+     cannot complete, so the clone now requires it too. */
+  if (!A.dl.photo) e.push(['dl-photo', 'Photo is Required']);
   return e; },
 function(){ const e = [];
   reqField(e, 'eligible', A.eligible, 'Eligibility');

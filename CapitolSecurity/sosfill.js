@@ -1,4 +1,4 @@
-/* Capitol Security — SOS BACKGROUND fill engine (v1.7).
+/* Capitol Security — SOS BACKGROUND fill engine (v1.8).
    Injected by the native shell into a HIDDEN WKWebView that loads the REAL
    SOS employment application (my.securityonlinesolutions.com). The applicant
    never sees this page: they filled the app's clone form and tapped "Send".
@@ -172,7 +172,39 @@
      button's state (disabled, classes), the still-invalid controls,
      every visible validation text on the page, and every ng-select
      display value of the step, and the pass stops naming the step.
-   The FILLING techniques are untouched: they are probe-proved. */
+   The FILLING techniques are untouched: they are probe-proved.
+
+   v1.8 — THE DRIVER LICENSE BLOCK + THE REVEAL LOOP (the v1.7 REAL
+   pass named the true blocker, in SOS's own diagnostics): every
+   known field of the step committed and the pre-Next audit read 0
+   invalid — yet Next stayed disabled=true, because that step of SOS
+   ALSO carries a DRIVER LICENSE block (photo with a "Take Photo"
+   action, an appAlphanum license-number input, and two
+   app-new-date-picker components, "issue" and "expire") whose
+   Required validation does NOT exist on arrival: it is only REVEALED
+   when the advance is attempted. Three additions on the v1.7 base:
+   - The clone already collects the license number, issued date,
+     expiration date AND the card photo (its Credentials step), and
+     the payload already carries them (dl.number / dl.issued /
+     dl.expiration / dl.photoData) — the engine now FILLS the block
+     wherever SOS presents it: the number with the proven text path,
+     the pickers by inspecting the component's real inner structure
+     at runtime (single input typed in full; segment inputs; native
+     selects), and the photo injected from the clone through
+     DataTransfer, verified against the block afterwards. If a
+     picker accepts no path, the report dumps its outerHTML — the
+     component's real structure, in hand, on the first attempt.
+   - REVEAL → FILL → ADVANCE loop, now the permanent pattern for
+     EVERY step (max 3 rounds): if Next does not move the step, the
+     engine does NOT stop — it re-audits (the revealed controls now
+     carry ng-invalid), fills EVERY revealed-invalid control that
+     has a matching clone datum (by component type, formcontrolname,
+     label and block heading), and presses Next again. Only what
+     survives the rounds — no datum, or no technique commits it —
+     stops the pass, named as before.
+   - The pre-Next audit stays, but its "0 controls invalid" is no
+     longer read as "step ready": hidden blocks can exist unmarked.
+     The ADVANCE is the verdict now. */
 (function () {
   if (window.__capFillRunning) return;
   window.__capFillRunning = true;
@@ -189,7 +221,7 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.7)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.8)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
@@ -1541,7 +1573,7 @@
      re-fires the already-checked option. */
   function controlMarkedInvalid(el) {
     var cls = (el && typeof el.className === 'string') ? el.className : '';
-    if (/(^|\s)(ng-invalid|is-invalid)(\s|$)/.test(cls)) return true;
+    if (/(^|\s)(ng-invalid|is-invalid|is-invalid-time)(\s|$)/.test(cls)) return true;
     return !!(el && el.getAttribute && el.getAttribute('aria-invalid') === 'true');
   }
   function describeControl(el) {
@@ -1561,7 +1593,7 @@
   }
   function auditInvalidControls() {
     var out = [], groupSeen = {};
-    var els = all('input, textarea, select, ng-select, [formcontrolname]');
+    var els = all('input, textarea, select, ng-select, app-new-date-picker, [formcontrolname]');
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
       if (el.disabled) continue;
@@ -1665,6 +1697,358 @@
     await sleep(400);
     var after = auditInvalidControls();
     return { still: after.map(function (d) { return d.text; }) };
+  }
+
+  /* ================= v1.8 — Driver License block + reveal loop ====
+     The v1.7 REAL pass: every known field committed, the pre-Next
+     audit read 0 invalid, and Next stayed disabled=true — SOS's
+     Driver License block (photo + appAlphanum number + two
+     app-new-date-picker hosts, "issue"/"expire") carries Required
+     validation that only EXISTS once the advance is attempted. The
+     functions below fill that block from the clone's dl.* data and
+     drive the reveal → fill → advance loop used by every step. */
+
+  var DL_DONE = false;
+
+  function dlBlockEl() {
+    var b = findBlock(['driver license'], 'input, app-new-date-picker');
+    if (b) return b;
+    var anchor = document.querySelector('app-new-date-picker, input.appAlphanum');
+    if (anchor && visible(anchor)) {
+      return blockContaining(anchor, 'input[type="file"], app-new-date-picker, input', 6) || anchor.parentElement;
+    }
+    return null;
+  }
+
+  function pickerKindOf(host) {
+    var attrs = [host.getAttribute('formcontrolname'), host.getAttribute('name'), host.getAttribute('id')].join(' ');
+    var k = normKey(attrs);
+    if (k.indexOf('issue') >= 0) return 'issue';
+    if (k.indexOf('expire') >= 0 || k.indexOf('expiration') >= 0) return 'expire';
+    var lt = labelText(host);
+    if (/issued/.test(lt)) return 'issue';
+    if (/expir/.test(lt)) return 'expire';
+    return '';
+  }
+
+  async function fillDatePickerHost(host, val) {
+    /* app-new-date-picker is a custom component — inspect its REAL
+       structure at runtime and fill what it actually renders:
+       one inner input (typed in full with the proven date path),
+       three segment inputs (MM / DD / YYYY typed one by one), or
+       native selects (setter + change). Returns true only when the
+       value verifiably landed inside the component. */
+    var formatted = String(val || '');
+    if (digits(formatted).length !== 8) return false;
+    var inputs = all('input', host).filter(function (e) {
+      return ['hidden', 'file', 'checkbox', 'radio', 'submit', 'button'].indexOf((e.getAttribute('type') || '').toLowerCase()) < 0 && visible(e);
+    });
+    if (inputs.length === 1) {
+      var ok = await setDate(inputs[0], formatted, null);
+      await sleep(300);
+      if (ok && inputs[0].value === formatted) return true;
+      /* the model may live on the host: nudge a change through it too */
+      fire(host, 'change');
+      await sleep(200);
+      return inputs[0].value === formatted && !controlMarkedInvalid(host);
+    }
+    if (inputs.length >= 3) {
+      var parts = formatted.split('/');
+      var okSeg = true;
+      for (var i = 0; i < 3; i++) {
+        await typeText(inputs[i], parts[i], true);
+        if (digits(inputs[i].value) !== digits(parts[i])) okSeg = false;
+      }
+      fire(host, 'change');
+      await sleep(300);
+      return okSeg;
+    }
+    var sels = all('select', host).filter(visible);
+    if (sels.length >= 3) {
+      var p = formatted.split('/');
+      var want = [parseInt(p[0], 10), parseInt(p[1], 10), parseInt(p[2], 10)];
+      for (var s = 0; s < 3; s++) {
+        var opts = all('option', sels[s]);
+        var hit = null;
+        for (var o = 0; o < opts.length; o++) {
+          if (parseInt(opts[o].value, 10) === want[s] || parseInt(opts[o].textContent, 10) === want[s]) { hit = opts[o]; break; }
+        }
+        if (!hit) return false;
+        nativeSet(sels[s], hit.value);
+        fire(sels[s], 'input'); fire(sels[s], 'change');
+      }
+      await sleep(300);
+      return true;
+    }
+    return false;
+  }
+
+  async function fillDLBlock(rep) {
+    /* Fill SOS's Driver License block (photo + number + issue/expire
+       pickers) from the clone's dl.* data, on whatever step presents
+       it. Returns true when the block was present with usable
+       controls and at least one piece committed. When the block is
+       present but its controls are not rendered yet (SOS reveals
+       them on validation), it only notes that — the reveal loop
+       calls this again the moment they exist. */
+    var cred = D.dl || {};
+    if (!cred.number && !cred.issued && !cred.expiration && !cred.photoData) return false;
+    var block = dlBlockEl();
+    if (!block) return false;
+    var numEl = block.querySelector('input.appAlphanum') ||
+      findField(['license/certification', 'license number', 'certification number', 'license'], block, 'text');
+    var pickers = all('app-new-date-picker', block);
+    var usable = (numEl && visible(numEl)) || pickers.some(function (h) { return visible(h); });
+    if (!usable) {
+      FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Driver License block: present on this step, but its controls are not rendered yet — SOS reveals them when it validates; the reveal loop will fill them then.');
+      return false;
+    }
+    DL_DONE = true;
+    var anyOk = false;
+
+    /* number — the proven text path (execCommand; setter + events +
+       blur in reserve), on the appAlphanum input */
+    if (cred.number) {
+      setLast('', '');
+      var okNum = numEl ? await setText(numEl, cred.number, {}) : false;
+      rep.add('Driver License number', okNum, true,
+        numEl ? lastDetail(null, numEl) : { note: 'no license-number input found inside the Driver License block' });
+      if (okNum) anyOk = true;
+    }
+
+    /* issued / expiration — the app-new-date-picker hosts, told
+       apart by formcontrolname/name/label, DOM order as the reserve */
+    var byKind = { issue: null, expire: null };
+    pickers.forEach(function (h) {
+      var k = pickerKindOf(h);
+      if (k && !byKind[k]) byKind[k] = h;
+    });
+    var unassigned = pickers.filter(function (h) { return h !== byKind.issue && h !== byKind.expire; });
+    if (!byKind.issue && unassigned.length) byKind.issue = unassigned.shift();
+    if (!byKind.expire && unassigned.length) byKind.expire = unassigned.shift();
+    async function fillPicker(kind, val, label) {
+      if (!val) return;
+      var host = byKind[kind];
+      if (!host) {
+        var el = findField(kind === 'issue' ? ['issued date', 'issued'] : ['expiration date', 'expiration', 'expires'], block, 'date');
+        if (!el) {
+          rep.add(label, false, true, { note: 'no date picker and no date input for this date inside the Driver License block' });
+          return;
+        }
+        setLast('', '');
+        var okF = await setDate(el, val, null);
+        rep.add(label, okF, true, lastDetail(null, el));
+        if (okF) anyOk = true;
+        return;
+      }
+      var ok = await fillDatePickerHost(host, val);
+      if (!ok) {
+        FILL_REPORT.push('Step ' + (rep.step + 1) + ' · ' + label + ': the app-new-date-picker did not commit "' + val +
+          '". Component structure (outerHTML, trimmed): ' +
+          String(host.outerHTML || '').replace(/\s+/g, ' ').slice(0, 800));
+      }
+      rep.add(label, ok, true, {
+        technique: 'app-new-date-picker — inner input full typing + blur (setter reserve)',
+        note: ok ? '' : 'the component did not commit — its structure is dumped in the line above'
+      });
+      if (ok) anyOk = true;
+    }
+    await fillPicker('issue', cred.issued, 'Driver License issued date');
+    await fillPicker('expire', cred.expiration, 'Driver License expiration date');
+
+    /* photo — injected from the clone through DataTransfer, then
+       verified against the block (file still assigned; the
+       "Photo is Required" text gone). */
+    if (cred.photoData) {
+      if (typeof DataTransfer === 'undefined') {
+        rep.add('Driver License photo', false, true, {
+          note: 'DataTransfer is NOT available in this WebView — the saved license photo cannot be injected into SOS from inside the app; this piece needs a different approach'
+        });
+      } else {
+        var fIn = all('input[type=file]', block)[0];
+        if (!fIn) {
+          rep.add('Driver License photo', false, true, { note: 'no file input found inside the Driver License block' });
+        } else {
+          var okPhoto = await injectPhotoAndCrop(fIn, cred.photoData, 'driver-license.jpg');
+          await sleep(400);
+          var stillFiles = !!(fIn.files && fIn.files.length === 1);
+          var photoFlag = flagTexts().some(function (t) { return /photo is required/i.test(t); });
+          rep.add('Driver License photo', okPhoto && stillFiles, true, {
+            technique: 'DataTransfer injection of the photo saved in the app (driver-license.jpg)',
+            note: !okPhoto ? 'the injection did not take in this WebView'
+              : (photoFlag ? 'file assigned, but SOS still shows "Photo is Required" on this step'
+                : 'file assigned to the block file input' +
+                  (stillFiles ? ' (' + (fIn.files[0].name || '') + ', ' + (fIn.files[0].size || 0) + ' bytes, ' + (fIn.files[0].type || '') + ')' : ''))
+          });
+          if (okPhoto && stillFiles) anyOk = true;
+        }
+      }
+    }
+    return anyOk;
+  }
+
+  function cloneDataForControl(el) {
+    /* Map a revealed-invalid control to the clone datum that belongs
+       in it — by its own identity: formcontrolname/name/id tokens,
+       its label, its block heading, its component type. Returns
+       { kind, value, name, filename? } or null when the clone holds
+       no datum for it (then only the remedy path is tried — the
+       engine NEVER invents an answer). */
+    var idk = normKey([el.getAttribute('formcontrolname'), el.getAttribute('name'), el.getAttribute('id')].join(' '));
+    var lt = labelText(el);
+    var head = blockHeadingText(el);
+    var ctx = (idk + ' ' + lt + ' ' + head).trim();
+    var tag = el.tagName;
+    var type = (el.getAttribute('type') || '').toLowerCase();
+
+    if (type === 'file') {
+      if (/driver|license/.test(ctx) && D.dl && D.dl.photoData) return { kind: 'file', value: D.dl.photoData, name: 'Driver License photo', filename: 'driver-license.jpg' };
+      if (/state id/.test(ctx) && D.stateId && D.stateId.photoData) return { kind: 'file', value: D.stateId.photoData, name: 'State ID photo', filename: 'state-id.jpg' };
+      if (/work permit|work authorization/.test(ctx) && D.workPermit && D.workPermit.photoData) return { kind: 'file', value: D.workPermit.photoData, name: 'Work Permit photo', filename: 'work-permit.jpg' };
+      if (/armed/.test(ctx) && D.armed && D.armed.photoData) return { kind: 'file', value: D.armed.photoData, name: 'Armed License photo', filename: 'armed-license.jpg' };
+      if (/unarmed/.test(ctx) && D.unarmed && D.unarmed.photoData) return { kind: 'file', value: D.unarmed.photoData, name: 'Unarmed License photo', filename: 'unarmed-license.jpg' };
+      if (D.photoData) return { kind: 'file', value: D.photoData, name: 'Applicant photo', filename: 'applicant-photo.jpg' };
+      return null;
+    }
+    if (tag === 'APP-NEW-DATE-PICKER') {
+      var pk = pickerKindOf(el);
+      if (pk === 'issue' && D.dl && D.dl.issued) return { kind: 'datepicker', value: D.dl.issued, name: 'Driver License issued date' };
+      if (pk === 'expire' && D.dl && D.dl.expiration) return { kind: 'datepicker', value: D.dl.expiration, name: 'Driver License expiration date' };
+      if (/birth|dob/.test(ctx) && D.dob) return { kind: 'datepicker', value: D.dob, name: 'D.O.B' };
+      return null;
+    }
+    if (tag === 'NG-SELECT') {
+      var pairs = [
+        ['gender', D.gender], ['ethnicity', D.ethnicity], ['state', D.state],
+        ['city', D.city], ['county', D.county], ['relationship', D.emRelationship],
+        ['country', 'United States']
+      ];
+      for (var i = 0; i < pairs.length; i++) {
+        if ((idk.indexOf(pairs[i][0]) >= 0 || lt.indexOf(pairs[i][0]) >= 0) && pairs[i][1]) {
+          return { kind: 'select', value: pairs[i][1], name: pairs[i][0] };
+        }
+      }
+      return null;
+    }
+    if (type === 'tel' || isMaskPlaceholder(el.getAttribute('placeholder'))) {
+      if (/mobile|cell/.test(ctx) && D.mobile) return { kind: 'phone', value: D.mobile, name: 'Mobile Number' };
+      if (/home/.test(ctx) && D.homePhone) return { kind: 'phone', value: D.homePhone, name: 'Home Number' };
+      if (/work/.test(ctx) && D.workPhone) return { kind: 'phone', value: D.workPhone, name: 'Work Number' };
+      if (/other/.test(ctx) && D.otherPhone) return { kind: 'phone', value: D.otherPhone, name: 'Other Number' };
+      return null;
+    }
+    var isDateEl = isDatePlaceholder(el.getAttribute('placeholder')) ||
+      el.hasAttribute('ngbdatepicker') || el.hasAttribute('appdategen');
+    if (isDateEl || /issued|expir|birth|\bdob\b|date/.test(ctx)) {
+      if (/issued/.test(ctx) && D.dl && D.dl.issued) return { kind: 'date', value: D.dl.issued, name: 'Issued Date' };
+      if (/expir/.test(ctx) && D.dl && D.dl.expiration) return { kind: 'date', value: D.dl.expiration, name: 'Expiration Date' };
+      if (/birth|\bdob\b/.test(ctx) && D.dob) return { kind: 'date', value: D.dob, name: 'D.O.B' };
+      if (/start/.test(ctx) && D.startDate) return { kind: 'date', value: D.startDate, name: 'Start Date' };
+      if (isDateEl) return null;
+    }
+    if (/\bappAlphanum\b/.test(el.className || '') || /license|certification/.test(ctx)) {
+      if (D.dl && D.dl.number) return { kind: 'text', value: D.dl.number, name: 'Driver License number' };
+      return null;
+    }
+    if (/firstname|first name/.test(ctx) && D.firstName) return { kind: 'text', value: D.firstName, name: 'First Name' };
+    if (/lastname|last name/.test(ctx) && D.lastName) return { kind: 'text', value: D.lastName, name: 'Last Name' };
+    if (/email/.test(ctx) && (D.primaryEmail || D.email)) return { kind: 'text', value: D.primaryEmail || D.email, name: 'Email' };
+    if (/address/.test(ctx) && D.address) return { kind: 'text', value: D.address, name: 'Address' };
+    if (/zip|postal/.test(ctx) && D.zip) return { kind: 'text', value: D.zip, name: 'Zip Code' };
+    return null;
+  }
+
+  async function fillRevealedControl(desc) {
+    /* One revealed-invalid control: fill it from its clone datum
+       with the proven technique for its type; when the clone holds
+       no datum for it, fall back to the v1.7 remedy (re-commit the
+       value it already shows). */
+    var el = desc.el;
+    var data = null;
+    try { data = cloneDataForControl(el); } catch (e) { data = null; }
+    if (!data || !data.value) {
+      var okR = await remedyControl(desc);
+      return { filled: okR, via: okR ? 'remedy — re-committed the value it already showed' : 'no clone datum for this control, and the remedy did not take' };
+    }
+    var ok = false;
+    try {
+      if (data.kind === 'file') {
+        if (typeof DataTransfer === 'undefined') return { filled: false, via: 'DataTransfer is NOT available in this WebView' };
+        ok = await injectPhotoAndCrop(el, data.value, data.filename || 'photo.jpg');
+      } else if (data.kind === 'datepicker') {
+        ok = await fillDatePickerHost(el, data.value);
+      } else if (data.kind === 'select') {
+        var ns = wrapNgSelect(el);
+        ok = ngSelectHasValue(el) ? await remedyNgSelect(desc) : await solveNgSelect(ns, data.value, null);
+      } else if (data.kind === 'phone') {
+        ok = await setPhone(el, data.value, null);
+      } else if (data.kind === 'date') {
+        ok = await setDate(el, data.value, null);
+      } else {
+        ok = await setText(el, data.value, {});
+      }
+    } catch (e) { ok = false; }
+    await sleep(300);
+    var validNow = !controlMarkedInvalid(el);
+    return {
+      filled: !!(ok || validNow),
+      via: 'clone datum "' + data.name + '"' + (validNow ? ' — the control is valid now' : ok ? ' — technique committed' : ' — technique did not commit')
+    };
+  }
+
+  async function revealFillRound(step, rep, descs, roundNo) {
+    /* One round of the reveal loop: name what SOS is holding the
+       step with, fill the Driver License block as a unit first (its
+       photo has no audit-visible control — it only exists as a
+       "Photo is Required" text), then every invalid control the
+       fresh audit sees, from its clone datum. Returns true when at
+       least one fill committed (progress worth another Next). */
+    FILL_REPORT.push('Step ' + (step + 1) + ' · Reveal round ' + roundNo + ': SOS is holding this step' +
+      (descs && descs.length ? ' with ' + descs.length + ' invalid control(s): ' + descs.map(function (d) { return d.text; }).join('; ') : '') +
+      ' — filling from the clone data and retrying.');
+    var progressed = false;
+    if (!DL_DONE) {
+      var dlTried = await fillDLBlock(rep);
+      if (dlTried) progressed = true;
+    }
+    var fresh = auditInvalidControls();
+    for (var i = 0; i < fresh.length; i++) {
+      var d = fresh[i];
+      if (!controlMarkedInvalid(d.el)) continue;
+      var res = await fillRevealedControl(d);
+      FILL_REPORT.push('Step ' + (step + 1) + ' · Reveal round ' + roundNo + ' · ' + d.text + ': ' +
+        (res.filled ? 'FILLED (' + res.via + ')' : 'COULD NOT FILL (' + res.via + ')'));
+      if (res.filled) progressed = true;
+    }
+    await sleep(400);
+    return progressed;
+  }
+
+  async function advanceWithReveal(step, rep, preInvalid) {
+    /* The v1.8 advance: press Next; if the step does not move, do
+       NOT stop — re-audit, fill everything newly revealed that the
+       clone has a datum for, and press Next again (max 3 reveal
+       rounds). Controls the pre-Next audit already knew about get a
+       data-fill round (round 0) before the first press — a button
+       SOS already shows as dead is not worth burning a wait on. */
+    if (preInvalid && preInvalid.length) {
+      await revealFillRound(step, rep, auditInvalidControls(), 0);
+    }
+    var lastDiag = null;
+    for (var round = 0; round <= 3; round++) {
+      var adv = await advance(step);
+      if (adv.moved) return { moved: true };
+      lastDiag = adv.diagnostics;
+      if (round === 3) break;
+      var invalid = auditInvalidControls();
+      var progressed = await revealFillRound(step, rep, invalid, round + 1);
+      if (!progressed) break;
+    }
+    return {
+      moved: false,
+      diagnostics: lastDiag,
+      stillInvalid: auditInvalidControls().map(function (d) { return d.text; })
+    };
   }
   async function advance(fromStep) {
     var btn = await waitFor(function () { var b = nextButton(); return btnEnabled(b) ? b : null; }, 12000);
@@ -2015,6 +2399,12 @@
       if (/veteran/.test(joined)) await answerQuestion(['veteran'], D.veteran, 'radio');
       await sleep(500);
     }
+    /* v1.8 — on the REAL page the Driver License block lives on
+       THIS step (the v1.7 pass was stopped by it): fill it here
+       too, not only on the Credentials step. If SOS has not
+       rendered its controls yet, fillDLBlock only notes that —
+       the reveal loop fills them the moment SOS reveals them. */
+    await fillDLBlock(rep);
     rep.sosFlags = collectStepDiagnostics().flags;
   }
   async function step2(rep) {
@@ -2031,13 +2421,31 @@
       return;
     }
     var block = findBlock(blockWords, 'input');
-    if (!block) { rep.add(label, false, required); return; }
+    if (!block) {
+      /* v1.8: SOS presents the Driver License block on the Applicant
+         Information step on the real page — if it was already filled
+         there, this step not repeating it is the correct outcome. */
+      if (label === 'Driver License' && DL_DONE) {
+        rep.add(label, true, required, { note: 'SOS presents this block on the Applicant Information step — it was filled there; this step does not repeat it' });
+        return;
+      }
+      rep.add(label, false, required); return;
+    }
     var numEl = findField(['license/certification', 'license number', 'certification number', 'license'], block, 'text');
     var okNum = cred.number ? (numEl ? await setText(numEl, cred.number) : false) : true;
+    /* v1.8: when the block renders its dates as app-new-date-picker
+       components, fill the components (their inner inputs do not
+       discriminate by label the way plain date fields do). */
+    var issHost = null, expHost = null;
+    all('app-new-date-picker', block).forEach(function (h) {
+      var k = pickerKindOf(h);
+      if (k === 'issue' && !issHost) issHost = h;
+      if (k === 'expire' && !expHost) expHost = h;
+    });
     var issEl = findField(['issued date', 'issued'], block, 'date');
-    var okIss = cred.issued ? (issEl ? await setDate(issEl, cred.issued) : false) : true;
+    var okIss = cred.issued ? (issHost ? await fillDatePickerHost(issHost, cred.issued) : (issEl ? await setDate(issEl, cred.issued) : false)) : true;
     var expEl = findField(['expiration date', 'expiration', 'expires'], block, 'date');
-    var okExp = cred.expiration ? (expEl ? await setDate(expEl, cred.expiration) : false) : true;
+    var okExp = cred.expiration ? (expHost ? await fillDatePickerHost(expHost, cred.expiration) : (expEl ? await setDate(expEl, cred.expiration) : false)) : true;
     rep.add(label + ' number', okNum, required);
     rep.add(label + ' issued', okIss, required);
     rep.add(label + ' expiration', okExp, required);
@@ -2338,19 +2746,22 @@
            and BEFORE Next is pressed: SOS can hold a step with NO
            visible error text while a control stays ng-invalid (the
            v1.5.1 real-pass stop). One remedy round per invalid
-           control, re-audit, and anything still invalid stops the
-           pass NAMED — evidence on the first attempt, no blind
-           test-and-report cycles. */
+           control, then re-audit.
+           v1.8: controls STILL invalid after the remedy no longer
+           stop the pass here — they are handed to the reveal loop
+           below, which tries to fill them from their clone data
+           before any verdict. And a CLEAN audit no longer reads as
+           "step ready" either: SOS can hold a step with controls
+           that only exist once the advance is attempted (the
+           Driver License block of the v1.7 real pass). */
+        var preInvalid = [];
         if (step < 9) {
           var audit = await auditAndRemedy(step);
-          if (audit.still.length) {
-            post({
-              type: 'result', ok: false, step: step,
-              error: 'SOS marks these controls invalid on step ' + (step + 1) +
-                ' even though it shows no error text for them: ' + audit.still.join('; ') +
-                '. Nothing was submitted — your answers are saved in the app; please try again.'
-            });
-            return;
+          preInvalid = audit.still;
+          if (preInvalid.length) {
+            FILL_REPORT.push('Step ' + (step + 1) + ' · Validity audit: ' + preInvalid.length +
+              ' control(s) stayed invalid after the remedy round: ' + preInvalid.join('; ') +
+              ' — the reveal loop will try filling them from the clone data.');
           }
         }
         /* v1.5: every step's closing state is read from SOS's OWN
@@ -2388,62 +2799,43 @@
           }
           return;
         }
-        /* v1.4 ARBITRATION — SOS's own flags outrank the engine's tally
-           in BOTH directions:
-           - If SOS itself still flags fields on this step (step 1's
-             sweep already re-attempted each one), the step is failed
-             and the error names SOS's own words.
-           - If only the ENGINE doubts fields but SOS flags nothing,
-             the engine's signals may be the lying ones (v1.3 demo:
-             it doubted State, which SOS had in fact registered) —
-             so SOS arbitrates: try to advance; only a refusal by SOS
-             itself turns the doubt into a failure report. */
-        var sosFlags = rep.sosFlags || [];
-        if (sosFlags.length && step === 1) {
-          /* Step 1 is the probe-proved battleground: its sweep has
-             already re-attempted every flagged field with the reserve
-             technique, so flags still standing here are a hard stop
-             naming exactly what SOS itself flags. On later steps the
-             same flags are handed to the advance arbitration below
-             (their fillers have no per-field sweep). */
-          post({
-            type: 'result', ok: false, step: step, sosFlags: sosFlags,
-            error: 'SOS itself still flags these fields on step ' + (step + 1) + ': ' + sosFlags.join('; ') +
-              '. Nothing was submitted — check those answers in the app and send again.'
-          });
-          return;
-        }
-        if (tally.needs.length) {
-          var advTry = await advance(step);
-          if (advTry.moved) {
+        /* v1.4 ARBITRATION (absorbed by the v1.8 reveal loop below) —
+           SOS's own verdict outranks the engine's tally in BOTH
+           directions: fields only the ENGINE doubts are settled by
+           SOS accepting the step, and fields SOS itself flags are
+           settled by filling them until SOS accepts. The advance —
+           not any single reading — is the verdict. */
+        /* v1.8 — THE ADVANCE IS THE VERDICT, through the reveal
+           loop: press Next; if SOS does not move, re-audit, fill
+           everything newly revealed that the clone has a datum
+           for, and press Next again (max 3 rounds). The v1.7
+           readings are retired: SOS's step-1 flags after the sweep
+           and a clean pre-Next audit no longer stop the pass by
+           themselves, because SOS can hold a step with controls
+           that only become visible/invalid at advance time (the
+           Driver License block). What survives the rounds stops
+           the pass, named with SOS's own words. */
+        var outcome = await advanceWithReveal(step, rep, preInvalid);
+        if (outcome.moved) {
+          if (tally.needs.length) {
             warnings.push('Step ' + (step + 1) + ': the engine could not confirm ' + tally.needs.join(', ') +
               ' from the page, but SOS accepted the step.');
-            continue;
           }
-          var tryFlags = (advTry.diagnostics && advTry.diagnostics.flags) || [];
-          post({
-            type: 'result', ok: false, step: step, needs: tally.needs, sosFlags: tryFlags,
-            error: 'SOS would not advance past step ' + (step + 1) + '.' +
-              (tryFlags.length
-                ? ' SOS itself flags: ' + tryFlags.join('; ') + '.'
-                : ' The engine could not fill: ' + tally.needs.join(', ') + '.') +
-              ' Nothing was submitted — check those answers in the app and send again.'
-          });
-          return;
+          continue;
         }
-        var adv = await advance(step);
-        if (!adv.moved) {
-          var flags = (adv.diagnostics && adv.diagnostics.flags) || [];
-          post({
-            type: 'result', ok: false, step: step, sosFlags: flags,
-            error: 'SOS would not advance past step ' + (step + 1) + '.' +
-              (flags.length
-                ? ' SOS itself flags: ' + flags.join('; ') + '.'
-                : ' SOS shows no field error, but its Next Step stayed ' + (adv.diagnostics && adv.diagnostics.nextDisabled ? 'disabled' : 'unresponsive') + '.') +
-              ' Nothing was submitted — your answers are saved in the app; please try again.'
-          });
-          return;
-        }
+        var flags = (outcome.diagnostics && outcome.diagnostics.flags) || rep.sosFlags || [];
+        var stillInv = outcome.stillInvalid || [];
+        post({
+          type: 'result', ok: false, step: step, sosFlags: flags, needs: tally.needs,
+          error: 'SOS would not advance past step ' + (step + 1) + '.' +
+            (flags.length
+              ? ' SOS itself flags: ' + flags.join('; ') + '.'
+              : stillInv.length
+                ? ' Controls still invalid after the reveal rounds: ' + stillInv.join('; ') + '.'
+                : ' SOS shows no field error, but its Next Step stayed ' + (outcome.diagnostics && outcome.diagnostics.nextDisabled ? 'disabled' : 'unresponsive') + '.') +
+            ' Nothing was submitted — your answers are saved in the app; please try again.'
+        });
+        return;
       }
     } catch (e) {
       post({ type: 'result', ok: false, error: 'Unexpected error during submission: ' + (e && e.message ? e.message : e) });
