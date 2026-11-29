@@ -1,4 +1,4 @@
-/* Capitol Security — SOS BACKGROUND fill engine (v1.8).
+/* Capitol Security — SOS BACKGROUND fill engine (v1.9).
    Injected by the native shell into a HIDDEN WKWebView that loads the REAL
    SOS employment application (my.securityonlinesolutions.com). The applicant
    never sees this page: they filled the app's clone form and tapped "Send".
@@ -221,7 +221,7 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.8)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.9)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
@@ -1783,6 +1783,196 @@
     return false;
   }
 
+  /* ================= v1.9 — the Driver License PHOTO hunt =======
+     The v1.8 REAL pass (fill report pasted 2026-11-29T04:10Z):
+     the 14 known fields, the license NUMBER and BOTH picker dates
+     committed through the reveal loop — and the pass still stopped
+     at "Photo is Required", with NO photo line in the report at
+     all. Reading the v1.8 code against that report: its photo
+     section ran only inside fillDLBlock, only when the clone
+     carried photoData (silence when it did not), and only looked
+     for the file input INSIDE the block element it had located —
+     the same block that, on the real page, did not even contain
+     the date pickers (the generic reveal loop filled those). And
+     once DL_DONE was set, the reveal rounds never retried the
+     photo: the photo has no audit-visible control, it exists only
+     as a "Photo is Required" TEXT, so the audit loop cannot see it.
+     The hunt below therefore runs whenever the step carries the
+     block — at block fill and in EVERY reveal round — and:
+       0. DECLARES the clone datum's state out loud the first time
+          the block is met (present, ~NN KB / MISSING). A missing
+          datum stops the pass NAMED — never in silence again.
+       a. Tries EVERY input[type=file] in the step — hidden ones
+          included — license/card-context inputs first, with the
+          DataTransfer injection already proven.
+       b. If no file input commits: dispatches dragenter/dragover/
+          drop with a DataTransfer carrying the File onto the
+          "Take Photo" component and its dropzone. NEVER a click
+          on "Take Photo" — in the hidden WebView that would open
+          the native picker and hang the pass.
+       c. If nothing commits: dumps the photo block's outerHTML
+          (trimmed) into the report and the pass stops naming
+          Photo — the next fix is built on the real structure. */
+
+  var DL_PHOTO_DONE = false;
+  var DL_PHOTO_STATE_LOGGED = false;
+  var DL_PHOTO_MISSING = false;
+  var DL_PHOTO_DUMPED = false;
+  var DL_PHOTO_TRIES = 0;
+
+  function photoFlagPresent() {
+    return flagTexts().some(function (t) { return /photo is required/i.test(t); });
+  }
+
+  function dlPhotoStateLine(rep, demand) {
+    if (!DL_PHOTO_STATE_LOGGED) {
+      DL_PHOTO_STATE_LOGGED = true;
+      var pd = (D.dl || {}).photoData;
+      if (pd) {
+        var b64 = String(pd).split(',')[1] || '';
+        var kb = Math.max(1, Math.round(b64.length * 3 / 4 / 1024));
+        FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Driver License photo data: present in clone data, ~' + kb + ' KB — the hunt for SOS\'s photo control follows.');
+      } else {
+        FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Driver License photo data: MISSING in clone data — SOS requires the license card photo on this step and the app holds none for this applicant.');
+      }
+    }
+    if (demand && !(D.dl || {}).photoData) DL_PHOTO_MISSING = true;
+  }
+
+  function photoCtxScore(el, block) {
+    var s = 0;
+    if (block && block.contains(el)) s += 4;
+    var wrap = el.closest('div,section,li,td,fieldset');
+    var ctx = norm((blockHeadingText(el) || '') + ' ' + (labelText(el) || '') + ' ' +
+      (el.getAttribute('name') || '') + ' ' + (el.id || '') + ' ' +
+      (wrap ? String(wrap.textContent || '').slice(0, 120) : ''));
+    if (/driver|license|licence/.test(ctx)) s += 3;
+    else if (/card|photo/.test(ctx)) s += 2;
+    return s;
+  }
+
+  function findTakePhotoEl() {
+    var els = all('button, a, span, div, label, p');
+    for (var i = 0; i < els.length; i++) {
+      var t = norm(els[i].textContent);
+      if ((t === 'take photo' || t.indexOf('take photo') === 0) && els[i].children.length <= 2) return els[i];
+    }
+    return null;
+  }
+
+  function fireDropSequence(target, file) {
+    var dt = new DataTransfer();
+    dt.items.add(file);
+    ['dragenter', 'dragover', 'drop'].forEach(function (type) {
+      var ev;
+      try { ev = new DragEvent(type, { bubbles: true, cancelable: true }); }
+      catch (e) { try { ev = document.createEvent('Event'); ev.initEvent(type, true, true); } catch (e2) { return; } }
+      try { Object.defineProperty(ev, 'dataTransfer', { value: dt }); } catch (e) {}
+      try { target.dispatchEvent(ev); } catch (e) {}
+    });
+  }
+
+  async function attemptDLPhoto(rep) {
+    /* One explicit photo attempt. Returns 'filled' | 'missing' |
+       'failed'. Every outcome leaves a line in the report. */
+    DL_PHOTO_TRIES++;
+    dlPhotoStateLine(rep, true);
+    var cred = D.dl || {};
+    if (!cred.photoData) return 'missing';
+    if (DL_PHOTO_DONE) return 'filled';
+    if (typeof DataTransfer === 'undefined') {
+      rep.add('Driver License photo', false, true, {
+        note: 'DataTransfer is NOT available in this WebView — the saved license photo cannot be injected into SOS from inside the app; this piece needs a different approach'
+      });
+      return 'failed';
+    }
+    var block = dlBlockEl();
+
+    /* (a) any file input in the step — hidden ones included —
+       license/card-context inputs first; if none carries context,
+       a LONE file input on the step is the candidate. */
+    var inputs = all('input[type=file]');
+    var scored = inputs.map(function (el) { return { el: el, s: photoCtxScore(el, block) }; })
+      .filter(function (r) { return r.s > 0; })
+      .sort(function (a, b) { return b.s - a.s; });
+    var candidates = scored.map(function (r) { return r.el; });
+    if (!candidates.length && inputs.length === 1) candidates = inputs.slice();
+    for (var i = 0; i < candidates.length; i++) {
+      var fIn = candidates[i];
+      var okA = false;
+      try { okA = await injectPhotoAndCrop(fIn, cred.photoData, 'driver-license.jpg'); } catch (e) { okA = false; }
+      await sleep(400);
+      var hasFile = !!(fIn.files && fIn.files.length === 1);
+      if (okA && hasFile) {
+        DL_PHOTO_DONE = true;
+        rep.add('Driver License photo', true, true, {
+          technique: 'DataTransfer injection into the step\'s file input (photo hunt path a)',
+          note: 'file assigned (' + (fIn.files[0].name || '') + ', ' + (fIn.files[0].size || 0) + ' bytes, ' + (fIn.files[0].type || '') + ')' +
+            (photoFlagPresent() ? ' — SOS still shows "Photo is Required" for now; the advance arbitrates' : ' — "Photo is Required" is gone')
+        });
+        return 'filled';
+      }
+    }
+
+    /* (b) no file input committed: drop the File onto the
+       "Take Photo" component / its dropzone. NEVER a click. */
+    var takeEl = findTakePhotoEl();
+    var comp = null;
+    if (takeEl) {
+      var node = takeEl;
+      for (var up = 0; up < 6 && node; up++) {
+        node = node.parentElement;
+        if (!node) break;
+        if (node.tagName && node.tagName.indexOf('-') > 0) { comp = node; break; }
+      }
+      if (!comp) comp = takeEl.closest('section, fieldset') || takeEl.parentElement;
+    }
+    if (comp) {
+      var file = null;
+      try { file = dataURLtoFile(cred.photoData, 'driver-license.jpg'); } catch (e) { file = null; }
+      if (file) {
+        var zones = all('*', comp).filter(function (e) {
+          return /drop|dz-|dz_|upload|ngx/.test(String(e.className || '')) || /drop/.test(String(e.getAttribute && e.getAttribute('class') || ''));
+        });
+        var targets = [];
+        if (zones.length) targets.push(zones[0]);
+        if (targets.indexOf(comp) < 0) targets.push(comp);
+        for (var ti = 0; ti < targets.length; ti++) {
+          fireDropSequence(targets[ti], file);
+          await sleep(700);
+          var preview = comp.querySelector('img');
+          var named = norm(comp.textContent).indexOf('driver-license') >= 0;
+          if (!photoFlagPresent() || (preview && /^(blob:|data:)/.test(preview.getAttribute('src') || '')) || named) {
+            DL_PHOTO_DONE = true;
+            rep.add('Driver License photo', true, true, {
+              technique: 'file drop (dragenter/dragover/drop with DataTransfer) on the "Take Photo" component (photo hunt path b)',
+              note: 'the component accepted the dropped file (' + file.name + ', ' + file.size + ' bytes, ' + file.type + ')' +
+                (photoFlagPresent() ? ' — "Photo is Required" still shows; the advance arbitrates' : '')
+            });
+            return 'filled';
+          }
+        }
+      }
+    }
+
+    /* (c) nothing committed: dump the photo block's real structure
+       (markup only, trimmed) so the next correction is built on
+       evidence, then stop named Photo through the normal verdict. */
+    if (!DL_PHOTO_DUMPED) {
+      DL_PHOTO_DUMPED = true;
+      var dumpEl = comp || block || (takeEl && takeEl.parentElement);
+      if (dumpEl) {
+        FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Driver License photo: no file input and no drop target on this step accepted the photo. Photo block structure (outerHTML, trimmed): ' +
+          String(dumpEl.outerHTML || '').replace(/\s+/g, ' ').slice(0, 1500));
+      }
+    }
+    rep.add('Driver License photo', false, true, {
+      note: 'photo hunt paths (a) file input and (b) drop did not commit' +
+        (DL_PHOTO_DUMPED ? ' — the block structure is dumped in the report' : '')
+    });
+    return 'failed';
+  }
+
   async function fillDLBlock(rep) {
     /* Fill SOS's Driver License block (photo + number + issue/expire
        pickers) from the clone's dl.* data, on whatever step presents
@@ -1800,6 +1990,7 @@
     var pickers = all('app-new-date-picker', block);
     var usable = (numEl && visible(numEl)) || pickers.some(function (h) { return visible(h); });
     if (!usable) {
+      dlPhotoStateLine(rep, false);
       FILL_REPORT.push('Step ' + (rep.step + 1) + ' · Driver License block: present on this step, but its controls are not rendered yet — SOS reveals them when it validates; the reveal loop will fill them then.');
       return false;
     }
@@ -1856,34 +2047,11 @@
     await fillPicker('issue', cred.issued, 'Driver License issued date');
     await fillPicker('expire', cred.expiration, 'Driver License expiration date');
 
-    /* photo — injected from the clone through DataTransfer, then
-       verified against the block (file still assigned; the
-       "Photo is Required" text gone). */
-    if (cred.photoData) {
-      if (typeof DataTransfer === 'undefined') {
-        rep.add('Driver License photo', false, true, {
-          note: 'DataTransfer is NOT available in this WebView — the saved license photo cannot be injected into SOS from inside the app; this piece needs a different approach'
-        });
-      } else {
-        var fIn = all('input[type=file]', block)[0];
-        if (!fIn) {
-          rep.add('Driver License photo', false, true, { note: 'no file input found inside the Driver License block' });
-        } else {
-          var okPhoto = await injectPhotoAndCrop(fIn, cred.photoData, 'driver-license.jpg');
-          await sleep(400);
-          var stillFiles = !!(fIn.files && fIn.files.length === 1);
-          var photoFlag = flagTexts().some(function (t) { return /photo is required/i.test(t); });
-          rep.add('Driver License photo', okPhoto && stillFiles, true, {
-            technique: 'DataTransfer injection of the photo saved in the app (driver-license.jpg)',
-            note: !okPhoto ? 'the injection did not take in this WebView'
-              : (photoFlag ? 'file assigned, but SOS still shows "Photo is Required" on this step'
-                : 'file assigned to the block file input' +
-                  (stillFiles ? ' (' + (fIn.files[0].name || '') + ', ' + (fIn.files[0].size || 0) + ' bytes, ' + (fIn.files[0].type || '') + ')' : ''))
-          });
-          if (okPhoto && stillFiles) anyOk = true;
-        }
-      }
-    }
+    /* photo — v1.9: the full hunt (datum state declared out loud,
+       any file input in the step, drop on the "Take Photo"
+       component, structure dump if nothing commits). */
+    var photoRes = await attemptDLPhoto(rep);
+    if (photoRes === 'filled') anyOk = true;
     return anyOk;
   }
 
@@ -2007,6 +2175,7 @@
       (descs && descs.length ? ' with ' + descs.length + ' invalid control(s): ' + descs.map(function (d) { return d.text; }).join('; ') : '') +
       ' — filling from the clone data and retrying.');
     var progressed = false;
+    var triesBefore = DL_PHOTO_TRIES;
     if (!DL_DONE) {
       var dlTried = await fillDLBlock(rep);
       if (dlTried) progressed = true;
@@ -2020,6 +2189,16 @@
         (res.filled ? 'FILLED (' + res.via + ')' : 'COULD NOT FILL (' + res.via + ')'));
       if (res.filled) progressed = true;
     }
+    /* v1.9 — the photo has NO audit-visible control (it exists only
+       as a "Photo is Required" text), so the loop above can never
+       see it, and once DL_DONE is set fillDLBlock no longer runs:
+       hunt the photo explicitly in EVERY round while the step
+       carries the block or the flag. (The v1.8 real pass died
+       exactly here: round 2 had nothing left to try.) */
+    if (!DL_PHOTO_DONE && DL_PHOTO_TRIES === triesBefore && (dlBlockEl() || photoFlagPresent())) {
+      var phRes = await attemptDLPhoto(rep);
+      if (phRes === 'filled') progressed = true;
+    }
     await sleep(400);
     return progressed;
   }
@@ -2031,8 +2210,12 @@
        rounds). Controls the pre-Next audit already knew about get a
        data-fill round (round 0) before the first press — a button
        SOS already shows as dead is not worth burning a wait on. */
+    /* v1.9: a MISSING license-photo datum stops the pass at once,
+       named — no advance can fix a photo the app does not hold. */
+    if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
     if (preInvalid && preInvalid.length) {
       await revealFillRound(step, rep, auditInvalidControls(), 0);
+      if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
     }
     var lastDiag = null;
     for (var round = 0; round <= 3; round++) {
@@ -2042,6 +2225,7 @@
       if (round === 3) break;
       var invalid = auditInvalidControls();
       var progressed = await revealFillRound(step, rep, invalid, round + 1);
+      if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
       if (!progressed) break;
     }
     return {
@@ -2822,6 +3006,15 @@
               ' from the page, but SOS accepted the step.');
           }
           continue;
+        }
+        if (outcome.photoMissing) {
+          post({
+            type: 'result', ok: false, step: step, needs: tally.needs,
+            error: 'SOS requires the Driver License card photo on step ' + (step + 1) +
+              ', but no license photo is saved in the app for this applicant — the fill report names it: "Driver License photo data: MISSING in clone data".' +
+              ' Nothing was submitted — add the license photo in the app (Credentials step) and send again.'
+          });
+          return;
         }
         var flags = (outcome.diagnostics && outcome.diagnostics.flags) || rep.sosFlags || [];
         var stillInv = outcome.stillInvalid || [];
