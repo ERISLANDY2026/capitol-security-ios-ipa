@@ -221,7 +221,7 @@
   var LAST = { technique: '', note: '' };
   function setLast(technique, note) { LAST = { technique: technique || '', note: note || '' }; }
   function reportText(finalError) {
-    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.11)\n' +
+    var t = 'CAPITOL SECURITY — SOS FILL REPORT (engine v1.12)\n' +
       'Techniques: exactly those the v1.4.2-diag probe proved on the real SOS page.\n' +
       FILL_REPORT.join('\n');
     if (finalError) t += '\nSTOPPED: ' + finalError;
@@ -1907,6 +1907,39 @@
     return false;
   }
 
+  function anyHuntTargetRendered(block) {
+    /* v1.12 — is at least one of the hunt's targets actually
+       RENDERED (no display:none / hidden ancestor)? The target
+       itself may be self-hidden — hunt path (a) legitimately
+       injects into a display:none file input — but an ancestor
+       subtree SOS has not rendered yet (the DL body before the
+       revealing press) makes every target inside it unhuntable.
+       Targets mirror dlCardPhotoControlPresent's own search:
+       the block's file inputs / upload components / dropzones,
+       or — the v1.9 case, the control living outside the
+       located block — the step's contextual file inputs. */
+    var targets = [];
+    if (block) targets = all('input[type=file], app-photo-upload, [class*="drop"]', block);
+    if (!targets.length) {
+      var prof = null;
+      try { prof = profileBlockEl(); } catch (e) { prof = null; }
+      targets = all('input[type=file]').filter(function (c) {
+        return !(prof && prof.contains(c)) && photoCtxScore(c, block) >= 2;
+      });
+    }
+    return targets.some(function (t) {
+      var node = t.parentElement;
+      while (node && node !== document.body) {
+        if (node.hidden) return false;
+        var cs = null;
+        try { cs = window.getComputedStyle(node); } catch (e) { cs = null; }
+        if (cs && cs.display === 'none') return false;
+        node = node.parentElement;
+      }
+      return true;
+    });
+  }
+
   async function attemptDLPhoto(rep) {
     /* One explicit photo attempt. Returns 'filled' | 'missing' |
        'failed' | 'absent'. Every outcome leaves a line in the
@@ -1926,6 +1959,19 @@
       }
       return 'absent';
     }
+    /* v1.12 gate: presence is not readiness. The v1.12 loop runs
+       this hunt BEFORE the first advance of every step — on a
+       step whose DL block sits in the DOM unrendered (the
+       v1.7-shape step carries it from arrival), the hunt would
+       demand a datum for a control SOS has not presented yet
+       (stopping a healthy pass as "photo data MISSING"), or
+       drop onto an unrendered component and "verify" against a
+       flag that simply has not been shown (a false commit that
+       silences the real hunt — the opaque control's dump never
+       printed). While no hunt target is rendered, the hunt is
+       simply not due: it returns 'absent' in silence and the
+       reveal brings it back. */
+    if (!anyHuntTargetRendered(dlBlockEl())) return 'absent';
     DL_PHOTO_TRIES++;
     dlPhotoStateLine(rep, true);
     var cred = D.dl || {};
@@ -2556,44 +2602,192 @@
     }
     return await setText(el, data.value, {});
   }
+  /* ================================================================
+     v1.12 — THE LOOP GOVERNS: PROGRESS ROUNDS, FULL RE-INVENTORY,
+     SCROLL + ACTIVE WAIT, AND A HYGIENIC INVENTORY.
+
+     Evidence (v1.11 REAL pass, report 2026-11-29T07:13Z): the
+     profile photo committed (round 2 — its retry), the DL block
+     committed (round 1) and the step inventory ran in the main
+     pass — but the ELIGIBILITY & AVAILABILITY section was never
+     filled: at the final stop its controls (work_us, interested,
+     the day checkboxes, have_smartphone, have_vehicle,
+     availability_start, expected_earning) were still
+     ng-untouched ng-pristine — the engine never touched them.
+     The evidence supports ONE model: SOS renders this step
+     PROGRESSIVELY, section by section. During the main pass the
+     section was NOT in the DOM yet (the inventory saw only a
+     phone section — Mobile/Home/Work/Other — and Email, and even
+     re-tried the already-committed Mobile and re-filled Email).
+     After round 2 the advance diagnostics read "controls still
+     invalid: none · validation texts: none" with Next still
+     disabled — a snapshot taken BEFORE the new section finished
+     rendering — and round 3 found nothing to fill; the final
+     stop's own re-scan found the section, rendered and invalid.
+     The three fixed rounds were spent (DL, photo, nothing)
+     before the section existed for the engine.
+
+     The v1.12 corrections, on top of the v1.11 engine (inventory,
+     general resolution, single missing list and the profile-photo
+     flow — including its retry — are all kept):
+     1. EVERY advance round re-runs the FULL step inventory, not
+        just the invalid audit: scroll the step through the
+        viewport (top→bottom→top) to force intersection-lazy
+        sections to render, wait briefly, inventory and fill
+        everything fillable, then try to advance. The DL block
+        and the profile photo ride this same cycle.
+     2. Rounds run on PROGRESS, not a fixed count: continue while
+        a round commits at least one NEW control or the step's
+        state changes; safety cap 8 rounds. The stop — only when
+        a full round commits nothing new AND the advance still
+        fails — names what remains, re-scanned at that moment.
+     3. ACTIVE WAIT after every advance attempt: before any
+        "nothing invalid" diagnosis, poll the DOM up to ~4 s
+        (every 500 ms) for a step change, NEW invalid controls,
+        or Next becoming enabled. No more instant snapshots.
+     4. HYGIENIC INVENTORY: (a) controls already committed in
+        this pass are skipped (the real pass re-tried Mobile —
+        "mobile: FAILED" — and re-filled Email); (b) phone
+        inputs inside the inventory always use the proven
+        digit-by-digit phone technique, never the generic text
+        one, and a phone datum already shown by a sibling input
+        of the same component is not re-typed into another one;
+        (c) the single missing list only names controls SOS
+        actually requires (required hint: invalid marks, a
+        Required text, or a required marker) — the optional
+        Home/Work/Other phones of the real pass are NOT listed
+        when SOS does not require them; (d) the list dedupes by
+        QUESTION — one question rendered with several internal
+        inputs (the real pass's repeated "(unnamed)" entries)
+        counts once, across all inventory runs of the pass. */
+
+  /* Controls committed by the inventory in this pass (by
+     controlKey) — later inventory runs skip them. */
+  var COMMITTED_KEYS = {};
+  /* Missing-list entries already printed in this pass, keyed by
+     step + question — the single list stays single. */
+  var MISSING_SEEN = {};
+
+  /* A stable identity for a control (or its group): radio groups
+     and the availability day group key by their shared name;
+     everything else by formcontrolname/name/id, falling back to
+     the control's question text. */
+  function controlKey(el) {
+    if (!el || !el.getAttribute) return null;
+    var type = (el.getAttribute('type') || '').toLowerCase();
+    var fcn = el.getAttribute('formcontrolname') || '';
+    var named = fcn || el.getAttribute('name') || el.id || '';
+    if (type === 'radio') return 'radio:' + normKey(named);
+    if (type === 'checkbox' && /^\d+_\d+$/.test(fcn)) return 'days:availability';
+    if (type === 'checkbox') return 'checkbox:' + normKey(named);
+    if (named) return 'ctl:' + normKey(named);
+    var q = questionTextFor(el) || labelText(el);
+    return q ? 'q:' + norm(q) : null;
+  }
+
+  /* Scroll the step through the viewport, top → bottom in steps
+     → back to the top: sections SOS renders lazily on
+     intersection get their chance to exist before the inventory
+     looks for them. */
+  async function scrollThroughStep() {
+    try {
+      var doc = document.documentElement;
+      var total = Math.max(doc ? doc.scrollHeight : 0, document.body ? document.body.scrollHeight : 0);
+      var view = window.innerHeight || 800;
+      window.scrollTo(0, 0);
+      await sleep(150);
+      var stepPx = Math.max(300, Math.floor(view * 0.8));
+      for (var y = stepPx; y < total; y += stepPx) {
+        window.scrollTo(0, y);
+        await sleep(120);
+      }
+      window.scrollTo(0, total);
+      await sleep(150);
+      window.scrollTo(0, 0);
+      await sleep(150);
+    } catch (e) {}
+  }
+
+  /* The step's observable state, for progress detection: which
+     step, whether Next is enabled, and which controls are
+     currently marked invalid. */
+  function stepSignature() {
+    var inv = auditInvalidControls().map(function (d) { return d.kind + ':' + d.id; }).sort().join(',');
+    var nb = nextButton();
+    return currentStep() + '|' + (nb ? (btnEnabled(nb) ? 'enabled' : 'disabled') : 'nobtn') + '|' + inv;
+  }
+
   function controlRequiredHint(el) {
-    /* Is this control one SOS requires? Signal available in the
-       main pass: the control is already marked invalid, or its
-       question carries the required asterisk/marker. (The audit
-       and the advance remain the arbiters; this only decides
-       whether an inventory failure joins the step's needs.) */
+    /* Is this control one SOS requires? Signals: the control
+       itself carries the required attribute, it is already
+       marked invalid, or ITS OWN question carries the required
+       asterisk/marker. (The audit and the advance remain the
+       arbiters; this decides whether an unfilled control joins
+       the step's missing list.)
+       v1.12 tightening: the marker must belong to THIS
+       control's question — the nearest ancestor that carries a
+       question label/legend speaks for the control, and the
+       climb stops there. The v1.11 walk (any marker in ANY
+       ancestor up to 6 levels) brands every control on a step
+       "required", because a whole step section contains many
+       questions' asterisks — with the missing list gated on
+       this hint, the optional Home/Work/Other phones of the
+       real v1.11 pass would still be listed. */
     if (controlMarkedInvalid(el)) return true;
+    if (el.hasAttribute && (el.hasAttribute('required') || el.getAttribute('aria-required') === 'true')) return true;
     var node = el;
     for (var up = 0; up < 6 && node; up++) {
       node = node.parentElement;
       if (!node || !node.querySelectorAll) break;
-      if (node.querySelector && node.querySelector('.req, .required')) return true;
+      /* a question label that WRAPS its control and carries
+         the marker speaks for it directly */
+      if (node.tagName === 'LABEL' && /\*/.test(node.textContent || '')) return true;
       var labs = node.querySelectorAll('label, legend');
+      var hasQuestionLabel = false;
       for (var i = 0; i < labs.length; i++) {
-        if (!labs[i].querySelector('input, select, textarea') && /\*/.test(labs[i].textContent || '')) return true;
+        /* option labels wrap their own input — they are not
+           the question; only input-free labels are */
+        if (labs[i].querySelector('input, select, textarea')) continue;
+        hasQuestionLabel = true;
+        if (labs[i].querySelector && labs[i].querySelector('.req, .required')) return true;
+        if (/\*/.test(labs[i].textContent || '')) return true;
+      }
+      if (hasQuestionLabel) {
+        if (node.querySelector && node.querySelector('.req, .required')) return true;
+        break;
       }
     }
     return false;
   }
 
   async function fillStepInventory(rep) {
-    /* v1.11 — THE STEP INVENTORY (main pass). Enumerate EVERY
-       control this step presents — marked invalid or not, known
-       to the engine or not — resolve each one's clone datum by
-       the general mechanism, and fill what is not already
-       showing its datum. This is what stops the one-by-one
-       discovery of hidden sections at the advance: whatever SOS
-       put on this step is answered HERE, from the clone, in the
-       main pass. Controls the dedicated fillers already located
-       are theirs (skipped); file inputs belong to the photo
-       flows (skipped). Every control with NO clone datum is
-       named in ONE closing list — so any question the clone
-       does not collect yet surfaces ENTIRELY in a single run
-       and is added to the clone once, never one per version. */
+    /* v1.11 — THE STEP INVENTORY. Enumerate EVERY control this
+       step presents — marked invalid or not, known to the engine
+       or not — resolve each one's clone datum by the general
+       mechanism, and fill what is not already showing its datum.
+       Controls the dedicated fillers already located are theirs
+       (skipped); file inputs belong to the photo flows
+       (skipped). Every REQUIRED control with NO clone datum is
+       named in ONE closing list — so any question the clone does
+       not collect yet surfaces ENTIRELY in a single run and is
+       added to the clone once, never one per version.
+       v1.12: the inventory no longer runs only in the main pass —
+       the advance loop re-runs it in EVERY round, after a scroll
+       pass, so sections SOS renders progressively are inventoried
+       the moment they exist. It is also hygienic (see the v1.12
+       section header): controls already committed in this pass
+       are skipped, phone data is never re-typed into a sibling
+       input of the same component, and the missing list names
+       only controls SOS actually requires, deduped by question
+       across all runs. Returns the number of controls committed
+       NEW in this run — the advance loop's progress signal. */
     var locatedList = Object.keys(LOCATED).map(function (k) { return LOCATED[k]; }).filter(Boolean);
+    var locatedKeys = {};
+    locatedList.forEach(function (el) { var k = controlKey(el); if (k) locatedKeys[k] = true; });
     var els = all('input, textarea, select, ng-select, app-new-date-picker, [formcontrolname]');
     var seenGroups = {};
     var missing = [];
+    var committed = 0;
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
       if (el.disabled) continue;
@@ -2606,6 +2800,8 @@
       var type = (el.getAttribute && (el.getAttribute('type') || '')).toLowerCase();
       if (type === 'hidden' || type === 'file' || type === 'submit' || type === 'button') continue;
       if (locatedList.indexOf(el) >= 0) continue;
+      var ck = controlKey(el);
+      if (ck && (locatedKeys[ck] || COMMITTED_KEYS[ck])) continue;
       var gk = null;
       if (type === 'radio') gk = 'radio:' + (el.getAttribute('formcontrolname') || el.name || ('idx' + i));
       else if (type === 'checkbox' && /^\d+_\d+$/.test(el.getAttribute('formcontrolname') || '')) gk = 'days:availability';
@@ -2614,23 +2810,60 @@
       var data = null;
       try { data = cloneDataForControl(el); } catch (e) { data = null; }
       if (!data || !data.value) {
-        var fcn = (el.getAttribute && (el.getAttribute('formcontrolname') || el.getAttribute('name') || el.id)) || '(unnamed)';
-        missing.push((questionTextFor(el, true) || labelText(el) || fcn) + ' [' + fcn + ']');
+        /* Nothing to fill with: name it in the single list ONLY
+           when SOS actually requires this control (marked
+           invalid, a Required text, or a required marker) — an
+           optional control the clone leaves empty (the real
+           pass's Home/Work/Other phones) is not a gap. The entry
+           dedupes by QUESTION across the whole pass: one
+           question rendered with several internal inputs (the
+           real pass's repeated "(unnamed)" entries) counts once. */
+        if (controlRequiredHint(el)) {
+          var fcn = (el.getAttribute && (el.getAttribute('formcontrolname') || el.getAttribute('name') || el.id)) || '(unnamed)';
+          var qtext = questionTextFor(el, true) || labelText(el) || fcn;
+          var dk = rep.step + '|' + norm(qtext);
+          if (!MISSING_SEEN[dk]) {
+            MISSING_SEEN[dk] = true;
+            missing.push(qtext + ' [' + fcn + ']');
+          }
+        }
         continue;
+      }
+      /* A phone component renders several inputs for ONE field:
+         if a sibling input already shows this datum's digits,
+         the field is committed — do not type the number into a
+         second input of the same component (the real pass's
+         "mobile: FAILED" came from exactly that re-try). */
+      if (data.kind === 'phone') {
+        var wantDigits = digits(data.value);
+        var shownElsewhere = false;
+        if (wantDigits.length >= 7) {
+          var tels = all('input');
+          for (var ti = 0; ti < tels.length; ti++) {
+            var t2 = tels[ti];
+            if (t2 === el) continue;
+            var tt = (t2.getAttribute && (t2.getAttribute('type') || '')).toLowerCase();
+            if (tt !== 'tel' && !isMaskPlaceholder(t2.getAttribute && t2.getAttribute('placeholder'))) continue;
+            if (digits(t2.value) === wantDigits) { shownElsewhere = true; break; }
+          }
+        }
+        if (shownElsewhere) { if (ck) COMMITTED_KEYS[ck] = true; continue; }
       }
       var reflected = false;
       try { reflected = datumReflected(el, data); } catch (e) { reflected = false; }
-      if (reflected) continue;
+      if (reflected) { if (ck) COMMITTED_KEYS[ck] = true; continue; }
       setLast('', '');
       var ok = false;
       try { ok = await applyDatum(el, data); } catch (e) { ok = false; }
       await sleep(300);
       if (!ok) { try { ok = datumReflected(el, data); } catch (e) { ok = false; } }
       rep.add(data.name, ok, controlRequiredHint(el), lastDetail(null, el));
+      if (ok) { committed++; if (ck) COMMITTED_KEYS[ck] = true; }
     }
     if (missing.length) {
       FILL_REPORT.push('Step ' + (rep.step + 1) + ' · SOS asks — the app does not collect yet: ' + missing.join('; '));
     }
+    return committed;
   }
 
   function cloneDataForControl(el) {
@@ -2703,6 +2936,14 @@
     }
     if (/firstname|first name/.test(ctx) && D.firstName) return { kind: 'text', value: D.firstName, name: 'First Name' };
     if (/lastname|last name/.test(ctx) && D.lastName) return { kind: 'text', value: D.lastName, name: 'Last Name' };
+    /* v1.12: a SECONDARY email control takes the secondary
+       datum ONLY — the v1.11 branch matched any "email" context
+       and poured the PRIMARY email into the secondary field
+       (the classic mock's compare caught it: secondaryEmail
+       filled with the primary address the clone leaves empty) */
+    if (/secondary/.test(ctx) && /email/.test(ctx)) {
+      return D.secondaryEmail ? { kind: 'text', value: D.secondaryEmail, name: 'Secondary Email' } : null;
+    }
     if (/email/.test(ctx) && (D.primaryEmail || D.email)) return { kind: 'text', value: D.primaryEmail || D.email, name: 'Email' };
     if (/address/.test(ctx) && D.address) return { kind: 'text', value: D.address, name: 'Address' };
     if (/zip|postal/.test(ctx) && D.zip) return { kind: 'text', value: D.zip, name: 'Zip Code' };
@@ -2723,7 +2964,18 @@
         return { kind: 'checkbox', value: gen.value, name: gen.name };
       }
       if (tag === 'NG-SELECT' && typeof gen.value === 'string') return { kind: 'select', value: gen.value, name: gen.name };
-      if (typeof gen.value === 'string') return { kind: 'text', value: gen.value, name: gen.name };
+      if (typeof gen.value === 'string') {
+        /* v1.12: a phone-shaped control NEVER takes the generic
+           text technique — when its datum resolves generally
+           (the payload key "mobile" matching this control's
+           name, as in the real pass's "mobile: FAILED" line),
+           it is filled with the proven digit-by-digit phone
+           technique instead. */
+        if (type === 'tel' || isMaskPlaceholder(el.getAttribute('placeholder'))) {
+          return { kind: 'phone', value: gen.value, name: gen.name };
+        }
+        return { kind: 'text', value: gen.value, name: gen.name };
+      }
     }
     return null;
   }
@@ -2758,21 +3010,41 @@
   }
 
   async function revealFillRound(step, rep, descs, roundNo) {
-    /* One round of the reveal loop: name what SOS is holding the
-       step with, fill the Driver License block as a unit first (its
-       photo has no audit-visible control — it only exists as a
-       "Photo is Required" text), then every invalid control the
-       fresh audit sees, from its clone datum. Returns true when at
-       least one fill committed (progress worth another Next). */
-    FILL_REPORT.push('Step ' + (step + 1) + ' · Reveal round ' + roundNo + ': SOS is holding this step' +
-      (descs && descs.length ? ' with ' + descs.length + ' invalid control(s): ' + descs.map(function (d) { return d.text; }).join('; ') : '') +
-      ' — filling from the clone data and retrying.');
-    var progressed = false;
+    /* One round of the advance loop. v1.11 shape: name what SOS is
+       holding the step with, fill the Driver License block as a
+       unit first (its photo has no audit-visible control — it
+       only exists as a "Photo is Required" text), then every
+       invalid control the fresh audit sees, from its clone datum.
+       v1.12: BEFORE any of that, scroll the whole step through
+       the viewport and let it settle, then run the FULL STEP
+       INVENTORY — SOS renders this step progressively, section
+       by section, and a section that only exists since the last
+       advance is invisible to an audit of invalid controls until
+       its validation activates; the inventory meets it while it
+       is still dormant and fills it from the clone. Returns the
+       number of controls committed NEW in this round — the
+       loop's progress signal. */
+    if (descs && descs.length) {
+      FILL_REPORT.push('Step ' + (step + 1) + ' · Reveal round ' + roundNo + ': SOS is holding this step' +
+        ' with ' + descs.length + ' invalid control(s): ' + descs.map(function (d) { return d.text; }).join('; ') +
+        ' — filling from the clone data and retrying.');
+    } else {
+      FILL_REPORT.push('Step ' + (step + 1) + ' · Reveal round ' + roundNo + ': re-scanning the whole step (scroll + full inventory)' +
+        ' — filling anything SOS has rendered since the last pass, then retrying.');
+    }
+    var committed = 0;
+    await scrollThroughStep();
+    await sleep(400);
     var triesBefore = DL_PHOTO_TRIES;
     if (!DL_DONE) {
       var dlTried = await fillDLBlock(rep);
-      if (dlTried) progressed = true;
+      if (dlTried) committed++;
     }
+    /* v1.12: the full inventory, in EVERY round — this is the
+       piece that meets a progressively-rendered section. */
+    var invCommitted = 0;
+    try { invCommitted = await fillStepInventory(rep); } catch (e) { invCommitted = 0; }
+    committed += invCommitted || 0;
     var fresh = auditInvalidControls();
     for (var i = 0; i < fresh.length; i++) {
       var d = fresh[i];
@@ -2780,7 +3052,7 @@
       var res = await fillRevealedControl(d);
       FILL_REPORT.push('Step ' + (step + 1) + ' · Reveal round ' + roundNo + ' · ' + d.text + ': ' +
         (res.filled ? 'FILLED (' + res.via + ')' : 'COULD NOT FILL (' + res.via + ')'));
-      if (res.filled) progressed = true;
+      if (res.filled) committed++;
     }
     /* v1.9 — the photo has NO audit-visible control (it exists only
        as a "Photo is Required" text), so the loop above can never
@@ -2790,47 +3062,58 @@
        exactly here: round 2 had nothing left to try.) */
     if (!DL_PHOTO_DONE && DL_PHOTO_TRIES === triesBefore && (dlBlockEl() || photoFlagPresent())) {
       var phRes = await attemptDLPhoto(rep);
-      if (phRes === 'filled') progressed = true;
+      if (phRes === 'filled') committed++;
     }
     /* v1.10 — the PROFILE photo, like the card photo, has NO
        audit-visible control (an <img> placeholder plus a text),
        so the loop above can never see it either: attempt it
-       explicitly in EVERY round while SOS still demands it. */
+       explicitly in EVERY round while SOS still demands it.
+       (v1.12 keeps this retry exactly as the real v1.11 pass
+       proved it: the first attempt injected without confirming
+       and the RETRY committed.) */
     if (!PROFILE_PHOTO_DONE && profilePhotoNeeded()) {
       var pfRes = await attemptProfilePhoto(rep);
-      if (pfRes === 'filled') progressed = true;
+      if (pfRes === 'filled') committed++;
     }
     await sleep(400);
-    return progressed;
+    return committed;
   }
 
   async function advanceWithReveal(step, rep, preInvalid) {
-    /* The v1.8 advance: press Next; if the step does not move, do
-       NOT stop — re-audit, fill everything newly revealed that the
-       clone has a datum for, and press Next again (max 3 reveal
-       rounds). Controls the pre-Next audit already knew about get a
-       data-fill round (round 0) before the first press — a button
-       SOS already shows as dead is not worth burning a wait on. */
+    /* The advance loop. v1.8–v1.11 shape: press Next; if the step
+       does not move, do NOT stop — fill what the press revealed
+       and press again. v1.12 — THE LOOP GOVERNS (see the section
+       header): rounds run on PROGRESS, not a fixed count. Each
+       round FIRST fills (scroll + full inventory + the DL block +
+       the photo flows + every invalid control — round 1 thereby
+       absorbs the old pre-press "round 0" for controls the
+       pre-Next audit already knew: a button SOS already shows as
+       dead is not worth burning a wait on), THEN presses Next.
+       The loop continues while a round commits at least one NEW
+       control or the step's observable state changes (signature:
+       step, Next enabled/disabled, the invalid-control set);
+       safety cap 8 rounds. It stops only when a full round
+       commits nothing new AND the state did not change AND the
+       advance still failed — and the stop names what remains,
+       re-scanned at that moment. */
     /* v1.9: a MISSING license-photo datum stops the pass at once,
        named — no advance can fix a photo the app does not hold. */
     if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
     /* v1.10: same for a MISSING profile-photo (selfie) datum. */
     if (PROFILE_PHOTO_MISSING) return { moved: false, profilePhotoMissing: true, diagnostics: collectStepDiagnostics() };
-    if (preInvalid && preInvalid.length) {
-      await revealFillRound(step, rep, auditInvalidControls(), 0);
+    var lastDiag = null;
+    var prevSig = stepSignature();
+    for (var round = 1; round <= 8; round++) {
+      var descs = auditInvalidControls();
+      var committed = await revealFillRound(step, rep, descs, round);
       if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
       if (PROFILE_PHOTO_MISSING) return { moved: false, profilePhotoMissing: true, diagnostics: collectStepDiagnostics() };
-    }
-    var lastDiag = null;
-    for (var round = 0; round <= 3; round++) {
       var adv = await advance(step);
       if (adv.moved) return { moved: true };
       lastDiag = adv.diagnostics;
-      if (round === 3) break;
-      var invalid = auditInvalidControls();
-      var progressed = await revealFillRound(step, rep, invalid, round + 1);
-      if (DL_PHOTO_MISSING) return { moved: false, photoMissing: true, diagnostics: collectStepDiagnostics() };
-      if (PROFILE_PHOTO_MISSING) return { moved: false, profilePhotoMissing: true, diagnostics: collectStepDiagnostics() };
+      var sig = stepSignature();
+      var progressed = committed > 0 || sig !== prevSig;
+      prevSig = sig;
       if (!progressed) break;
     }
     return {
@@ -2840,7 +3123,13 @@
     };
   }
   async function advance(fromStep) {
+    /* v1.12: snapshot the invalid-control set BEFORE the press —
+       the active wait below tells "the same controls as before"
+       apart from "the press revealed NEW ones". */
+    var preInvalid = {};
+    auditInvalidControls().forEach(function (d) { preInvalid[d.kind + ':' + d.id] = true; });
     var btn = await waitFor(function () { var b = nextButton(); return btnEnabled(b) ? b : null; }, 12000);
+    var revealed = false, nextEnabled = false;
     if (btn) {
       /* JS click first, watched briefly; the full pointer sequence
          follows ONLY if the click alone did not move the step — a
@@ -2859,6 +3148,30 @@
         }, 6000);
       }
       if (moved !== null) return { moved: true };
+      /* v1.12 — ACTIVE WAIT: the press may have unlocked a section
+         SOS is still rendering (the real v1.11 pass: after round 2
+         the diagnostics read "controls still invalid: none ·
+         validation texts: none" with Next disabled — a snapshot
+         taken BEFORE the new section existed). Before diagnosing
+         anything, poll the DOM up to ~4 s, every 500 ms, for one
+         of three outcomes: the step changes (moved after all),
+         NEW invalid controls appear (the press revealed a
+         section), or Next becomes enabled (a dormant section
+         finished rendering). Only then is a snapshot honest. */
+      var waitUntil = Date.now() + 4000;
+      while (Date.now() < waitUntil) {
+        await sleep(500);
+        var sNow = currentStep();
+        if (sNow >= 0 && sNow !== fromStep) return { moved: true };
+        var nowInv = auditInvalidControls();
+        var hasNew = false;
+        for (var ni = 0; ni < nowInv.length; ni++) {
+          if (!preInvalid[nowInv[ni].kind + ':' + nowInv[ni].id]) { hasNew = true; break; }
+        }
+        if (hasNew) { revealed = true; break; }
+        var nbA = nextButton();
+        if (nbA && btnEnabled(nbA)) { nextEnabled = true; break; }
+      }
     }
     /* v1.7: a refused advance dumps EVERYTHING SOS's page can tell
        us into the fill report — the button's own state, the controls
@@ -2875,7 +3188,7 @@
       ' · controls still invalid: ' + (diag.invalidControls.length ? diag.invalidControls.join('; ') : 'none') +
       ' · validation texts: ' + (diag.validationTexts.length ? diag.validationTexts.join(' | ') : 'none') +
       ' · ng-select values: ' + (diag.ngSelectDisplays.length ? diag.ngSelectDisplays.join(' | ') : 'none'));
-    return { moved: false, diagnostics: diag };
+    return { moved: false, diagnostics: diag, revealed: revealed, nextEnabled: nextEnabled };
   }
 
   /* ================= step fillers ================= */
