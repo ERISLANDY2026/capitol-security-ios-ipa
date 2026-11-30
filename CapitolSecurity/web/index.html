@@ -870,23 +870,18 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
   <section class="view" id="view-privacy">
     <h2 class="sec-title">Privacy Policy</h2>
     <div class="card gold-top">
-      <p>Capitol Security Services (“Capitol Security”, “we”) respects your privacy. This policy explains, in plain language, what this app does with your information. It was written from how the app actually works.</p>
-      <p class="small">Effective: November 28, 2026</p>
-      <h3 class="metal-title">The employment application</h3>
-      <p>When you fill out the employment application in this app, the information stays on your device as a draft until you decide to send it. The application asks for your name and contact details, date of birth, address, a photo of yourself, credential and license details (with photos), work and education history, references, and your drawn signature.</p>
-      <p>When — and only when — you tap “Send My Application” and confirm on the consent screen, the app transmits your application (including your photo and your signature) to Security Online Solutions (SOS), the company that operates the official application system used by Capitol Security, so your application can be processed. SOS handles it under its own terms and privacy practices.</p>
-      <p>If you never tap Send, nothing is transmitted: your draft remains only on this device, and you can erase it by starting a new application or by deleting the app.</p>
-      <h3 class="metal-title">The Work Zone</h3>
-      <p>Work Zone posts, clock records, reports, credentials, reminders and quick incident reports are stored ONLY on this device. The app does not upload them to Capitol Security or to anyone else, and they are not shared with other devices.</p>
-      <h3 class="metal-title">Camera, photos and location</h3>
-      <p>The app uses the camera and your photo library only when you choose a photo (application, credentials, reports). Your location is recorded only when you clock in or out or send a report from the Work Zone, to verify service at your assigned post.</p>
-      <h3 class="metal-title">No tracking, no ads</h3>
-      <p>This app contains no analytics, no advertising and no third-party trackers. We do not sell your personal information, and we do not share it for marketing.</p>
-      <h3 class="metal-title">Services you choose to open</h3>
-      <p>Some buttons open services run by others — for example the live chat (Re:amaze), maps, WhatsApp, Facebook, Instagram and the gallery video (Vimeo). When you use them, their own privacy policies apply.</p>
-      <h3 class="metal-title">Your choices and contact</h3>
-      <p>You are never required to send an application through the app. Questions about your information: info@capitolsecurity.net · (305) 521-8700 · 7760 West 20th Avenue #3, Hialeah, FL 33016.</p>
-      <p>If this policy changes, the updated version will appear here with its new effective date.</p>
+      <h3 class="metal-title">Your application</h3>
+      <p>When you apply through this app, you fill out the employment application here and send it from here. The information you enter — your name, contact details, date of birth, address and work history, eligibility and availability answers, driver license information, your profile photo, and your signature — is sent to Security Online Solutions (SOS), the platform Capitol Security Services uses to receive and process employment applications, and is used only to evaluate your application.</p>
+      <h3 class="metal-title">On your phone</h3>
+      <p>A copy of your application stays on your device. You can edit it until SOS confirms it was received; once it is sent, it is locked — it cannot be edited or sent again — and the app shows the date it was sent.</p>
+      <h3 class="metal-title">Camera and photos</h3>
+      <p>The app asks for access to your camera or photo library only when you choose to add a photo that the application requires, such as your profile photo. Nothing is accessed without your permission.</p>
+      <h3 class="metal-title">No sale, no ads, no tracking</h3>
+      <p>Capitol Security Services does not sell your information, and this app contains no advertising and no third-party tracking.</p>
+      <h3 class="metal-title">Work section</h3>
+      <p>The Work section does not use accounts. Its partner button opens the SOS Guard app, a separate application provided by Security Online Solutions under its own privacy policy.</p>
+      <h3 class="metal-title">Contact</h3>
+      <p>Capitol Security Services · 7760 West 20th Avenue #3, Hialeah, FL 33016 · (305) 521-8700 · info@capitolsecurity.net</p>
       <button class="btn btn-navy" onclick="showView('home')">Back to Home</button>
     </div>
   </section>
@@ -1013,7 +1008,7 @@ const SERVICES = [
     bullets: ["Unobtrusive security presence during services and events","Patrols of the premises to deter and detect potential threats","Access control and visitor screening","Crowd management and event security","Consultation and guidance on security best practices and emergency preparedness"],
     closing: "Our goal is to provide a high level of security while being sensitive to the welcoming and inclusive nature of churches. Trust us to protect your community so you can focus on worship, fellowship, and serving others." }
 ];
-const GALLERY = ["img/hero.jpg","img/g05.jpg","img/g01.jpg","img/g02.jpg","img/g03.jpg","img/g04.jpg","img/g06.jpg","img/g07.jpg","img/g08.jpg","img/g09.jpg","img/g10.jpg","img/g11.jpg","img/g12.jpg","img/guard.jpg","img/church.jpg","img/award.jpg"];
+const GALLERY = ["img/hero.jpg","img/g05.jpg","img/g01.jpg","img/g02.jpg","img/g03.jpg","img/g04.jpg","img/g06.jpg","img/g07.jpg","img/g08.jpg","img/g09.jpg","img/g10.jpg","img/g11.jpg","img/g12.jpg","img/guard.jpg","img/church.jpg","img/award.jpg","img/g13.jpg","img/g14.jpg","img/g15.jpg","img/g16.jpg","img/g17.jpg","img/g18.jpg"];
 
 function svcCard(s){
   const bullets = s.bullets.length ? '<ul>' + s.bullets.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>' : '';
@@ -1529,22 +1524,16 @@ Object.assign(I18N_ES, {
   'Nothing is sent until you agree below and tap Send. Your draft stays on this device either way.': 'Nada se envía hasta que aceptes abajo y toques Enviar. Tu borrador permanece en este dispositivo de cualquier manera.',
   'I agree to send my application to Security Online Solutions (SOS) for processing.': 'Acepto enviar mi solicitud a Security Online Solutions (SOS) para su procesamiento.',
   'Read our Privacy Policy': 'Lee nuestra Política de Privacidad',
-  'Capitol Security Services (“Capitol Security”, “we”) respects your privacy. This policy explains, in plain language, what this app does with your information. It was written from how the app actually works.': 'Capitol Security Services (“Capitol Security”, “nosotros”) respeta tu privacidad. Esta política explica, en lenguaje sencillo, qué hace esta app con tu información. Fue redactada a partir de cómo funciona realmente la app.',
-  'Effective: November 28, 2026': 'Vigente desde el 28 de noviembre de 2026',
-  'The employment application': 'La solicitud de empleo',
-  'When you fill out the employment application in this app, the information stays on your device as a draft until you decide to send it. The application asks for your name and contact details, date of birth, address, a photo of yourself, credential and license details (with photos), work and education history, references, and your drawn signature.': 'Cuando completas la solicitud de empleo en esta app, la información permanece en tu dispositivo como borrador hasta que decidas enviarla. La solicitud pide tu nombre y datos de contacto, fecha de nacimiento, dirección, una foto tuya, datos de credenciales y licencias (con fotos), historial laboral y educativo, referencias y tu firma dibujada.',
-  'When — and only when — you tap “Send My Application” and confirm on the consent screen, the app transmits your application (including your photo and your signature) to Security Online Solutions (SOS), the company that operates the official application system used by Capitol Security, so your application can be processed. SOS handles it under its own terms and privacy practices.': 'Cuando — y solo cuando — tocas “Enviar mi solicitud” y confirmas en la pantalla de consentimiento, la app transmite tu solicitud (incluidas tu foto y tu firma) a Security Online Solutions (SOS), la empresa que opera el sistema oficial de solicitudes que utiliza Capitol Security, para que tu solicitud pueda procesarse. SOS la maneja bajo sus propios términos y prácticas de privacidad.',
-  'If you never tap Send, nothing is transmitted: your draft remains only on this device, and you can erase it by starting a new application or by deleting the app.': 'Si nunca tocas Enviar, nada se transmite: tu borrador permanece solo en este dispositivo y puedes borrarlo iniciando una nueva solicitud o eliminando la app.',
-  'Work Zone posts, clock records, reports, credentials, reminders and quick incident reports are stored ONLY on this device. The app does not upload them to Capitol Security or to anyone else, and they are not shared with other devices.': 'Los puestos, registros de entrada y salida, reportes, credenciales, recordatorios y reportes rápidos de incidente de la zona de trabajo se guardan SOLO en este dispositivo. La app no los sube a Capitol Security ni a nadie más, y no se comparten con otros dispositivos.',
-  'Camera, photos and location': 'Cámara, fotos y ubicación',
-  'The app uses the camera and your photo library only when you choose a photo (application, credentials, reports). Your location is recorded only when you clock in or out or send a report from the Work Zone, to verify service at your assigned post.': 'La app usa la cámara y tu biblioteca de fotos solo cuando eliges una foto (solicitud, credenciales, reportes). Tu ubicación se registra solo cuando marcas entrada o salida o envías un reporte desde la zona de trabajo, para verificar el servicio en tu puesto asignado.',
-  'No tracking, no ads': 'Sin rastreo, sin anuncios',
-  'This app contains no analytics, no advertising and no third-party trackers. We do not sell your personal information, and we do not share it for marketing.': 'Esta app no contiene analíticas, ni publicidad, ni rastreadores de terceros. No vendemos tu información personal ni la compartimos con fines de mercadeo.',
-  'Services you choose to open': 'Servicios que tú eliges abrir',
-  'Some buttons open services run by others — for example the live chat (Re:amaze), maps, WhatsApp, Facebook, Instagram and the gallery video (Vimeo). When you use them, their own privacy policies apply.': 'Algunos botones abren servicios operados por otros — por ejemplo el chat en vivo (Re:amaze), mapas, WhatsApp, Facebook, Instagram y el video de la galería (Vimeo). Cuando los usas, aplican sus propias políticas de privacidad.',
-  'Your choices and contact': 'Tus opciones y contacto',
-  'You are never required to send an application through the app. Questions about your information: info@capitolsecurity.net · (305) 521-8700 · 7760 West 20th Avenue #3, Hialeah, FL 33016.': 'Nunca estás obligado a enviar una solicitud a través de la app. Preguntas sobre tu información: info@capitolsecurity.net · (305) 521-8700 · 7760 West 20th Avenue #3, Hialeah, FL 33016.',
-  'If this policy changes, the updated version will appear here with its new effective date.': 'Si esta política cambia, la versión actualizada aparecerá aquí con su nueva fecha de vigencia.',
+  'Your application': 'Su aplicación',
+  'When you apply through this app, you fill out the employment application here and send it from here. The information you enter — your name, contact details, date of birth, address and work history, eligibility and availability answers, driver license information, your profile photo, and your signature — is sent to Security Online Solutions (SOS), the platform Capitol Security Services uses to receive and process employment applications, and is used only to evaluate your application.': 'Cuando usted aplica por esta app, llena la aplicación de empleo aquí y la envía desde aquí. La información que escribe — su nombre, datos de contacto, fecha de nacimiento, historial de direcciones y de empleo, respuestas de elegibilidad y disponibilidad, datos de su licencia de conducir, su foto de perfil y su firma — se envía a Security Online Solutions (SOS), la plataforma que Capitol Security Services usa para recibir y procesar las aplicaciones de empleo, y se usa solo para evaluar su aplicación.',
+  'On your phone': 'En su teléfono',
+  'A copy of your application stays on your device. You can edit it until SOS confirms it was received; once it is sent, it is locked — it cannot be edited or sent again — and the app shows the date it was sent.': 'Una copia de su aplicación queda en su dispositivo. Puede editarla hasta que SOS confirme que la recibió; una vez enviada, queda bloqueada — no se puede editar ni enviar de nuevo — y la app muestra la fecha en que se envió.',
+  'Camera and photos': 'Cámara y fotos',
+  'The app asks for access to your camera or photo library only when you choose to add a photo that the application requires, such as your profile photo. Nothing is accessed without your permission.': 'La app pide acceso a su cámara o a su fototeca solo cuando usted elige añadir una foto que la aplicación requiere, como su foto de perfil. Nada se accede sin su permiso.',
+  'No sale, no ads, no tracking': 'Sin venta, sin anuncios, sin rastreo',
+  'Capitol Security Services does not sell your information, and this app contains no advertising and no third-party tracking.': 'Capitol Security Services no vende su información, y esta app no contiene publicidad ni rastreo de terceros.',
+  'Work section': 'Sección Work',
+  'The Work section does not use accounts. Its partner button opens the SOS Guard app, a separate application provided by Security Online Solutions under its own privacy policy.': 'La sección Work no usa cuentas. Su botón de socio abre la app SOS Guard, una aplicación separada de Security Online Solutions con su propia política de privacidad.',
   'Back to Home': 'Volver al inicio',
   'January': 'Enero', 'February': 'Febrero', 'March': 'Marzo', 'April': 'Abril', 'May': 'Mayo', 'June': 'Junio',
   'July': 'Julio', 'August': 'Agosto', 'September': 'Septiembre', 'October': 'Octubre', 'November': 'Noviembre', 'December': 'Diciembre',
