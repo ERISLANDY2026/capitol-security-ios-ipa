@@ -1,0 +1,54 @@
+name: Website content robot
+
+# v1.18 (INFORME §28): hourly review of the company's own website
+# (capitolsecurity.net). The robot extracts the content the app shows —
+# contact data, services texts, gallery photos — and republishes the
+# live-content channel under docs/ (GitHub Pages) ONLY when the extracted
+# content changed. Every installed copy of the app reads that channel at
+# open. Runs on a public repo: standard Actions minutes are free.
+#
+# Note: pushes made with GITHUB_TOKEN do not trigger other workflows, so
+# a robot publication never fires the IPA build.
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: website-robot
+  cancel-in-progress: false
+
+jobs:
+  robot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow
+        run: pip install --quiet Pillow
+
+      - name: Run the robot
+        run: python3 robot/update_content.py docs
+
+      - name: Publish if the channel changed
+        run: |
+          if [ -n "$(git status --porcelain docs)" ]; then
+            git config user.name "capitol-website-robot"
+            git config user.email "actions@github.com"
+            git add docs
+            git commit -m "robot: live content from capitolsecurity.net ($(date -u +%FT%TZ))"
+            git push
+            echo "Published."
+          else
+            echo "No change — nothing to publish."
+          fi
