@@ -1,0 +1,186 @@
+{
+ "version": "2d3afe0f3790",
+ "contentHash": "2d3afe0f3790a941d8bef01f31be37308f63615af217b7e82a6c5899c0215fd8",
+ "generated": "2026-11-30T11:32:46Z",
+ "source": "https://capitolsecurity.net",
+ "contact": {
+  "phoneDisplay": "(305) 521-8700",
+  "phoneTel": "+13055218700",
+  "email": "info@capitolsecurity.net",
+  "address": "7760 West 20th Avenue #3, Hialeah, Florida 33016",
+  "license": "B-1000295",
+  "hoursLine": "OPEN 24 HOURS PER DAY 365 DAYS OF THE YEAR ON CALL (305) 521 8700",
+  "whatsapp": null,
+  "whatsappSite": "13055218700"
+ },
+ "servicesIntro": "At Capitol Security Services, we customize every security plan to meet your needs — from logistics and schools to churches and construction sites. Our team combines experience, discipline, and integrity to deliver reliable protection 24/7.",
+ "services": [
+  {
+   "name": "Construction",
+   "intro": "At Capitol Security Services, we specialize in providing comprehensive security solutions for construction sites, ensuring your project stays on track and within budget. Our construction site security services include:",
+   "bullets": [
+    "Perimeter security and access control",
+    "Patrols of the site, including monitoring of CCTV and alarm systems",
+    "Secure storage of materials and equipment",
+    "Vandalism and theft deterrence",
+    "Monitoring of unauthorized access and trespassing",
+    "Traffic management and control",
+    "Customized security plans tailored to your specific construction site needs"
+   ],
+   "closing": "Our experienced security personnel are trained to mitigate risks, prevent losses, and ensure a safe and secure work environment for your crew and assets. Trust us to protect your construction site and help you complete your project on time, within budget, and without incident"
+  },
+  {
+   "name": "Logistics",
+   "intro": "At Capitol Security Services, we understand the importance of securing your supply chain and logistics operations. Our experienced security personnel are trained to protect your goods and cargo. Our logistics security services include:",
+   "bullets": [
+    "Warehouse security and access control",
+    "Supply chain risk assessments and mitigation strategies",
+    "Customized security plans tailored to your specific logistics needs"
+   ],
+   "closing": "Our goal is to provide end-to-end security solutions that give you peace of mind and protect your bottom line. Trust us to secure your logistics operations and keep your goods moving smoothly and securely."
+  },
+  {
+   "name": "Health Care",
+   "intro": "At Capitol Security Services, we understand the unique security challenges that healthcare facilities face. Our trained and experienced security personnel are dedicated to providing a safe and secure environment for patients, staff, and visitors. Our healthcare security services include:",
+   "bullets": [
+    "Patient watch and escort services",
+    "Secure transportation of patients and medical records",
+    "Access control and visitor management",
+    "Monitoring of CCTV and alarm systems",
+    "Compliance with HIPAA regulations and patient privacy"
+   ],
+   "closing": "Our goal is to provide a secure and calm environment, allowing healthcare professionals to focus on providing top-notch care while we protect the well-being of everyone in the facility.\""
+  },
+  {
+   "name": "Escorts",
+   "intro": "At CAPITOL SECURITY SERVICES. We utilize the latest technology in Transportation security: escorts and secure transportation for high-value or sensitive goods and supply chain from point A to point B. With mobile patrol tracking assuring the client no interruptions.",
+   "bullets": [],
+   "closing": ""
+  },
+  {
+   "name": "Armed & Unarmed",
+   "intro": "At Capitol Security Services, we offer both armed and unarmed security guard services to meet the unique needs of our clients. Our armed security guards are trained and licensed professionals who are equipped to handle high-risk situations, while our unarmed security guards provide a visible presence and excellent customer service. Both our armed and unarmed guards are highly trained, thoroughly vetted, and dedicated to providing top-notch security services to ensure the safety and well-being of our clients and their assets.",
+   "bullets": [],
+   "closing": ""
+  },
+  {
+   "name": "Churches",
+   "intro": "At Capitol Security Services, we understand the importance of creating a safe and secure environment for places of worship. Our experienced and trained security personnel can provide a range of services tailored to the unique needs of churches, including:",
+   "bullets": [
+    "Unobtrusive security presence during services and events",
+    "Patrols of the premises to deter and detect potential threats",
+    "Access control and visitor screening",
+    "Crowd management and event security",
+    "Consultation and guidance on security best practices and emergency preparedness"
+   ],
+   "closing": "Our goal is to provide a high level of security while being sensitive to the welcoming and inclusive nature of churches. Trust us to protect your community so you can focus on worship, fellowship, and serving others"
+  }
+ ],
+ "gallery": [
+  {
+   "src": "img/w01.jpg",
+   "w": 1000,
+   "h": 658,
+   "sha256": "b61fcbfd87383b32d469ad1bd5b6cf80868b9b26920bbed8eb152fbf8438648e",
+   "asset": "WhatsApp%20Image%202025-10-27%20at%209.28.14%20PM.jpeg"
+  },
+  {
+   "src": "img/w02.jpg",
+   "w": 1000,
+   "h": 672,
+   "sha256": "bfc8fefe5c289059fc95cf658081b209dde6a8c7a73df8e409729dbbf60cd03f",
+   "asset": "WhatsApp%20Image%202025-10-27%20at%2010.46.49%20PM.jpeg"
+  },
+  {
+   "src": "img/w03.jpg",
+   "w": 1000,
+   "h": 667,
+   "sha256": "e2cbef2b0209f9bd08b9e88517977bfa248c144756661a2436fb4a352da217ae",
+   "asset": "IMGP0205.JPG"
+  },
+  {
+   "src": "img/w04.jpg",
+   "w": 1000,
+   "h": 604,
+   "sha256": "3b64bd24b70f917b613e926ba0aae4f3cc43b70130303d4408883089a93fa3ef",
+   "asset": "IMGP0189.JPG"
+  },
+  {
+   "src": "img/w05.jpg",
+   "w": 1000,
+   "h": 509,
+   "sha256": "8672f57d1b65554f05177a9836b2b027d6fd76515e0d9a12262f160fff4241aa",
+   "asset": "IMGP0185.JPG"
+  },
+  {
+   "src": "img/w06.jpg",
+   "w": 1000,
+   "h": 400,
+   "sha256": "b392ae82b31b1141fad74edcd9a03a40a74f9e97ef4920c578da0f7a38db7722",
+   "asset": "IMGP0192.JPG"
+  },
+  {
+   "src": "img/w07.jpg",
+   "w": 1000,
+   "h": 322,
+   "sha256": "bf6889f3e70fd9c87588fbe06491a51239ccf752196411dbf50d76adfecf9783",
+   "asset": "IMGP0203.JPG"
+  },
+  {
+   "src": "img/w08.jpg",
+   "w": 1000,
+   "h": 632,
+   "sha256": "cd2b2f3866f7a7dcdfe783c5a6cc1b88739dfbd2e0b2f7f8e181c9842536b8bd",
+   "asset": "WhatsApp%20Image%202025-12-09%20at%209.30.51%20AM.jpeg"
+  },
+  {
+   "src": "img/w09.jpg",
+   "w": 1000,
+   "h": 530,
+   "sha256": "6acee6adab319856dc07e9b23b03a4d4e34e04c4850d2fcc41b676c5a85270f3",
+   "asset": "thumbnail_image0.png"
+  },
+  {
+   "src": "img/w10.jpg",
+   "w": 1000,
+   "h": 1333,
+   "sha256": "941bbeacf79c109709147168fea05140f716834c90464d9185ac757950779deb",
+   "asset": "thumbnail_IMG_5546-c75985a.jpg"
+  },
+  {
+   "src": "img/w11.jpg",
+   "w": 1000,
+   "h": 1157,
+   "sha256": "36f2fbfad8c721d2cbcb9ba4af7ed6f070b06ff708aaa09ca22f0ae735e68b0e",
+   "asset": "IMG_9061%20(1).PNG"
+  },
+  {
+   "src": "img/w12.jpg",
+   "w": 1000,
+   "h": 1333,
+   "sha256": "79d83d5bbbe870b94a32dabf7fefc273c795406aeb842f1eb7df691c765638b4",
+   "asset": "thumbnail_IMG_8948.jpg"
+  },
+  {
+   "src": "img/w13.jpg",
+   "w": 1000,
+   "h": 590,
+   "sha256": "3430136a96968da0be07639a66e0dd5e9aec9adceba9959d94f12eb371c387e5",
+   "asset": "IMG_9086%20(1).PNG"
+  },
+  {
+   "src": "img/w14.jpg",
+   "w": 1000,
+   "h": 565,
+   "sha256": "68d565202c53b36fd8dab438c46ae0485caced622b2993361c50ad3340b67b4e",
+   "asset": "IMG_9055%20(1).PNG"
+  },
+  {
+   "src": "img/w15.jpg",
+   "w": 1000,
+   "h": 2164,
+   "sha256": "6d0366428d047e2ad51d5d9ddc2d2003c41fcee2e91257ff9d06544958b292bf",
+   "asset": "blob-ce77fa4.png"
+  }
+ ]
+}
