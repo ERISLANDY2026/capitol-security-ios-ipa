@@ -319,10 +319,22 @@ main{max-width:760px; margin:0 auto; padding:0 16px;}
   20%, 26%{opacity:1;}
   34%, 100%{opacity:.10;}
 }
+/* v1.18 (§28): the 24/7 bubble is now a formal dispatch PLAQUE —
+   solid navy (#28176F), thin gold border, a DRAWN gold clock (SVG,
+   no emoji) and two text levels: the engraved line (bold, uppercase,
+   wide letter-spacing) over the on-call line, whose phone number is
+   one size up for fast reading. Same place under the cover, same
+   EN/ES message, system font (SF Pro) like the whole app. */
 .badge247{
-  display:inline-block; margin-top:14px; background:rgba(201,162,39,.14); color:var(--gold-dark);
-  border:1px solid var(--gold); border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:700; letter-spacing:.05em;
+  display:flex; align-items:center; gap:10px; margin-top:14px; text-align:left;
+  background:#28176F; border:1px solid var(--gold); border-radius:14px; padding:10px 14px;
+  box-shadow:0 4px 12px rgba(18,10,56,.30), inset 0 1px 0 rgba(255,255,255,.14);
 }
+.badge247 .b247-ico{width:30px; height:30px; flex:none; fill:none; stroke:var(--gold-light); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
+.badge247 .b247-txt{display:flex; flex-direction:column; gap:2px; min-width:0;}
+.badge247 .b247-l1{color:#FFFFFF; font-size:12.5px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; line-height:1.35;}
+.badge247 .b247-l2{color:#D9D4F2; font-size:12.5px; font-weight:600; letter-spacing:.04em; line-height:1.35;}
+.badge247 .b247-tel{color:var(--gold-light); font-size:13.5px; font-weight:800;}
 
 /* ---------- Buttons — metallic 3D (DESIGN RULE nº 3 — v1.1, fixed v1.2) ----------
    Every action button keeps ITS OWN color (gold = Call Now / primary,
@@ -609,6 +621,18 @@ input.fld-ok, select.fld-ok, textarea.fld-ok{border-color:var(--green);}
 
 /* ---------- Work Zone extras (v1.3) ---------- */
 .foot-link{background:none; border:none; color:var(--navy); font-weight:700; font-size:13px; text-decoration:underline; cursor:pointer; padding:6px 4px;}
+/* v1.18 (§28): the Home footer's Privacy Policy link — it STAYS a
+   link in its place (not a button), a little bigger, with a FAST
+   gold/blue color animation so it is easy to find. PRODUCT
+   EXCEPTION, same doctrine as the patrol lights (v1.16.1): his
+   iPhone runs with Reduce Motion ON, so this animation is
+   deliberately NOT listed in the prefers-reduced-motion kill block
+   — it must really animate there. Without the animation the link
+   still reads as a plain navy underlined link. */
+.foot-link.priv-anim{font-size:15px; animation:privColors 1.3s linear infinite;}
+@keyframes privColors{
+  0%{color:#9A7B1C;} 25%{color:#2B4ACB;} 50%{color:#C9A227;} 75%{color:#28176F;} 100%{color:#9A7B1C;}
+}
 .brand-ico{width:20px; height:20px; flex:none; display:inline-block;}
 .brand-chip{background:#fff; border-radius:6px; display:inline-flex; padding:2px; flex:none; box-shadow:0 1px 2px rgba(0,0,0,.25);}
 .qrep-thumb{width:64px; height:64px; object-fit:cover; border-radius:8px; border:1px solid var(--line); cursor:pointer;}
@@ -699,6 +723,44 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
 .send-pct{font-size:27px; font-weight:800; color:var(--green); text-align:center; line-height:1.15;
   text-shadow:0 0 14px rgba(34,197,94,.35);}
 .send-step{text-align:center; margin-top:2px;}
+/* ---------- v1.18 (§28): Leadership Board + formal Privacy ---------- */
+nav#tabbar button.tab-leader{font-size:9.5px; letter-spacing:.02em; line-height:1.25;}
+.leader-card{
+  background:linear-gradient(180deg,#101736 0%,#1B2456 58%,#28176F 135%);
+  border:1px solid var(--gold); border-radius:18px; padding:22px 18px 18px; margin:14px 0;
+  color:#F2F0E6; box-shadow:0 10px 26px rgba(18,10,56,.35); text-align:center;
+}
+.leader-photo{
+  width:200px; max-width:72vw; border:2px solid var(--gold); border-radius:14px; padding:4px;
+  background:rgba(201,162,39,.10); margin:2px auto 0;
+}
+.leader-photo img{display:block; width:100%; border-radius:10px;}
+.leader-name{font-size:21px; font-weight:800; color:#FFFFFF; margin-top:14px; line-height:1.25;}
+.leader-role{font-size:12px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--gold-light); margin-top:5px;}
+.leader-bio{margin-top:14px; text-align:left;}
+#view-leadership .leader-bio p{
+  background-image:none; -webkit-background-clip:initial; background-clip:initial;
+  -webkit-text-fill-color:#E8E6DA; color:#E8E6DA; animation:none;
+  font-size:14.5px; line-height:1.62; margin-bottom:10px;
+}
+.leader-motto{margin-top:14px; font-size:13px; font-style:italic; letter-spacing:.04em; color:var(--gold-light);}
+/* Privacy — formal legal presentation: an identity header inside
+   the view, one card per section with a small gold icon, and the
+   body in SOLID navy (the metallic paragraph treatment belongs to
+   the marketing pages; a legal document reads sober). Metallic
+   stays only on the section headings (.metal-title). */
+.priv-head{text-align:center; margin:16px 0 4px;}
+.priv-head img{width:58px; height:58px;}
+.priv-co{font-size:16px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--navy); margin-top:6px;}
+.priv-lic{font-size:11.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--gold-dark); margin-top:3px;}
+.priv-addr{font-size:12.5px; color:var(--muted); margin-top:3px;}
+.priv-card h3{display:flex; align-items:center; gap:8px;}
+.priv-card h3 svg{width:19px; height:19px; flex:none; fill:none; stroke:var(--gold-dark); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+#view-privacy .priv-card p{
+  background-image:none; -webkit-background-clip:initial; background-clip:initial;
+  -webkit-text-fill-color:var(--navy); color:var(--navy); animation:none;
+}
+.priv-contact{border:1.5px solid var(--gold); background:linear-gradient(180deg, rgba(201,162,39,.13), rgba(201,162,39,.05));}
 </style>
 </head>
 <body>
@@ -742,7 +804,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
       <div class="lb-glow lb-w-right"></div>
     </div>
     </div><!-- /cover -->
-    <span class="badge247">&#128336; Open 24 Hours a Day · 365 Days a Year · On Call (305) 521-8700</span>
+    <div class="badge247"><svg class="b247-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></svg><span class="b247-txt"><span class="b247-l1">Open 24 Hours a Day · 365 Days a Year</span><span class="b247-l2">On Call <span class="b247-tel">(305) 521-8700</span></span></span></div>
 
     <button class="btn btn-gold" onclick="openExt('tel:+13055218700')"><svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#0B7A3B" d="M6.62,10.79C8.06,13.62 10.38,15.94 13.21,17.38L15.41,15.18C15.69,14.9 16.08,14.82 16.43,14.93C17.55,15.3 18.75,15.5 20,15.5A1,1 0 0,1 21,16.5V20A1,1 0 0,1 20,21A17,17 0 0,1 3,4A1,1 0 0,1 4,3H7.5A1,1 0 0,1 8.5,4C8.5,5.25 8.7,6.45 9.07,7.57C9.18,7.92 9.1,8.31 8.82,8.59L6.62,10.79Z"/></svg>Call (305) 521-8700</button>
     <div class="btn-row">
@@ -765,7 +827,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
       <p>We are always looking for dedicated, reliable and professional individuals to join our growing team. Complete your employment application right here in the app — no redirects.</p>
       <button class="btn btn-gold" onclick="showView('apply')">Apply for a Job</button>
     </div>
-    <footer class="site">Copyright © 2026 Capitol Security Services — All Rights Reserved.<br>7760 West 20th Avenue #3, Hialeah, Florida 33016<br><button type="button" class="foot-link" onclick="showView('privacy')">Privacy Policy</button></footer>
+    <footer class="site">Copyright © 2026 Capitol Security Services — All Rights Reserved.<br><span id="footer-address">7760 West 20th Avenue #3, Hialeah, Florida 33016</span><br><button type="button" class="foot-link priv-anim" onclick="showView('privacy')">Privacy Policy</button></footer>
   </section>
 
   <!-- ================= ABOUT ================= -->
@@ -798,7 +860,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
   <!-- ================= SERVICES ================= -->
   <section class="view" id="view-services">
     <h2 class="sec-title">Services</h2>
-    <p>At Capitol Security Services, we customize every security plan to meet your needs — from logistics and schools to churches and construction sites. Our team combines experience, discipline, and integrity to deliver reliable protection 24/7.</p>
+    <p id="services-intro">At Capitol Security Services, we customize every security plan to meet your needs — from logistics and schools to churches and construction sites. Our team combines experience, discipline, and integrity to deliver reliable protection 24/7.</p>
     <div id="services-list"></div>
     <button class="btn btn-gold" onclick="openExt('tel:+13055218700')">&#128222; Request Service: (305) 521-8700</button>
   </section>
@@ -818,7 +880,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
     <h2 class="sec-title">Contact Us</h2>
     <div class="card gold-top">
       <p style="margin-bottom:4px;"><b>Capitol Security Services</b></p>
-      <p class="kv">7760 West 20th Avenue #3<br>Hialeah, Florida 33016</p>
+      <p class="kv"><span id="contact-address">7760 West 20th Avenue #3<br>Hialeah, Florida 33016</span></p>
       <p class="kv">Phone: <b>(305) 521-8700</b><br>Email: <b>info@capitolsecurity.net</b></p>
       <p class="kv">Hours: <b>Open 24 hours a day, 365 days a year</b></p>
       <button class="btn btn-navy" onclick="openExt('https://maps.apple.com/?q=7760+West+20th+Avenue+%233,+Hialeah,+FL+33016')">Open in Maps</button>
@@ -866,24 +928,56 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
     <div id="work-root"></div>
   </section>
 
+  <!-- ================= LEADERSHIP BOARD (v1.18 §28) ================= -->
+  <section class="view" id="view-leadership">
+    <h2 class="sec-title">Leadership Board</h2>
+    <div class="leader-card">
+      <div class="leader-photo"><img src="img/manny-lopez.jpg" alt="Manuel Manny Lopez — Founder, President & CEO of Capitol Security Services"></div>
+      <div class="leader-name">Manuel "Manny" Lopez</div>
+      <div class="leader-role">Founder, President &amp; CEO</div>
+      <div class="leader-bio">
+        <p>If you ask our officers who leads Capitol Security Services, they'll tell you it's someone who knows them by name. Manuel "Manny" Lopez founded this company in 2010 with a simple conviction: security is, above all, a service to people. More than fifteen years later, that conviction still runs the company.</p>
+        <p>Manny leads the way he believes protection should feel — present, approachable, and accountable. Clients have his ear, officers have his respect, and every post we cover has his word behind it. It's the spirit behind our motto: "The Shield of Faith, The Heart of Service."</p>
+        <p>From our home in Hialeah, Manny continues to build Capitol Security Services the same way he started it: one relationship, one client, and one officer at a time.</p>
+      </div>
+      <div class="leader-motto">The Shield of Faith, The Heart of Service</div>
+    </div>
+  </section>
+
   <!-- ================= PRIVACY POLICY (v1.3 — in-app page, App Store 5.1.1) ================= -->
   <section class="view" id="view-privacy">
     <h2 class="sec-title">Privacy Policy</h2>
-    <div class="card gold-top">
-      <h3 class="metal-title">Your application</h3>
-      <p>When you apply through this app, you fill out the employment application here and send it from here. The information you enter — your name, contact details, date of birth, address and work history, eligibility and availability answers, driver license information, your profile photo, and your signature — is sent to Security Online Solutions (SOS), the platform Capitol Security Services uses to receive and process employment applications, and is used only to evaluate your application.</p>
-      <h3 class="metal-title">On your phone</h3>
-      <p>A copy of your application stays on your device. You can edit it until SOS confirms it was received; once it is sent, it is locked — it cannot be edited or sent again — and the app shows the date it was sent.</p>
-      <h3 class="metal-title">Camera and photos</h3>
-      <p>The app asks for access to your camera or photo library only when you choose to add a photo that the application requires, such as your profile photo. Nothing is accessed without your permission.</p>
-      <h3 class="metal-title">No sale, no ads, no tracking</h3>
-      <p>Capitol Security Services does not sell your information, and this app contains no advertising and no third-party tracking.</p>
-      <h3 class="metal-title">Work section</h3>
-      <p>The Work section does not use accounts. Its partner button opens the SOS Guard app, a separate application provided by Security Online Solutions under its own privacy policy.</p>
-      <h3 class="metal-title">Contact</h3>
-      <p>Capitol Security Services · 7760 West 20th Avenue #3, Hialeah, FL 33016 · (305) 521-8700 · info@capitolsecurity.net</p>
-      <button class="btn btn-navy" onclick="showView('home')">Back to Home</button>
+    <div class="priv-head">
+      <img src="logo.png" alt="Capitol Security Services seal">
+      <div class="priv-co">Capitol Security Services</div>
+      <div class="priv-lic">Florida License B-1000295</div>
+      <div class="priv-addr">7760 West 20th Ave #3, Hialeah FL 33016</div>
     </div>
+    <div class="card priv-card">
+      <h3 class="metal-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 12h6M9.5 15.5h6"/></svg>Your application</h3>
+      <p>When you apply through this app, you fill out the employment application here and send it from here. The information you enter — your name, contact details, date of birth, address and work history, eligibility and availability answers, driver license information, your profile photo, and your signature — is sent to Security Online Solutions (SOS), the platform Capitol Security Services uses to receive and process employment applications, and is used only to evaluate your application.</p>
+    </div>
+    <div class="card priv-card">
+      <h3 class="metal-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>On your phone</h3>
+      <p>A copy of your application stays on your device. You can edit it until SOS confirms it was received; once it is sent, it is locked — it cannot be edited or sent again — and the app shows the date it was sent.</p>
+    </div>
+    <div class="card priv-card">
+      <h3 class="metal-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13" r="3.2"/><path d="M9 7l1.2-2h3.6L15 7"/></svg>Camera and photos</h3>
+      <p>The app asks for access to your camera or photo library only when you choose to add a photo that the application requires, such as your profile photo. Nothing is accessed without your permission.</p>
+    </div>
+    <div class="card priv-card">
+      <h3 class="metal-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>No sale, no ads, no tracking</h3>
+      <p>Capitol Security Services does not sell your information, and this app contains no advertising and no third-party tracking.</p>
+    </div>
+    <div class="card priv-card">
+      <h3 class="metal-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>Work section</h3>
+      <p>The Work section does not use accounts. Its partner button opens the SOS Guard app, a separate application provided by Security Online Solutions under its own privacy policy.</p>
+    </div>
+    <div class="card priv-card priv-contact">
+      <h3 class="metal-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Contact</h3>
+      <p>Capitol Security Services · 7760 West 20th Avenue #3, Hialeah, FL 33016 · (305) 521-8700 · info@capitolsecurity.net</p>
+    </div>
+    <button class="btn btn-navy" onclick="showView('home')">Back to Home</button>
   </section>
 </main>
 
@@ -941,6 +1035,7 @@ footer.site{margin:34px 0 10px; text-align:center; color:var(--muted); font-size
   <button data-view="apply" onclick="showView('apply')"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>Apply</button>
   <button data-view="contact" onclick="showView('contact')"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Contact</button>
   <button data-view="work" onclick="showView('work')"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Work</button>
+  <button data-view="leadership" class="tab-leader" onclick="showView('leadership')"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 15.9l-5.1 2.8L8 13 3.7 9l5.8-.7z"/></svg>Leadership Board</button>
 </nav>
 
 <script>
@@ -972,6 +1067,11 @@ function openModal(url, title){
 }
 function store(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {} }
 function read(key, dflt){ try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : dflt; } catch(e) { return dflt; } }
+/* v1.18 (§28): the company's public contact data lives in ONE
+   object — the live-content channel may refresh it at open (see
+   the channel script at the end of this file); every consumer
+   (call buttons, mail composers) reads it from here. */
+const CONTACT = { phoneDisplay: '(305) 521-8700', phoneTel: '+13055218700', email: 'info@capitolsecurity.net' };
 
 /* ================= Navigation ================= */
 function showView(name){
@@ -1016,11 +1116,17 @@ function svcCard(s){
   return '<div class="card svc-card"><img src="' + s.img + '" alt="' + esc(s.name) + ' — Capitol Security"><div class="svc-body"><h3>' +
     esc(s.name) + '</h3><p>' + esc(s.intro) + '</p>' + bullets + closing + '</div></div>';
 }
-$('#services-list').innerHTML = SERVICES.map(svcCard).join('');
-$('#home-services').innerHTML = '<div class="chips">' + SERVICES.map(s =>
-  '<span class="chip" onclick="showView(\'services\')">' + esc(s.name) + '</span>').join('') + '</div>';
-$('#gallery-grid').innerHTML = GALLERY.map((g, i) =>
-  '<img src="' + g + '" alt="Capitol Security photo ' + (i + 1) + '" onclick="openLB(' + i + ')">').join('');
+function renderServices(){
+  $('#services-list').innerHTML = SERVICES.map(svcCard).join('');
+  $('#home-services').innerHTML = '<div class="chips">' + SERVICES.map(s =>
+    '<span class="chip" onclick="showView(\'services\')">' + esc(s.name) + '</span>').join('') + '</div>';
+}
+function renderGallery(){
+  $('#gallery-grid').innerHTML = GALLERY.map((g, i) =>
+    '<img src="' + g + '" alt="Capitol Security photo ' + (i + 1) + '" onclick="openLB(' + i + ')">').join('');
+}
+renderServices();
+renderGallery();
 
 /* ================= Lightbox ================= */
 let lbIndex = 0;
@@ -1040,13 +1146,13 @@ function sendContact(){
   const msg = $('#ct-msg').value.trim();
   const subject = encodeURIComponent('Website / App Contact — ' + (name || email));
   const body = encodeURIComponent('Name: ' + name + '\nEmail: ' + email + '\n\n' + msg);
-  openExt('mailto:info@capitolsecurity.net?subject=' + subject + '&body=' + body);
+  openExt('mailto:' + CONTACT.email + '?subject=' + subject + '&body=' + body);
 }
 function sendSubscribe(){
   const email = $('#sub-email').value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#sub-email').classList.add('invalid'); toast('Please enter a valid email.'); return; }
   $('#sub-email').classList.remove('invalid');
-  openExt('mailto:info@capitolsecurity.net?subject=' + encodeURIComponent('Subscribe') +
+  openExt('mailto:' + CONTACT.email + '?subject=' + encodeURIComponent('Subscribe') +
           '&body=' + encodeURIComponent('Please subscribe this email to Capitol Security updates: ' + email));
   toast('Opening your email app to complete sign-up.');
 }
@@ -1071,7 +1177,15 @@ const I18N_ES = {
   'Call': 'Llamar',
   '📞 Call (305) 521-8700': '📞 Llamar al (305) 521-8700',
   '📞 Request Service: (305) 521-8700': '📞 Solicitar servicio: (305) 521-8700',
-  '🕐 Open 24 Hours a Day · 365 Days a Year · On Call (305) 521-8700': '🕐 Abierto 24 horas al día · 365 días al año · De guardia (305) 521-8700',
+  'Open 24 Hours a Day · 365 Days a Year': 'Abierto 24 horas al día · 365 días al año',
+  'On Call': 'De guardia',
+  'Florida License B-1000295': 'Licencia de Florida B-1000295',
+  'Manuel "Manny" Lopez': 'Manuel «Manny» López',
+  'Founder, President & CEO': 'Fundador, Presidente y CEO',
+  'If you ask our officers who leads Capitol Security Services, they\'ll tell you it\'s someone who knows them by name. Manuel "Manny" Lopez founded this company in 2010 with a simple conviction: security is, above all, a service to people. More than fifteen years later, that conviction still runs the company.': 'Si le pregunta a nuestros oficiales quién lidera Capitol Security Services, le dirán que es alguien que los conoce por su nombre. Manuel «Manny» López fundó esta compañía en 2010 con una convicción sencilla: la seguridad es, ante todo, un servicio a las personas. Más de quince años después, esa convicción sigue dirigiendo la empresa.',
+  'Manny leads the way he believes protection should feel — present, approachable, and accountable. Clients have his ear, officers have his respect, and every post we cover has his word behind it. It\'s the spirit behind our motto: "The Shield of Faith, The Heart of Service."': 'Manny lidera como cree que debe sentirse la protección: presente, cercano y responsable. Los clientes tienen su oído, los oficiales tienen su respeto, y cada puesto que cubrimos tiene su palabra detrás. Es el espíritu de nuestro lema: «The Shield of Faith, The Heart of Service» — el escudo de la fe, el corazón del servicio.',
+  'From our home in Hialeah, Manny continues to build Capitol Security Services the same way he started it: one relationship, one client, and one officer at a time.': 'Desde nuestra casa en Hialeah, Manny sigue construyendo Capitol Security Services como la empezó: una relación, un cliente y un oficial a la vez.',
+  'The Shield of Faith, The Heart of Service': 'El escudo de la fe, el corazón del servicio',
   '💬 Live Chat': '💬 Chat en vivo',
   'WhatsApp Us': 'Escríbenos por WhatsApp',
   'Home': 'Inicio',
@@ -3003,6 +3117,118 @@ function pumpNotify(){
 showView('home');
 try { localStorage.removeItem('cs_session'); } catch (e) {} /* v1.16: no sessions exist anymore */
 try { document.getElementById('cal-pop').addEventListener('click', function(e){ if (e.target === this) calClose(); }); } catch (e) {}
+</script>
+<script>
+/* ============================================================
+   LIVE CONTENT CHANNEL (v1.18 §28 — his order): at open, the app
+   reads the channel the hourly website robot publishes
+   (capitolsecurity.net -> GitHub Pages) and lays the fresh
+   contact data, service texts and website gallery photos over
+   the bundled content. Design rules: the bundled content renders
+   FIRST (this fetch never blocks it); any failure — offline,
+   timeout, bad JSON, wrong shape — leaves the bundled content
+   untouched; the Privacy text is NEVER touched by the channel.
+   ============================================================ */
+const LIVE_CHANNEL_URL = 'https://erislandy2026.github.io/capitol-security-ios-ipa/content.json';
+const LIVE_CHANNEL_BASE = 'https://erislandy2026.github.io/capitol-security-ios-ipa/';
+window.__liveState = { applied: false, version: null, error: null };
+function _liveSwapText(root, from, to){
+  if (!from || !to || from === to) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: function (n) {
+      if (!n.parentElement) return NodeFilter.FILTER_REJECT;
+      const tag = n.parentElement.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+      if (n.parentElement.closest && n.parentElement.closest('#view-privacy')) return NodeFilter.FILTER_REJECT;
+      return (n.nodeValue && n.nodeValue.indexOf(from) >= 0) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    }
+  });
+  const nodes = []; let n;
+  while ((n = walker.nextNode())) nodes.push(n);
+  nodes.forEach(function (node) {
+    node.nodeValue = node.nodeValue.split(from).join(to);
+    if (node.__i18nOrig !== undefined) node.__i18nOrig = String(node.__i18nOrig).split(from).join(to);
+  });
+}
+function applyLiveContact(c){
+  if (!c || typeof c !== 'object') return false;
+  const phone = typeof c.phoneDisplay === 'string' ? c.phoneDisplay : null;
+  const tel = typeof c.phoneTel === 'string' ? c.phoneTel : null;
+  const email = typeof c.email === 'string' ? c.email : null;
+  const address = typeof c.address === 'string' ? c.address : null;
+  if (phone) { _liveSwapText(document.body, CONTACT.phoneDisplay, phone); CONTACT.phoneDisplay = phone; }
+  if (email) { _liveSwapText(document.body, CONTACT.email, email); CONTACT.email = email; }
+  if (tel) {
+    $$('button[onclick*="tel:"]').forEach(function (b) {
+      const oc = b.getAttribute('onclick') || '';
+      if (oc.indexOf(CONTACT.phoneTel) >= 0) b.setAttribute('onclick', oc.split(CONTACT.phoneTel).join(tel));
+    });
+    CONTACT.phoneTel = tel;
+  }
+  if (address) {
+    const fa = document.getElementById('footer-address');
+    if (fa) { fa.textContent = address; if (fa.firstChild) fa.firstChild.__i18nOrig = address; }
+    const ca = document.getElementById('contact-address');
+    if (ca) {
+      const i = address.indexOf(', ');
+      ca.innerHTML = i > 0 ? esc(address.slice(0, i)) + '<br>' + esc(address.slice(i + 2)) : esc(address);
+    }
+  }
+  return !!(phone || tel || email || address);
+}
+function applyLiveServices(list, intro){
+  let didIntro = false;
+  if (typeof intro === 'string' && intro) {
+    const si = document.getElementById('services-intro');
+    if (si) { si.textContent = intro; if (si.firstChild) si.firstChild.__i18nOrig = intro; didIntro = true; }
+  }
+  if (!Array.isArray(list)) return didIntro;
+  const imgs = {}; SERVICES.forEach(function (sv) { imgs[sv.name] = sv.img; });
+  const merged = list.filter(function (sv) { return sv && typeof sv.name === 'string' && typeof sv.intro === 'string'; }).map(function (sv) {
+    return { name: sv.name, img: imgs[sv.name] || 'img/hero.jpg', intro: sv.intro,
+             bullets: Array.isArray(sv.bullets) ? sv.bullets.filter(function (b) { return typeof b === 'string'; }) : [],
+             closing: typeof sv.closing === 'string' ? sv.closing : '' };
+  });
+  if (!merged.length) return didIntro;
+  SERVICES.length = 0; merged.forEach(function (sv) { SERVICES.push(sv); });
+  renderServices();
+  return true;
+}
+function applyLiveGallery(list){
+  if (!Array.isArray(list)) return false;
+  const urls = list.filter(function (g) { return g && typeof g.src === 'string' && g.src; }).map(function (g) {
+    return /^https?:\/\//.test(g.src) ? g.src : LIVE_CHANNEL_BASE + g.src;
+  });
+  if (!urls.length) return false;
+  GALLERY.length = 0; urls.forEach(function (u) { GALLERY.push(u); });
+  renderGallery();
+  return true;
+}
+function applyLiveContent(d){
+  if (!d || typeof d !== 'object') return false;
+  let touched = false;
+  if (d.contact) touched = applyLiveContact(d.contact) || touched;
+  if (d.services || d.servicesIntro) touched = applyLiveServices(d.services, d.servicesIntro) || touched;
+  if (d.gallery) touched = applyLiveGallery(d.gallery) || touched;
+  if (touched) {
+    window.__liveState.applied = true;
+    window.__liveState.version = typeof d.version === 'string' ? d.version : null;
+    if (typeof LANG !== 'undefined' && LANG === 'es' && typeof applyI18n === 'function') applyI18n();
+  }
+  return touched;
+}
+(function loadLiveContent(){
+  if (window.CAPITOL_LIVE_CHANNEL === false) return;
+  if (!window.fetch) return;
+  let ctrl = null, timer = null;
+  try {
+    if (window.AbortController) { ctrl = new AbortController(); timer = setTimeout(function () { ctrl.abort(); }, 6000); }
+    fetch(LIVE_CHANNEL_URL, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { if (timer) clearTimeout(timer); applyLiveContent(d); })
+      .catch(function (e) { if (timer) clearTimeout(timer); window.__liveState.error = String((e && e.message) || e); });
+  } catch (e) { window.__liveState.error = String((e && e.message) || e); }
+})();
 </script>
 </body>
 </html>
